@@ -1,0 +1,2124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound Party EQ Playground</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--background, #0b0e12);
+    color: var(--foreground, #e7edf3);
+  }
+  body {
+    font-family: var(--font-sans, "Inter", "Segoe UI", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "WenQuanYi Micro Hei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  code, pre { font-variant-ligatures: none; }
+
+  /* Outermost wrapper: no padding, no card, no height tricks. */
+  #app {
+    width: 100%;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  /* Slim application bar, not a banner. */
+  .appbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 18px;
+    flex-wrap: wrap;
+    padding: 10px clamp(14px, 2vw, 26px) 9px;
+    border-bottom: 1px solid var(--border, #26303c);
+  }
+  .ident {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .sigma {
+    display: inline-grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    border-radius: calc(var(--radius, 6px) * 0.75);
+    background: var(--primary, #ff8a3d);
+    color: var(--primary-foreground, #111318);
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1;
+    flex: none;
+  }
+  .ident-title {
+    font-size: 13px;
+    font-weight: 750;
+    letter-spacing: 0.01em;
+    color: var(--foreground, #e7edf3);
+    white-space: nowrap;
+  }
+  .ident-sep { color: var(--border, #26303c); }
+  .ident-sub {
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    color: var(--muted-foreground, #8b98a8);
+    white-space: nowrap;
+  }
+  .appbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .dirty-summary {
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+    color: var(--muted-foreground, #8b98a8);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .dirty-summary.dirty { color: var(--primary, #ff8a3d); }
+  .reset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--border, #26303c);
+    border-radius: var(--radius, 6px);
+    background: var(--muted, #171e27);
+    color: var(--foreground, #e7edf3);
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 650;
+    cursor: pointer;
+    line-height: 1.25;
+    white-space: nowrap;
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
+  }
+  .reset-btn svg { width: 13px; height: 13px; display: block; }
+  .reset-btn:hover { border-color: var(--primary, #ff8a3d); color: var(--primary, #ff8a3d); }
+  .reset-btn:focus-visible { outline: 2px solid var(--primary, #ff8a3d); outline-offset: 2px; }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    gap: clamp(14px, 2vw, 26px);
+    align-items: start;
+    padding: clamp(10px, 1.6vw, 18px) clamp(14px, 2vw, 26px) 28px;
+    min-width: 0;
+  }
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .rail-section {
+    padding-bottom: 13px;
+    border-bottom: 1px solid var(--border, #26303c);
+    min-width: 0;
+  }
+  .rail-section:last-child { padding-bottom: 0; border-bottom: 0; }
+  .rail-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 6px;
+    font-size: 9.5px;
+    font-weight: 750;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--muted-foreground, #8b98a8);
+  }
+  .rail-hint {
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: var(--muted-foreground, #8b98a8);
+    opacity: 0.82;
+  }
+  .node-list { display: flex; flex-direction: column; gap: 2px; }
+  .node-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name badge" "offset offset";
+    column-gap: 7px;
+    row-gap: 0;
+    align-items: center;
+    width: 100%;
+    padding: 5px 7px 4px 8px;
+    border: 0;
+    border-left: 2px solid transparent;
+    border-radius: calc(var(--radius, 6px) - 2px);
+    background: transparent;
+    color: var(--foreground, #e7edf3);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .node-item:hover { background: var(--muted, #171e27); }
+  .node-item.active { background: var(--muted, #171e27); border-left-color: var(--primary, #ff8a3d); }
+  .node-item:focus-visible { outline: 2px solid var(--primary, #ff8a3d); outline-offset: 1px; }
+  .node-name {
+    grid-area: name;
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .node-item.active .node-name { color: var(--primary, #ff8a3d); }
+  .node-item.dirty .node-name::after {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--primary, #ff8a3d);
+    vertical-align: 1px;
+  }
+  .badge {
+    display: inline-block;
+    justify-self: end;
+    padding: 0 5px;
+    border: 1px solid var(--border, #26303c);
+    border-radius: 999px;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 8px;
+    font-weight: 750;
+    line-height: 1.45;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .badge.shared { color: var(--primary, #ff8a3d); border-color: var(--primary, #ff8a3d); }
+  .node-offset {
+    grid-area: offset;
+    margin-top: 1px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 9px;
+    color: var(--muted-foreground, #8b98a8);
+    opacity: 0.86;
+    white-space: nowrap;
+  }
+
+  .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--border, #26303c);
+    border-radius: var(--radius, 6px);
+    background: var(--muted, #171e27);
+  }
+  .segmented button {
+    border: 0;
+    border-radius: calc(var(--radius, 6px) - 2px);
+    padding: 6px 4px;
+    background: transparent;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s, color 0.12s;
+  }
+  .segmented button:hover { color: var(--foreground, #e7edf3); }
+  .segmented button[aria-pressed="true"] {
+    background: var(--primary, #ff8a3d);
+    color: var(--primary-foreground, #111318);
+    font-weight: 750;
+  }
+  .segmented button:focus-visible { outline: 2px solid var(--chart-1, #5bc8ff); outline-offset: 1px; }
+  .block-note {
+    margin: 8px 0 0;
+    font-size: 10px;
+    line-height: 1.55;
+    color: var(--muted-foreground, #8b98a8);
+  }
+  .block-note .badge { margin-right: 4px; vertical-align: 1px; }
+  .block-note code {
+    color: var(--foreground, #e7edf3);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 9.5px;
+  }
+
+  .global-readout {
+    margin: -1px 0 3px;
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--foreground, #e7edf3);
+    font-variant-numeric: tabular-nums;
+  }
+  .global-range { width: 100%; display: block; margin: 1px 0 0; }
+  .global-scale {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 1px;
+    font-size: 8.5px;
+    color: var(--muted-foreground, #8b98a8);
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"]:focus { outline: none; }
+  input[type="range"]:focus-visible { outline: 1px solid var(--primary, #ff8a3d); outline-offset: 3px; border-radius: 4px; }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 99px;
+    background: var(--border, #26303c);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4.5px;
+    border-radius: 50%;
+    background: var(--primary, #ff8a3d);
+    border: 2px solid var(--background, #0b0e12);
+    box-shadow: 0 0 0 1px var(--primary, #ff8a3d);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 3px;
+    border-radius: 99px;
+    background: var(--border, #26303c);
+  }
+  input[type="range"]::-moz-range-progress {
+    height: 3px;
+    border-radius: 99px;
+    background: var(--primary, #ff8a3d);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--primary, #ff8a3d);
+    border: 2px solid var(--background, #0b0e12);
+    box-shadow: 0 0 0 1px var(--primary, #ff8a3d);
+  }
+
+  .main-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  /* Main EQ surface: no card, no border, no box around the graph. */
+  .eq-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .stage-top {
+    display: flex;
+    align-items: center;
+    gap: 4px 11px;
+    flex-wrap: wrap;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .type-strip { display: flex; align-items: stretch; gap: 1px; flex-wrap: wrap; }
+  .type-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-width: 43px;
+    height: 42px;
+    padding: 3px 5px 2px;
+    border: 1px solid transparent;
+    border-radius: calc(var(--radius, 6px) - 1px);
+    background: transparent;
+    color: var(--muted-foreground, #8b98a8);
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.12s, background 0.12s, border-color 0.12s;
+  }
+  .type-btn svg { display: block; width: 30px; height: 20px; }
+  .type-btn .type-label { font-size: 8px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; }
+  .type-btn:hover { color: var(--foreground, #e7edf3); background: var(--muted, #171e27); }
+  .type-btn[aria-pressed="true"] {
+    color: var(--primary, #ff8a3d);
+    background: var(--muted, #171e27);
+    border-color: var(--border, #26303c);
+  }
+  .type-btn:focus-visible { outline: 2px solid var(--primary, #ff8a3d); outline-offset: 1px; }
+
+  .band-readout {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 3px 9px;
+    min-width: 0;
+    padding: 2px 0;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .readout-band {
+    color: var(--primary, #ff8a3d);
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+  }
+  .readout-band strong { color: inherit; font-weight: 800; }
+  .band-readout strong { color: var(--foreground, #e7edf3); font-weight: 650; }
+  .readout-type {
+    padding-left: 8px;
+    border-left: 1px solid var(--border, #26303c);
+    color: var(--foreground, #e7edf3);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .q-stepper { display: inline-flex; gap: 2px; margin-left: 1px; }
+  .q-stepper button {
+    border: 1px solid var(--border, #26303c);
+    border-radius: 4px;
+    background: var(--muted, #171e27);
+    color: var(--muted-foreground, #8b98a8);
+    padding: 1px 5px;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+  }
+  .q-stepper button:hover { color: var(--primary, #ff8a3d); border-color: var(--primary, #ff8a3d); }
+  .q-stepper button:focus-visible { outline: 2px solid var(--primary, #ff8a3d); outline-offset: 1px; }
+
+  .stock-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    white-space: nowrap;
+  }
+  .stock-toggle input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .toggle-track {
+    position: relative;
+    display: inline-block;
+    width: 25px;
+    height: 14px;
+    border: 1px solid var(--border, #26303c);
+    border-radius: 999px;
+    background: var(--muted, #171e27);
+    transition: border-color 0.12s;
+    flex: none;
+  }
+  .toggle-track::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--muted-foreground, #8b98a8);
+    transition: transform 0.14s, background 0.14s;
+  }
+  .stock-toggle input:checked + .toggle-track { border-color: var(--primary, #ff8a3d); }
+  .stock-toggle input:checked + .toggle-track::after { transform: translateX(11px); background: var(--primary, #ff8a3d); }
+  .stock-toggle input:focus-visible + .toggle-track { outline: 2px solid var(--chart-1, #5bc8ff); outline-offset: 2px; }
+
+  .graph-wrap {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  #responseSvg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-y;
+  }
+  #responseSvg text {
+    font-family: var(--font-sans, "Inter", "Segoe UI", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "WenQuanYi Micro Hei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif);
+    font-size: 10px;
+    fill: var(--muted-foreground, #8b98a8);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  #responseSvg .axis-label { opacity: 0.82; }
+  #responseSvg .axis-label.strong { fill: var(--foreground, #e7edf3); opacity: 0.95; }
+  #responseSvg .axis-unit { font-size: 8.5px; letter-spacing: 0.1em; opacity: 0.62; }
+  #responseSvg .grid-layer { pointer-events: none; }
+  #responseSvg .grid-line {
+    stroke: var(--border, #26303c);
+    stroke-width: 1;
+    stroke-opacity: 0.52;
+    vector-effect: non-scaling-stroke;
+  }
+  #responseSvg .grid-line.v { stroke-opacity: 0.32; }
+  #responseSvg .grid-line.major { stroke-opacity: 0.76; }
+  #responseSvg .zero-line {
+    stroke: var(--muted-foreground, #8b98a8);
+    stroke-width: 1.1;
+    stroke-opacity: 0.52;
+  }
+  #responseSvg .band-freq-line {
+    stroke: var(--primary, #ff8a3d);
+    stroke-width: 1;
+    stroke-opacity: 0.15;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  #responseSvg .band-freq-line.selected { stroke-opacity: 0.5; stroke-dasharray: 2 4; }
+  #responseSvg .curve-layer { pointer-events: none; }
+  #responseSvg .curve-area { fill: url(#curveFill); }
+  #responseSvg .fill-stop-top { stop-color: var(--chart-1, #5bc8ff); stop-opacity: 0.30; }
+  #responseSvg .fill-stop-mid { stop-color: var(--chart-1, #5bc8ff); stop-opacity: 0.11; }
+  #responseSvg .fill-stop-bot { stop-color: var(--chart-1, #5bc8ff); stop-opacity: 0.015; }
+  #responseSvg .stock-curve {
+    fill: none;
+    stroke: var(--muted-foreground, #8b98a8);
+    stroke-width: 1.6;
+    stroke-opacity: 0.64;
+    stroke-dasharray: 4 5;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  #responseSvg .curve-line {
+    fill: none;
+    stroke: var(--chart-1, #5bc8ff);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  #responseSvg .handle-layer { pointer-events: none; }
+  #responseSvg .band-handle {
+    pointer-events: all;
+    cursor: grab;
+    outline: none;
+    touch-action: none;
+  }
+  #responseSvg .band-handle:active { cursor: grabbing; }
+  #responseSvg .handle-hit { fill: transparent; stroke: none; pointer-events: all; }
+  #responseSvg .handle-ring {
+    fill: none;
+    stroke: var(--primary, #ff8a3d);
+    stroke-width: 1.2;
+    opacity: 0;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  #responseSvg .band-handle.selected .handle-ring { opacity: 0.42; }
+  #responseSvg .handle-dot {
+    fill: var(--primary, #ff8a3d);
+    stroke: var(--background, #0b0e12);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+    transition: stroke 0.1s, stroke-width 0.1s;
+  }
+  #responseSvg .band-handle.selected .handle-dot {
+    stroke: var(--primary-foreground, #111318);
+    stroke-width: 2.2;
+  }
+  #responseSvg .band-handle:focus-visible .handle-dot {
+    stroke: var(--chart-1, #5bc8ff);
+    stroke-width: 2.6;
+  }
+  #responseSvg .handle-tag { pointer-events: none; }
+  #responseSvg .handle-tag rect { fill: var(--primary, #ff8a3d); }
+  #responseSvg .handle-tag text {
+    fill: var(--primary-foreground, #111318);
+    font-size: 9.5px;
+    font-weight: 750;
+    letter-spacing: 0.02em;
+  }
+  #responseSvg.compact text { font-size: 12px; }
+  #responseSvg.compact .axis-unit { font-size: 10px; }
+  #responseSvg.compact .handle-tag text { font-size: 13px; }
+
+  .stage-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 15px;
+    padding: 0 0 1px 2px;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 9.5px;
+    line-height: 1.5;
+  }
+  .stage-foot b { color: var(--foreground, #e7edf3); font-weight: 600; opacity: 0.82; }
+
+  .band-details {
+    background: var(--card, #11161d);
+    color: var(--card-foreground, #e7edf3);
+    border: 1px solid var(--border, #26303c);
+    border-radius: var(--radius, 6px);
+    overflow: hidden;
+    min-width: 0;
+  }
+  .band-details > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--card-foreground, #e7edf3);
+  }
+  .band-details > summary::-webkit-details-marker { display: none; }
+  .band-details > summary::before {
+    content: "▸";
+    color: var(--primary, #ff8a3d);
+    font-size: 10px;
+    line-height: 1;
+    transition: transform 0.14s;
+  }
+  .band-details[open] > summary::before { transform: rotate(90deg); }
+  .band-details > summary:focus-visible { outline: 2px solid var(--primary, #ff8a3d); outline-offset: -2px; }
+  .summary-meta {
+    margin-left: auto;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 10px;
+    font-weight: 450;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .table-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    border-top: 1px solid var(--border, #26303c);
+    -webkit-overflow-scrolling: touch;
+  }
+  .band-table {
+    width: 100%;
+    min-width: 860px;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .band-table th {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border, #26303c);
+    background: var(--card, #11161d);
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 8.5px;
+    font-weight: 750;
+    letter-spacing: 0.11em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .band-table td {
+    padding: 4px 10px;
+    border-bottom: 1px solid var(--border, #26303c);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .band-table tbody tr:last-child td { border-bottom: 0; }
+  .band-table tbody tr { cursor: pointer; }
+  .band-table tbody tr:hover { background: var(--muted, #171e27); }
+  .band-table tbody tr.selected { background: var(--muted, #171e27); }
+  .band-table tbody tr.selected td:first-child { box-shadow: inset 2px 0 0 var(--primary, #ff8a3d); }
+  .row-band {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--foreground, #e7edf3);
+    font-weight: 650;
+  }
+  .row-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border, #26303c);
+  }
+  .band-table tbody tr.selected .row-dot { background: var(--primary, #ff8a3d); }
+  .cell-pair { display: flex; align-items: center; gap: 6px; }
+  .cell-pair input[type="range"] { width: 84px; height: 16px; flex: none; }
+  .num-input, .type-select {
+    background: var(--background, #0b0e12);
+    border: 1px solid var(--border, #26303c);
+    border-radius: 4px;
+    color: var(--foreground, #e7edf3);
+    padding: 2px 5px;
+    height: 23px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .num-input { width: 66px; }
+  .num-input.gain-num { width: 54px; }
+  .num-input.q-num { width: 62px; }
+  .type-select { width: 152px; max-width: 152px; }
+  .num-input:focus, .type-select:focus {
+    outline: 1px solid var(--primary, #ff8a3d);
+    outline-offset: 1px;
+    border-color: var(--primary, #ff8a3d);
+  }
+
+  .patch-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 13px 13px;
+    background: var(--card, #11161d);
+    color: var(--card-foreground, #e7edf3);
+    border: 1px solid var(--border, #26303c);
+    border-radius: var(--radius, 6px);
+  }
+  .patch-head {
+    display: flex;
+    align-items: center;
+    gap: 6px 11px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .patch-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .patch-title {
+    margin: 0;
+    color: var(--card-foreground, #e7edf3);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .patch-sub {
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .patch-count {
+    margin-left: auto;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 10px;
+    letter-spacing: 0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .patch-count.dirty { color: var(--primary, #ff8a3d); }
+  .copy-btn {
+    border: 0;
+    border-radius: calc(var(--radius, 6px) - 1px);
+    background: var(--primary, #ff8a3d);
+    color: var(--primary-foreground, #111318);
+    padding: 5px 12px;
+    font-size: 10.5px;
+    font-weight: 750;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: filter 0.12s, background 0.12s, color 0.12s;
+  }
+  .copy-btn:hover { filter: brightness(1.07); }
+  .copy-btn.copied { background: var(--chart-1, #5bc8ff); color: var(--background, #0b0e12); }
+  .copy-btn:focus-visible { outline: 2px solid var(--chart-1, #5bc8ff); outline-offset: 2px; }
+  .patch-json {
+    margin: 0;
+    padding: 10px 12px;
+    max-height: 310px;
+    overflow: auto;
+    background: var(--background, #0b0e12);
+    color: var(--foreground, #e7edf3);
+    border: 1px solid var(--border, #26303c);
+    border-radius: calc(var(--radius, 6px) - 2px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: pre;
+    tab-size: 2;
+  }
+  .patch-json:focus-visible { outline: 1px solid var(--primary, #ff8a3d); outline-offset: 1px; }
+
+  @media (max-width: 860px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .rail { gap: 10px; }
+    .rail-section { padding-bottom: 10px; }
+    .node-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 6px; }
+    .node-item { padding-top: 4px; padding-bottom: 4px; }
+  }
+  @media (max-width: 560px) {
+    .ident-sub { white-space: normal; }
+    .node-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .type-strip { width: 100%; justify-content: space-between; }
+    .type-btn { flex: 1 1 0; min-width: 42px; }
+    .band-readout { width: 100%; }
+    .stock-toggle { margin-left: 0; }
+    .stage-top { gap: 5px 8px; }
+    .patch-count { margin-left: 0; }
+    .copy-btn { margin-left: auto; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="appbar">
+    <div class="ident">
+      <span class="sigma" aria-hidden="true">Σ</span>
+      <span class="ident-title">EQ Eight</span>
+      <span class="ident-sep" aria-hidden="true">/</span>
+      <span class="ident-sub">Xiaomi Sound Party · MDZ-39-DB · Media pipeline 0x1408</span>
+    </div>
+    <div class="appbar-actions">
+      <span id="dirtySummary" class="dirty-summary">stock</span>
+      <button type="button" id="resetBtn" class="reset-btn" title="Restore the selected node and mode to the stock values">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.2A5.2 5.2 0 1 1 2.8 9.4M3.2 6.2V2.9M3.2 6.2h3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Reset to stock
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="rail" aria-label="Node and mode selection">
+      <section class="rail-section">
+        <div class="rail-label"><span>Node</span><span class="rail-hint">block map</span></div>
+        <div class="node-list" role="group" aria-label="EQ node">
+          <button type="button" class="node-item" data-node="Eq0Media" aria-pressed="false">
+            <span class="node-name">Eq0Media</span><span class="badge shared">shared</span><span class="node-offset">@0x2446</span>
+          </button>
+          <button type="button" class="node-item active" data-node="EQ74Media" aria-pressed="true">
+            <span class="node-name">EQ74Media</span><span class="badge shared">shared</span><span class="node-offset">@0x250e</span>
+          </button>
+          <button type="button" class="node-item" data-node="EQ75Media" aria-pressed="false">
+            <span class="node-name">EQ75Media</span><span class="badge split">split</span><span class="node-offset">@0x25d6 / 0x269e</span>
+          </button>
+          <button type="button" class="node-item" data-node="EQ76Media" aria-pressed="false">
+            <span class="node-name">EQ76Media</span><span class="badge split">split</span><span class="node-offset">@0x2766 / 0x282e</span>
+          </button>
+          <button type="button" class="node-item" data-node="EQ77Media" aria-pressed="false">
+            <span class="node-name">EQ77Media</span><span class="badge shared">shared</span><span class="node-offset">@0x28f6</span>
+          </button>
+          <button type="button" class="node-item" data-node="EQ80Media" aria-pressed="false">
+            <span class="node-name">EQ80Media</span><span class="badge split">split</span><span class="node-offset">@0x29be / 0x2a86</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="rail-section">
+        <div class="rail-label"><span>Mode</span></div>
+        <div class="segmented" role="group" aria-label="Mode">
+          <button type="button" data-mode="0" aria-pressed="true">0 · 标准</button>
+          <button type="button" data-mode="1" aria-pressed="false">1 · BASS</button>
+        </div>
+        <p class="block-note" id="blockNote"></p>
+      </section>
+
+      <section class="rail-section">
+        <div class="rail-label"><label for="globalRange">Global gain</label></div>
+        <div class="global-readout"><span id="globalValue">+2.0 dB</span></div>
+        <input type="range" id="globalRange" class="global-range" min="-24" max="24" step="0.1" value="2" aria-label="Global gain in dB">
+        <div class="global-scale" aria-hidden="true"><span>-24</span><span>0</span><span>+24</span></div>
+      </section>
+    </aside>
+
+    <div class="main-col">
+      <section class="eq-stage" aria-label="EQ response editor">
+        <div class="stage-top">
+          <div class="type-strip" role="group" aria-label="Selected band filter type">
+            <button type="button" class="type-btn" data-type-btn="hp" aria-pressed="false" title="High-pass · firmware iir_type 7 (0 is standard high-pass in the band table)" aria-label="High-pass filter, firmware IIR type 7">
+              <svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 21H9C14 21 13 7 19 7H32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="type-label">HP</span>
+            </button>
+            <button type="button" class="type-btn" data-type-btn="lp" aria-pressed="false" title="Low-pass · firmware iir_type 8 (1 is standard low-pass in the band table)" aria-label="Low-pass filter, firmware IIR type 8">
+              <svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 7H14C20 7 19 21 24 21H32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="type-label">LP</span>
+            </button>
+            <button type="button" class="type-btn" data-type-btn="bell" aria-pressed="false" title="Peak / bell · firmware iir_type 2" aria-label="Peak or bell filter, firmware IIR type 2">
+              <svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 16H8C12 16 12 6 17 6C22 6 22 16 26 16H32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="type-label">Bell</span>
+            </button>
+            <button type="button" class="type-btn" data-type-btn="hs" aria-pressed="false" title="High shelf · firmware iir_type 3 (5 is high shelf with Q in the band table)" aria-label="High shelf filter, firmware IIR type 3">
+              <svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 19H9C15 19 15 7 21 7H32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="type-label">Hi shelf</span>
+            </button>
+            <button type="button" class="type-btn" data-type-btn="ls" aria-pressed="false" title="Low shelf · firmware iir_type 4 (6 is low shelf with Q in the band table)" aria-label="Low shelf filter, firmware IIR type 4">
+              <svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 7H11C17 7 17 19 23 19H32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="type-label">Lo shelf</span>
+            </button>
+            <button type="button" class="type-btn" data-type-btn="notch" aria-pressed="false" title="Notch approximation · firmware has no notch type; maps to iir_type 2 as a narrow −18 dB cut (Q ≥ 8)" aria-label="Notch approximation, maps to firmware IIR type 2 as a narrow cut">
+              <svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 8H11L16.5 21L22 8H32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="type-label">Notch</span>
+            </button>
+          </div>
+
+          <div class="band-readout" id="bandReadout" aria-label="Selected band">
+            <span class="readout-band">BAND <strong id="roBand">0</strong></span>
+            <span><strong id="roFreq">14,000</strong> Hz</span>
+            <span><strong id="roGain">+4.6</strong> dB</span>
+            <span>Q <strong id="roQ">2</strong></span>
+            <span class="readout-type" id="roType">Peak / bell</span>
+            <span class="q-stepper" role="group" aria-label="Selected band Q">
+              <button type="button" id="qMinus" title="Decrease selected band Q">Q−</button>
+              <button type="button" id="qPlus" title="Increase selected band Q">Q+</button>
+            </span>
+          </div>
+
+          <label class="stock-toggle" title="Show the stock tuning as a muted reference curve under the edited response">
+            <input type="checkbox" id="stockToggle" checked aria-label="Show stock tuning overlay">
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="stock-toggle-label">stock</span>
+          </label>
+        </div>
+
+        <div class="graph-wrap">
+          <svg id="responseSvg" viewBox="0 0 1000 430" role="img" aria-label="EQ magnitude response from 20 Hz to 20 kHz"></svg>
+        </div>
+
+        <div class="stage-foot" aria-hidden="true">
+          <span><b>Drag handle</b> · ↔ frequency · ↕ gain</span>
+          <span><b>Scroll over handle</b> · Q</span>
+          <span><b>Click handle</b> · select band</span>
+        </div>
+      </section>
+
+      <details class="band-details" id="bandDetails">
+        <summary>
+          <span class="summary-title">Band parameters</span>
+          <span class="summary-meta">12 bands · secondary detail</span>
+        </summary>
+        <div class="table-scroll">
+          <table class="band-table" aria-label="EQ band parameters">
+            <thead>
+              <tr>
+                <th scope="col">Band</th>
+                <th scope="col">iir_type (0–8)</th>
+                <th scope="col">Frequency (Hz)</th>
+                <th scope="col">Gain (dB)</th>
+                <th scope="col">Q</th>
+              </tr>
+            </thead>
+            <tbody id="bandTableBody"></tbody>
+          </table>
+        </div>
+      </details>
+
+      <section class="patch-panel" aria-label="Patch JSON output">
+        <div class="patch-head">
+          <div class="patch-heading">
+            <h2 class="patch-title">Patch JSON</h2>
+            <span class="patch-sub" id="patchContext">EQ74Media · mode 0 · 标准</span>
+          </div>
+          <span class="patch-count" id="patchCount">0 edits</span>
+          <button type="button" id="copyBtn" class="copy-btn">Copy</button>
+        </div>
+        <pre id="patchJson" class="patch-json" tabindex="0"></pre>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const NODE_ORDER = ['Eq0Media', 'EQ74Media', 'EQ75Media', 'EQ76Media', 'EQ77Media', 'EQ80Media'];
+  const MODE_NAMES = ['标准', 'BASS'];
+
+  // Decoded stock EQ values from tests/media_blocks.json — EQ parameters only, no binary data.
+  const STOCK_RAW = {
+    "Eq0Media": { shared: true, offset: {"0": "0x2446", "1": "0x2446"}, blocks: {
+      "0": { global_gain_db: 0.0, bands: [
+        { index: 0, iir_type: 2, freq: 25, gain_db: 0.0, q: 0.7 },
+        { index: 1, iir_type: 2, freq: 53, gain_db: 0.0, q: 0.7 },
+        { index: 2, iir_type: 2, freq: 112, gain_db: 0.0, q: 0.7 },
+        { index: 3, iir_type: 2, freq: 238, gain_db: 0.0, q: 0.7 },
+        { index: 4, iir_type: 2, freq: 505, gain_db: 0.0, q: 0.7 },
+        { index: 5, iir_type: 2, freq: 1070, gain_db: 0.0, q: 0.7 },
+        { index: 6, iir_type: 2, freq: 2268, gain_db: 0.0, q: 0.7 },
+        { index: 7, iir_type: 2, freq: 4807, gain_db: 0.0, q: 0.7 },
+        { index: 8, iir_type: 2, freq: 10190, gain_db: 0.0, q: 0.7 },
+        { index: 9, iir_type: 2, freq: 21599, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 40, gain_db: 0.0, q: 0.7 },
+        { index: 11, iir_type: 8, freq: 18000, gain_db: 0.0, q: 0.7 }
+      ] },
+      "1": { global_gain_db: 0.0, bands: [
+        { index: 0, iir_type: 2, freq: 25, gain_db: 0.0, q: 0.7 },
+        { index: 1, iir_type: 2, freq: 53, gain_db: 0.0, q: 0.7 },
+        { index: 2, iir_type: 2, freq: 112, gain_db: 0.0, q: 0.7 },
+        { index: 3, iir_type: 2, freq: 238, gain_db: 0.0, q: 0.7 },
+        { index: 4, iir_type: 2, freq: 505, gain_db: 0.0, q: 0.7 },
+        { index: 5, iir_type: 2, freq: 1070, gain_db: 0.0, q: 0.7 },
+        { index: 6, iir_type: 2, freq: 2268, gain_db: 0.0, q: 0.7 },
+        { index: 7, iir_type: 2, freq: 4807, gain_db: 0.0, q: 0.7 },
+        { index: 8, iir_type: 2, freq: 10190, gain_db: 0.0, q: 0.7 },
+        { index: 9, iir_type: 2, freq: 21599, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 40, gain_db: 0.0, q: 0.7 },
+        { index: 11, iir_type: 8, freq: 18000, gain_db: 0.0, q: 0.7 }
+      ] }
+    }},
+    "EQ74Media": { shared: true, offset: {"0": "0x250e", "1": "0x250e"}, blocks: {
+      "0": { global_gain_db: 2.0, bands: [
+        { index: 0, iir_type: 2, freq: 14000, gain_db: 4.6, q: 2.0 },
+        { index: 1, iir_type: 2, freq: 16000, gain_db: 5.0, q: 2.0 },
+        { index: 2, iir_type: 2, freq: 7000, gain_db: -2.0, q: 2.0 },
+        { index: 3, iir_type: 2, freq: 4502, gain_db: -1.0, q: 4.0 },
+        { index: 4, iir_type: 2, freq: 10900, gain_db: 1.5, q: 5.5 },
+        { index: 5, iir_type: 2, freq: 4870, gain_db: -1.0, q: 5.0 },
+        { index: 6, iir_type: 2, freq: 8560, gain_db: -1.0, q: 4.0 },
+        { index: 7, iir_type: 2, freq: 13000, gain_db: 0.0, q: 0.7 },
+        { index: 8, iir_type: 2, freq: 18000, gain_db: -4.0, q: 6.0 },
+        { index: 9, iir_type: 2, freq: 21599, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 4000, gain_db: 3.0, q: 0.0 },
+        { index: 11, iir_type: 8, freq: 18000, gain_db: 0.0, q: 0.7 }
+      ] },
+      "1": { global_gain_db: 2.0, bands: [
+        { index: 0, iir_type: 2, freq: 14000, gain_db: 4.6, q: 2.0 },
+        { index: 1, iir_type: 2, freq: 16000, gain_db: 5.0, q: 2.0 },
+        { index: 2, iir_type: 2, freq: 7000, gain_db: -2.0, q: 2.0 },
+        { index: 3, iir_type: 2, freq: 4502, gain_db: -1.0, q: 4.0 },
+        { index: 4, iir_type: 2, freq: 10900, gain_db: 1.5, q: 5.5 },
+        { index: 5, iir_type: 2, freq: 4870, gain_db: -1.0, q: 5.0 },
+        { index: 6, iir_type: 2, freq: 8560, gain_db: -1.0, q: 4.0 },
+        { index: 7, iir_type: 2, freq: 13000, gain_db: 0.0, q: 0.7 },
+        { index: 8, iir_type: 2, freq: 18000, gain_db: -4.0, q: 6.0 },
+        { index: 9, iir_type: 2, freq: 21599, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 4000, gain_db: 3.0, q: 0.0 },
+        { index: 11, iir_type: 8, freq: 18000, gain_db: 0.0, q: 0.7 }
+      ] }
+    }},
+    "EQ75Media": { shared: false, offset: {"0": "0x25d6", "1": "0x269e"}, blocks: {
+      "0": { global_gain_db: 7.0, bands: [
+        { index: 0, iir_type: 2, freq: 18000, gain_db: 6.0, q: 6.0 },
+        { index: 1, iir_type: 2, freq: 17427, gain_db: 0.0, q: 0.7 },
+        { index: 2, iir_type: 2, freq: 112, gain_db: 0.0, q: 0.7 },
+        { index: 3, iir_type: 2, freq: 238, gain_db: 0.0, q: 0.7 },
+        { index: 4, iir_type: 2, freq: 505, gain_db: 0.0, q: 0.7 },
+        { index: 5, iir_type: 2, freq: 1070, gain_db: 0.0, q: 0.7 },
+        { index: 6, iir_type: 2, freq: 2268, gain_db: 0.0, q: 0.7 },
+        { index: 7, iir_type: 2, freq: 4807, gain_db: 0.0, q: 0.7 },
+        { index: 8, iir_type: 2, freq: 7858, gain_db: 0.0, q: 0.7 },
+        { index: 9, iir_type: 2, freq: 19806, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 4000, gain_db: 2.0, q: 0.0 },
+        { index: 11, iir_type: 8, freq: 18000, gain_db: 0.0, q: 0.7 }
+      ] },
+      "1": { global_gain_db: 7.0, bands: [
+        { index: 0, iir_type: 2, freq: 18000, gain_db: 6.0, q: 6.0 },
+        { index: 1, iir_type: 2, freq: 17427, gain_db: 0.0, q: 0.7 },
+        { index: 2, iir_type: 2, freq: 112, gain_db: 0.0, q: 0.7 },
+        { index: 3, iir_type: 2, freq: 238, gain_db: 0.0, q: 0.7 },
+        { index: 4, iir_type: 2, freq: 505, gain_db: 0.0, q: 0.7 },
+        { index: 5, iir_type: 2, freq: 1070, gain_db: 0.0, q: 0.7 },
+        { index: 6, iir_type: 2, freq: 4500, gain_db: 0.0, q: 0.7 },
+        { index: 7, iir_type: 2, freq: 4807, gain_db: 0.0, q: 0.7 },
+        { index: 8, iir_type: 2, freq: 7858, gain_db: 0.0, q: 0.7 },
+        { index: 9, iir_type: 2, freq: 19806, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 4000, gain_db: 2.0, q: 0.0 },
+        { index: 11, iir_type: 8, freq: 18000, gain_db: 0.0, q: 0.7 }
+      ] }
+    }},
+    "EQ76Media": { shared: false, offset: {"0": "0x2766", "1": "0x282e"}, blocks: {
+      "0": { global_gain_db: 0.0, bands: [
+        { index: 0, iir_type: 2, freq: 800, gain_db: -1.5, q: 3.5 },
+        { index: 1, iir_type: 2, freq: 3000, gain_db: -1.5, q: 4.5 },
+        { index: 2, iir_type: 2, freq: 65, gain_db: 2.5, q: 3.0 },
+        { index: 3, iir_type: 2, freq: 580, gain_db: -3.0, q: 3.0 },
+        { index: 4, iir_type: 2, freq: 75, gain_db: 4.0, q: 2.0 },
+        { index: 5, iir_type: 2, freq: 2000, gain_db: -2.0, q: 2.0 },
+        { index: 6, iir_type: 2, freq: 120, gain_db: 2.0, q: 3.0 },
+        { index: 7, iir_type: 2, freq: 180, gain_db: 2.0, q: 3.0 },
+        { index: 8, iir_type: 2, freq: 700, gain_db: 0.7, q: 2.0 },
+        { index: 9, iir_type: 2, freq: 60, gain_db: 4.0, q: 4.0 },
+        { index: 10, iir_type: 7, freq: 40, gain_db: 2.0, q: 0.0 },
+        { index: 11, iir_type: 8, freq: 4000, gain_db: 6.0, q: 0.0 }
+      ] },
+      "1": { global_gain_db: 0.0, bands: [
+        { index: 0, iir_type: 2, freq: 800, gain_db: -1.5, q: 3.5 },
+        { index: 1, iir_type: 2, freq: 3000, gain_db: -1.5, q: 4.5 },
+        { index: 2, iir_type: 2, freq: 65, gain_db: 2.5, q: 3.0 },
+        { index: 3, iir_type: 2, freq: 580, gain_db: -3.0, q: 3.0 },
+        { index: 4, iir_type: 2, freq: 75, gain_db: 4.0, q: 1.7 },
+        { index: 5, iir_type: 2, freq: 2000, gain_db: -2.0, q: 2.0 },
+        { index: 6, iir_type: 2, freq: 120, gain_db: 2.0, q: 3.0 },
+        { index: 7, iir_type: 2, freq: 180, gain_db: 2.0, q: 3.0 },
+        { index: 8, iir_type: 2, freq: 700, gain_db: 0.7, q: 2.0 },
+        { index: 9, iir_type: 2, freq: 60, gain_db: 4.0, q: 4.0 },
+        { index: 10, iir_type: 7, freq: 40, gain_db: 2.0, q: 0.0 },
+        { index: 11, iir_type: 8, freq: 4000, gain_db: 6.0, q: 0.0 }
+      ] }
+    }},
+    "EQ77Media": { shared: true, offset: {"0": "0x28f6", "1": "0x28f6"}, blocks: {
+      "0": { global_gain_db: 17.7, bands: [
+        { index: 0, iir_type: 2, freq: 150, gain_db: -2.5, q: 1.5 },
+        { index: 1, iir_type: 2, freq: 200, gain_db: -1.2, q: 2.0 },
+        { index: 2, iir_type: 2, freq: 100, gain_db: -1.5, q: 2.5 },
+        { index: 3, iir_type: 2, freq: 234, gain_db: -0.5, q: 4.0 },
+        { index: 4, iir_type: 2, freq: 260, gain_db: -0.3, q: 4.0 },
+        { index: 5, iir_type: 2, freq: 85, gain_db: -1.0, q: 3.5 },
+        { index: 6, iir_type: 2, freq: 320, gain_db: -0.6, q: 2.5 },
+        { index: 7, iir_type: 2, freq: 2700, gain_db: -1.5, q: 4.0 },
+        { index: 8, iir_type: 2, freq: 10190, gain_db: 0.0, q: 0.7 },
+        { index: 9, iir_type: 2, freq: 21599, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 45, gain_db: 3.0, q: 0.0 },
+        { index: 11, iir_type: 8, freq: 4000, gain_db: 2.0, q: 0.0 }
+      ] },
+      "1": { global_gain_db: 17.7, bands: [
+        { index: 0, iir_type: 2, freq: 150, gain_db: -2.5, q: 1.5 },
+        { index: 1, iir_type: 2, freq: 200, gain_db: -1.2, q: 2.0 },
+        { index: 2, iir_type: 2, freq: 100, gain_db: -1.5, q: 2.5 },
+        { index: 3, iir_type: 2, freq: 234, gain_db: -0.5, q: 4.0 },
+        { index: 4, iir_type: 2, freq: 260, gain_db: -0.3, q: 4.0 },
+        { index: 5, iir_type: 2, freq: 85, gain_db: -1.0, q: 3.5 },
+        { index: 6, iir_type: 2, freq: 320, gain_db: -0.6, q: 2.5 },
+        { index: 7, iir_type: 2, freq: 2700, gain_db: -1.5, q: 4.0 },
+        { index: 8, iir_type: 2, freq: 10190, gain_db: 0.0, q: 0.7 },
+        { index: 9, iir_type: 2, freq: 21599, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 45, gain_db: 3.0, q: 0.0 },
+        { index: 11, iir_type: 8, freq: 4000, gain_db: 2.0, q: 0.0 }
+      ] }
+    }},
+    "EQ80Media": { shared: false, offset: {"0": "0x29be", "1": "0x2a86"}, blocks: {
+      "0": { global_gain_db: 0.0, bands: [
+        { index: 0, iir_type: 2, freq: 92, gain_db: 5.5, q: 3.0 },
+        { index: 1, iir_type: 2, freq: 1200, gain_db: -2.0, q: 1.5 },
+        { index: 2, iir_type: 2, freq: 360, gain_db: -1.5, q: 1.5 },
+        { index: 3, iir_type: 2, freq: 80, gain_db: 0.0, q: 0.7 },
+        { index: 4, iir_type: 2, freq: 50, gain_db: 5.0, q: 3.0 },
+        { index: 5, iir_type: 2, freq: 150, gain_db: 1.5, q: 5.0 },
+        { index: 6, iir_type: 2, freq: 200, gain_db: 1.5, q: 3.0 },
+        { index: 7, iir_type: 2, freq: 3000, gain_db: 1.5, q: 1.0 },
+        { index: 8, iir_type: 2, freq: 10190, gain_db: 0.0, q: 0.7 },
+        { index: 9, iir_type: 2, freq: 21599, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 40, gain_db: 0.0, q: 0.7 },
+        { index: 11, iir_type: 8, freq: 18000, gain_db: 0.0, q: 0.7 }
+      ] },
+      "1": { global_gain_db: 0.0, bands: [
+        { index: 0, iir_type: 2, freq: 92, gain_db: 5.5, q: 3.0 },
+        { index: 1, iir_type: 2, freq: 1200, gain_db: -2.0, q: 1.5 },
+        { index: 2, iir_type: 2, freq: 360, gain_db: -1.5, q: 1.5 },
+        { index: 3, iir_type: 4, freq: 400, gain_db: 5.0, q: 0.707 },
+        { index: 4, iir_type: 2, freq: 50, gain_db: 5.0, q: 3.0 },
+        { index: 5, iir_type: 2, freq: 150, gain_db: 1.5, q: 5.0 },
+        { index: 6, iir_type: 2, freq: 200, gain_db: 1.5, q: 3.0 },
+        { index: 7, iir_type: 2, freq: 3000, gain_db: 1.5, q: 1.0 },
+        { index: 8, iir_type: 2, freq: 10190, gain_db: 0.0, q: 0.7 },
+        { index: 9, iir_type: 2, freq: 21599, gain_db: 0.0, q: 0.7 },
+        { index: 10, iir_type: 7, freq: 40, gain_db: 0.0, q: 0.7 },
+        { index: 11, iir_type: 8, freq: 18000, gain_db: 0.0, q: 0.7 }
+      ] }
+    }}
+  };
+
+  // ---------------------------------------------------------------------------
+  // Pure EQ core: stock model, biquad magnitude response, patch building.
+  // Exposed on globalThis.EQCore so the generated patch format can be tested
+  // outside a browser without duplicating logic.
+  // ---------------------------------------------------------------------------
+  const EQCore = (() => {
+    const FS = 48000;
+    const TWO_PI = Math.PI * 2;
+    const LN20 = Math.log(20);
+    const LN20K = Math.log(20000);
+    const SQRT1_2 = Math.SQRT1_2;
+
+    const TYPE_NAMES = {
+      0: 'High-pass',
+      1: 'Low-pass',
+      2: 'Peak / bell',
+      3: 'High shelf',
+      4: 'Low shelf',
+      5: 'High shelf Q',
+      6: 'Low shelf Q',
+      7: 'Adv. high-pass',
+      8: 'Adv. low-pass'
+    };
+
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const roundTo = (v, digits) => {
+      const p = Math.pow(10, digits);
+      return Math.round((Number(v) + Number.EPSILON) * p) / p;
+    };
+    const round1 = v => roundTo(v, 1);
+    const round3 = v => roundTo(v, 3);
+
+    const cloneBand = b => ({
+      index: b.index,
+      iir_type: b.iir_type,
+      freq: b.freq,
+      gain_db: b.gain_db,
+      q: b.q
+    });
+    const cloneBlock = b => ({
+      global_gain_db: b.global_gain_db,
+      bands: b.bands.map(cloneBand)
+    });
+
+    const STOCK = {};
+    for (const node of NODE_ORDER) {
+      STOCK[node] = {
+        '0': cloneBlock(STOCK_RAW[node].blocks['0']),
+        '1': cloneBlock(STOCK_RAW[node].blocks['1'])
+      };
+    }
+
+    function freshWork() {
+      const w = {};
+      for (const node of NODE_ORDER) {
+        if (STOCK_RAW[node].shared) {
+          const sharedBlock = cloneBlock(STOCK[node]['0']);
+          w[node] = { '0': sharedBlock, '1': sharedBlock };
+        } else {
+          w[node] = {
+            '0': cloneBlock(STOCK[node]['0']),
+            '1': cloneBlock(STOCK[node]['1'])
+          };
+        }
+      }
+      return w;
+    }
+
+    // RBJ cookbook biquad coefficients. Types:
+    // 0 HP, 1 LP, 2 peaking, 3 high shelf, 4 low shelf,
+    // 5 high shelf with Q, 6 low shelf with Q, 7 advanced HP, 8 advanced LP.
+    // Types 7/8 are approximated as HP/LP with Q and a passband gain trim.
+    function biquadCoeffs(band, fs = FS) {
+      const f = clamp(Number(band.freq) || 1000, 10, fs * 0.49);
+      const w0 = TWO_PI * f / fs;
+      const cosw = Math.cos(w0);
+      const sinw = Math.sin(w0);
+      const gainDb = Number(band.gain_db) || 0;
+      const rawQ = Number(band.q);
+      const q = (!Number.isFinite(rawQ) || rawQ <= 0.001) ? SQRT1_2 : Math.max(rawQ, 0.01);
+      const A = Math.pow(10, gainDb / 40);
+      const type = Number(band.iir_type) | 0;
+
+      let b0 = 1, b1 = 0, b2 = 0, a0 = 1, a1 = 0, a2 = 0;
+      let postGain = 1;
+
+      switch (type) {
+        case 0:
+        case 7: {
+          const alpha = sinw / (2 * q);
+          b0 = (1 + cosw) / 2;
+          b1 = -(1 + cosw);
+          b2 = (1 + cosw) / 2;
+          a0 = 1 + alpha;
+          a1 = -2 * cosw;
+          a2 = 1 - alpha;
+          postGain = Math.pow(10, gainDb / 20);
+          break;
+        }
+        case 1:
+        case 8: {
+          const alpha = sinw / (2 * q);
+          b0 = (1 - cosw) / 2;
+          b1 = 1 - cosw;
+          b2 = (1 - cosw) / 2;
+          a0 = 1 + alpha;
+          a1 = -2 * cosw;
+          a2 = 1 - alpha;
+          postGain = Math.pow(10, gainDb / 20);
+          break;
+        }
+        case 2: {
+          const alpha = sinw / (2 * q);
+          b0 = 1 + alpha * A;
+          b1 = -2 * cosw;
+          b2 = 1 - alpha * A;
+          a0 = 1 + alpha / A;
+          a1 = -2 * cosw;
+          a2 = 1 - alpha / A;
+          break;
+        }
+        case 3:
+        case 5: {
+          const shelfQ = type === 3 ? SQRT1_2 : q;
+          const alpha = sinw / (2 * shelfQ);
+          const k = 2 * Math.sqrt(A) * alpha;
+          b0 = A * ((A + 1) + (A - 1) * cosw + k);
+          b1 = -2 * A * ((A - 1) + (A + 1) * cosw);
+          b2 = A * ((A + 1) + (A - 1) * cosw - k);
+          a0 = (A + 1) - (A - 1) * cosw + k;
+          a1 = 2 * ((A - 1) - (A + 1) * cosw);
+          a2 = (A + 1) - (A - 1) * cosw - k;
+          break;
+        }
+        case 4:
+        case 6: {
+          const shelfQ = type === 4 ? SQRT1_2 : q;
+          const alpha = sinw / (2 * shelfQ);
+          const k = 2 * Math.sqrt(A) * alpha;
+          b0 = A * ((A + 1) - (A - 1) * cosw + k);
+          b1 = 2 * A * ((A - 1) - (A + 1) * cosw);
+          b2 = A * ((A + 1) - (A - 1) * cosw - k);
+          a0 = (A + 1) + (A - 1) * cosw + k;
+          a1 = -2 * ((A - 1) + (A + 1) * cosw);
+          a2 = (A + 1) + (A - 1) * cosw - k;
+          break;
+        }
+        default:
+          break;
+      }
+
+      return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0, gain: postGain };
+    }
+
+    function biquadMagDb(c, f, fs = FS) {
+      const w = TWO_PI * clamp(f, 1, fs * 0.499) / fs;
+      const cw = Math.cos(w), sw = Math.sin(w);
+      const c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+      const nr = c.b0 + c.b1 * cw + c.b2 * c2;
+      const ni = -(c.b1 * sw + c.b2 * s2);
+      const dr = 1 + c.a1 * cw + c.a2 * c2;
+      const di = -(c.a1 * sw + c.a2 * s2);
+      const mag = (Math.hypot(nr, ni) / Math.max(Math.hypot(dr, di), 1e-12)) * c.gain;
+      return 20 * Math.log10(Math.max(mag, 1e-9));
+    }
+
+    function coeffsForBlock(block, fs = FS) {
+      return block.bands.map(b => biquadCoeffs(b, fs));
+    }
+
+    function coeffResponseDb(coeffs, globalGainDb, freqs, fs = FS) {
+      const out = new Array(freqs.length);
+      for (let i = 0; i < freqs.length; i++) {
+        let db = globalGainDb;
+        for (let j = 0; j < coeffs.length; j++) db += biquadMagDb(coeffs[j], freqs[i], fs);
+        out[i] = db;
+      }
+      return out;
+    }
+
+    function responseDb(block, freqs, fs = FS) {
+      return coeffResponseDb(coeffsForBlock(block, fs), Number(block.global_gain_db) || 0, freqs, fs);
+    }
+
+    function logFreqs(count = 360) {
+      const out = new Array(count);
+      for (let i = 0; i < count; i++) {
+        out[i] = Math.exp(LN20 + (LN20K - LN20) * i / (count - 1));
+      }
+      return out;
+    }
+
+    function buildEdits(workBlock, stockBlock, node, mode) {
+      const edits = [];
+      const g = round1(workBlock.global_gain_db);
+      if (Math.abs(g - stockBlock.global_gain_db) > 1e-9) {
+        edits.push({ op: 'set_eq_global', node, mode: Number(mode), value: g });
+      }
+      for (let i = 0; i < 12; i++) {
+        const wb = workBlock.bands[i];
+        const sb = stockBlock.bands[i];
+        const e = { op: 'set_eq_band', node, mode: Number(mode), band: i };
+        let changed = false;
+
+        const freq = Math.round(wb.freq);
+        if (freq !== Math.round(sb.freq)) {
+          e.freq = freq;
+          changed = true;
+        }
+        const gain = round1(wb.gain_db);
+        if (Math.abs(gain - sb.gain_db) > 1e-9) {
+          e.gain_db = gain;
+          changed = true;
+        }
+        const q = round3(wb.q);
+        if (Math.abs(q - sb.q) > 1e-9) {
+          e.q = q;
+          changed = true;
+        }
+        const iirType = Number(wb.iir_type) | 0;
+        if (iirType !== (Number(sb.iir_type) | 0)) {
+          e.iir_type = iirType;
+          changed = true;
+        }
+        if (changed) edits.push(e);
+      }
+      return edits;
+    }
+
+    function makePatch(work, node, mode) {
+      const key = String(mode);
+      return { edits: buildEdits(work[node][key], STOCK[node][key], node, Number(mode)) };
+    }
+
+    function patchText(work, node, mode) {
+      return JSON.stringify(makePatch(work, node, mode), null, 2);
+    }
+
+    return {
+      FS, LN20, LN20K, TYPE_NAMES, STOCK,
+      clamp, round1, round3, cloneBand, cloneBlock,
+      freshWork, biquadCoeffs, biquadMagDb, coeffsForBlock, coeffResponseDb,
+      responseDb, logFreqs, buildEdits, makePatch, patchText
+    };
+  })();
+
+  globalThis.EQCore = EQCore;
+
+  // Node/validation runs without a DOM can use EQCore directly.
+  if (typeof document === 'undefined') return;
+
+  const {
+    clamp, round1, round3, STOCK, freshWork, TYPE_NAMES
+  } = EQCore;
+
+  const work = freshWork();
+  const state = {
+    node: 'EQ74Media',
+    mode: 0,
+    band: 0,
+    stockOverlay: true
+  };
+
+  const $ = id => document.getElementById(id);
+  const els = {
+    nodeButtons: Array.from(document.querySelectorAll('[data-node]')),
+    modeButtons: Array.from(document.querySelectorAll('[data-mode]')),
+    typeButtons: Array.from(document.querySelectorAll('[data-type-btn]')),
+    blockNote: $('blockNote'),
+    globalRange: $('globalRange'),
+    globalValue: $('globalValue'),
+    stockToggle: $('stockToggle'),
+    svg: $('responseSvg'),
+    qMinus: $('qMinus'),
+    qPlus: $('qPlus'),
+    roBand: $('roBand'),
+    roFreq: $('roFreq'),
+    roGain: $('roGain'),
+    roQ: $('roQ'),
+    roType: $('roType'),
+    bandTableBody: $('bandTableBody'),
+    patchJson: $('patchJson'),
+    patchCount: $('patchCount'),
+    patchContext: $('patchContext'),
+    copyBtn: $('copyBtn'),
+    resetBtn: $('resetBtn'),
+    dirtySummary: $('dirtySummary')
+  };
+
+  let CHART_W = 1000;
+  let CHART_H = 430;
+  let PLOT = { x: 58, y: 24, w: 920, h: 366, r: 978, b: 390 };
+  let compactLayout = false;
+  const Y_MIN = -24;
+  const Y_MAX = 24;
+  const Y_SPAN = Y_MAX - Y_MIN;
+  const CHART_FREQS = EQCore.logFreqs(360);
+  const FREQ_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+  const FREQ_GRID = [20, 30, 40, 50, 60, 80, 100, 200, 300, 400, 500, 600, 800, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 20000];
+  const DB_GRID = [-24, -18, -12, -6, 0, 6, 12, 18, 24];
+
+  const TYPE_BUTTON_INFO = {
+    hp: { group: [0, 7], target: 7 },
+    lp: { group: [1, 8], target: 8 },
+    bell: { group: [2], target: 2 },
+    hs: { group: [3, 5], target: 3 },
+    ls: { group: [4, 6], target: 4 }
+  };
+
+  let drag = null;
+  let copyTimer = null;
+
+  function currentKey() { return String(state.mode); }
+  function currentBlock() { return work[state.node][currentKey()]; }
+  function currentStockBlock() { return STOCK[state.node][currentKey()]; }
+  function currentBand() { return currentBlock().bands[state.band]; }
+
+  function fmtDb(v, digits = 1) {
+    const n = Number(v);
+    const s = n.toFixed(digits);
+    return (n > 0 ? '+' : '') + s;
+  }
+
+  function fmtGain(v) {
+    return round1(v).toFixed(1);
+  }
+
+  function fmtQ(q) {
+    if (q === 0) return '0';
+    const r = round3(q);
+    if (Math.abs(r - Math.round(r)) < 1e-9) return String(Math.round(r));
+    return String(r).replace(/0+$/, '').replace(/\.$/, '');
+  }
+
+  function freqToX(f) {
+    const lf = Math.log(clamp(f, 20, 20000));
+    return PLOT.x + (lf - EQCore.LN20) / (EQCore.LN20K - EQCore.LN20) * PLOT.w;
+  }
+
+  function dbToY(db) {
+    return PLOT.y + (Y_MAX - clamp(db, Y_MIN, Y_MAX)) / Y_SPAN * PLOT.h;
+  }
+
+  function updateLayout() {
+    const wrap = els.svg.parentElement;
+    const width = wrap ? wrap.clientWidth : 0;
+    const compact = width > 0 && width < 700;
+    if (compact === compactLayout) return false;
+    compactLayout = compact;
+    CHART_W = compact ? 600 : 1000;
+    CHART_H = 430;
+    const left = compact ? 42 : 58;
+    const right = compact ? 16 : 22;
+    PLOT = { x: left, y: 24, w: CHART_W - left - right, h: 366, r: 0, b: 0 };
+    PLOT.r = PLOT.x + PLOT.w;
+    PLOT.b = PLOT.y + PLOT.h;
+    els.svg.setAttribute('viewBox', `0 0 ${CHART_W} ${CHART_H}`);
+    els.svg.classList.toggle('compact', compact);
+    return true;
+  }
+
+  function clientToSvg(clientX, clientY) {
+    const rect = els.svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { x: 0, y: 0 };
+    return {
+      x: (clientX - rect.left) / rect.width * CHART_W,
+      y: (clientY - rect.top) / rect.height * CHART_H
+    };
+  }
+
+  function activeTypeKey(band) {
+    if (band._notch) return 'notch';
+    switch (Number(band.iir_type) | 0) {
+      case 0:
+      case 7: return 'hp';
+      case 1:
+      case 8: return 'lp';
+      case 2: return 'bell';
+      case 3:
+      case 5: return 'hs';
+      case 4:
+      case 6: return 'ls';
+      default: return 'bell';
+    }
+  }
+
+  function maybeClearNotch(band) {
+    if (band._notch && (band.gain_db > -6 || band.q < 4)) {
+      delete band._notch;
+      delete band._prev;
+    }
+  }
+
+  function nextQ(q, dir) {
+    const base = (Number.isFinite(q) && q >= 0.05) ? q : Math.SQRT1_2;
+    const step = Math.max(0.05, base * 0.08);
+    return clamp(round3(base + dir * step), 0.01, 100);
+  }
+
+  function adjustQ(idx, dir) {
+    const band = currentBlock().bands[idx];
+    band.q = nextQ(band.q, dir);
+    maybeClearNotch(band);
+  }
+
+  function editsFor(node, mode) {
+    const key = String(mode);
+    return EQCore.buildEdits(work[node][key], STOCK[node][key], node, Number(mode));
+  }
+
+  function blockNoteHtml() {
+    const raw = STOCK_RAW[state.node];
+    if (raw.shared) {
+      return `<span class="badge shared">shared block</span><code>${raw.offset['0']}</code> — one block for mode 0 标准 and mode 1 BASS. Edits mirror across modes.`;
+    }
+    return `<span class="badge split">split blocks</span>mode 0 标准 <code>${raw.offset['0']}</code> · mode 1 BASS <code>${raw.offset['1']}</code> — edits apply to the selected mode.`;
+  }
+
+  // ---------- band detail table ----------
+  function buildTable() {
+    const typeOptions = Object.keys(TYPE_NAMES).map(t =>
+      `<option value="${t}">${t} · ${TYPE_NAMES[t]}</option>`
+    ).join('');
+    let html = '';
+    for (let i = 0; i < 12; i++) {
+      html += `<tr data-band-row="${i}">
+        <td><span class="row-band"><span class="row-dot" aria-hidden="true"></span>${i}</span></td>
+        <td><select class="type-select" data-field="iir_type" data-band="${i}" aria-label="Band ${i} IIR type">${typeOptions}</select></td>
+        <td><div class="cell-pair"><input type="range" class="cell-range" data-field="freq" data-band="${i}" min="20" max="20000" step="1" aria-label="Band ${i} frequency slider"><input type="number" class="num-input freq-num" data-field="freq" data-band="${i}" min="10" max="24000" step="1" aria-label="Band ${i} frequency in hertz"></div></td>
+        <td><div class="cell-pair"><input type="range" class="cell-range" data-field="gain_db" data-band="${i}" min="-24" max="24" step="0.1" aria-label="Band ${i} gain slider"><input type="number" class="num-input gain-num" data-field="gain_db" data-band="${i}" min="-24" max="24" step="0.1" aria-label="Band ${i} gain in decibels"></div></td>
+        <td><input type="number" class="num-input q-num" data-field="q" data-band="${i}" min="0.01" max="100" step="0.001" aria-label="Band ${i} Q"></td>
+      </tr>`;
+    }
+    els.bandTableBody.innerHTML = html;
+  }
+
+  function syncTable(skipEl) {
+    const block = currentBlock();
+    for (let i = 0; i < 12; i++) {
+      const band = block.bands[i];
+      const row = els.bandTableBody.children[i];
+      if (!row) continue;
+      row.classList.toggle('selected', i === state.band);
+
+      const sel = row.querySelector('select[data-field="iir_type"]');
+      if (sel && sel !== skipEl) sel.value = String(band.iir_type);
+
+      const inputs = row.querySelectorAll('input');
+      for (const el of inputs) {
+        if (el === skipEl) continue;
+        if (el.dataset.field === 'freq') el.value = String(Math.round(band.freq));
+        else if (el.dataset.field === 'gain_db') el.value = fmtGain(band.gain_db);
+        else if (el.dataset.field === 'q') el.value = fmtQ(band.q);
+      }
+    }
+  }
+
+  function parseFieldValue(field, raw, source) {
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return null;
+    if (field === 'freq') {
+      const rounded = Math.round(n);
+      return source === 'range' ? clamp(rounded, 20, 20000) : clamp(rounded, 10, 24000);
+    }
+    if (field === 'gain_db') return clamp(round1(n), -24, 24);
+    if (field === 'q') return clamp(round3(n), 0.01, 100);
+    if (field === 'iir_type') return clamp(Math.round(n), 0, 8);
+    return null;
+  }
+
+  function applyBandField(idx, field, value) {
+    const band = currentBlock().bands[idx];
+    if (field === 'iir_type') {
+      if (band._notch && value !== 2) {
+        delete band._notch;
+        delete band._prev;
+      }
+      band.iir_type = value;
+      return;
+    }
+    band[field] = value;
+    if (field === 'gain_db' || field === 'q') maybeClearNotch(band);
+  }
+
+  // ---------- graph ----------
+  function renderGraph() {
+    const block = currentBlock();
+    const stockBlock = currentStockBlock();
+    const curVals = EQCore.responseDb(block, CHART_FREQS);
+    const stockVals = EQCore.responseDb(stockBlock, CHART_FREQS);
+
+    const pathFor = vals => {
+      let d = '';
+      for (let i = 0; i < vals.length; i++) {
+        const x = PLOT.x + PLOT.w * i / (vals.length - 1);
+        const y = dbToY(vals[i]);
+        d += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+      }
+      return d;
+    };
+
+    const areaFor = vals => {
+      let d = 'M' + PLOT.x.toFixed(2) + ' ' + PLOT.b.toFixed(2);
+      for (let i = 0; i < vals.length; i++) {
+        const x = PLOT.x + PLOT.w * i / (vals.length - 1);
+        const y = dbToY(vals[i]);
+        d += 'L' + x.toFixed(2) + ' ' + y.toFixed(2);
+      }
+      d += 'L' + PLOT.r.toFixed(2) + ' ' + PLOT.b.toFixed(2) + 'Z';
+      return d;
+    };
+
+    const parts = [];
+    parts.push(`<defs>
+      <clipPath id="plotClip"><rect x="${PLOT.x}" y="${PLOT.y}" width="${PLOT.w}" height="${PLOT.h}"/></clipPath>
+      <linearGradient id="curveFill" gradientUnits="userSpaceOnUse" x1="0" y1="${PLOT.y}" x2="0" y2="${PLOT.b}">
+        <stop offset="0" class="fill-stop-top"/>
+        <stop offset="0.62" class="fill-stop-mid"/>
+        <stop offset="1" class="fill-stop-bot"/>
+      </linearGradient>
+    </defs>`);
+
+    parts.push('<g class="grid-layer" aria-hidden="true">');
+    for (const dbv of DB_GRID) {
+      const y = dbToY(dbv);
+      let cls = 'grid-line';
+      if (dbv === 0) cls += ' zero-line';
+      else if ([-12, -6, 6, 12].includes(dbv)) cls += ' major';
+      const x1 = PLOT.x.toFixed(2), x2 = PLOT.r.toFixed(2), ys = y.toFixed(2);
+      parts.push(`<line class="${cls}" x1="${x1}" y1="${ys}" x2="${x2}" y2="${ys}"/>`);
+    }
+    for (const dbv of DB_GRID) {
+      const y = dbToY(dbv);
+      const label = dbv === 0 ? '0' : (dbv > 0 ? '+' + dbv : String(dbv));
+      parts.push(`<text class="axis-label${dbv === 0 ? ' strong' : ''}" x="${PLOT.x - 9}" y="${(y + 3.6).toFixed(2)}" text-anchor="end">${label}</text>`);
+    }
+    for (const f of FREQ_GRID) {
+      const x = freqToX(f);
+      const major = FREQ_TICKS.includes(f);
+      parts.push(`<line class="grid-line v${major ? ' major' : ''}" x1="${x.toFixed(2)}" y1="${PLOT.y}" x2="${x.toFixed(2)}" y2="${PLOT.b}"/>`);
+    }
+    for (let i = 0; i < block.bands.length; i++) {
+      const x = freqToX(block.bands[i].freq);
+      parts.push(`<line class="band-freq-line${i === state.band ? ' selected' : ''}" x1="${x.toFixed(2)}" y1="${PLOT.y}" x2="${x.toFixed(2)}" y2="${PLOT.b}"/>`);
+    }
+    for (const f of FREQ_TICKS) {
+      const x = freqToX(f);
+      const label = f >= 1000 ? (f / 1000) + 'k' : String(f);
+      parts.push(`<text class="axis-label" x="${x.toFixed(2)}" y="${(PLOT.b + 18).toFixed(2)}" text-anchor="middle">${label}</text>`);
+    }
+    parts.push(`<text class="axis-unit" x="${PLOT.x - 9}" y="${PLOT.y - 8}" text-anchor="end">dB</text>`);
+    parts.push(`<text class="axis-unit" x="${PLOT.r}" y="${PLOT.b + 34}" text-anchor="end">Hz</text>`);
+    parts.push('</g>');
+
+    parts.push('<g class="curve-layer" clip-path="url(#plotClip)">');
+    parts.push(`<path class="curve-area" d="${areaFor(curVals)}"/>`);
+    if (state.stockOverlay) parts.push(`<path class="stock-curve" d="${pathFor(stockVals)}"/>`);
+    parts.push(`<path class="curve-line" d="${pathFor(curVals)}"/>`);
+    parts.push('</g>');
+
+    parts.push('<g class="handle-layer">');
+    const order = [];
+    for (let i = 0; i < block.bands.length; i++) if (i !== state.band) order.push(i);
+    if (order.length < block.bands.length) order.push(state.band);
+
+    for (const i of order) {
+      const b = block.bands[i];
+      const hx = freqToX(b.freq);
+      const hy = dbToY(block.global_gain_db + b.gain_db);
+      const sel = i === state.band;
+      const r = sel ? (compactLayout ? 6.4 : 6.1) : (compactLayout ? 5.4 : 4.8);
+      const hitR = compactLayout ? 19 : 16;
+      const aria = `Band ${i}: ${Math.round(b.freq)} hertz, ${fmtDb(b.gain_db)} decibels, Q ${fmtQ(b.q)}, iir type ${b.iir_type}`;
+      let tag = '';
+      if (sel) {
+        const tagW = compactLayout ? 48 : 44;
+        const tagH = compactLayout ? 21 : 18;
+        const gap = 12;
+        let dx = gap;
+        if (hx + dx + tagW > PLOT.r - 2) dx = -gap - tagW;
+        const below = hy - (tagH + 11) < PLOT.y + 4;
+        let dy = below ? (compactLayout ? 13 : 11) : -(tagH + 11);
+        dy = clamp(dy, PLOT.y + 4 - hy, PLOT.b - tagH - 4 - hy);
+        tag = `<g class="handle-tag" aria-hidden="true"><rect x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" width="${tagW}" height="${tagH}" rx="${compactLayout ? 6 : 4}"/><text x="${(dx + tagW / 2).toFixed(1)}" y="${(dy + tagH / 2 + 3.7).toFixed(1)}" text-anchor="middle">iir ${b.iir_type}</text></g>`;
+      }
+      parts.push(`<g class="band-handle${sel ? ' selected' : ''}" data-band-handle="${i}" transform="translate(${hx.toFixed(2)} ${hy.toFixed(2)})" tabindex="0" role="button" aria-label="${aria}">
+        <circle class="handle-hit" r="${hitR}"/>
+        <circle class="handle-ring" r="${(r + 4.2).toFixed(1)}"/>
+        <circle class="handle-dot" r="${r.toFixed(1)}"/>
+        ${tag}
+      </g>`);
+    }
+    parts.push('</g>');
+
+    els.svg.innerHTML = parts.join('');
+  }
+
+  // ---------- full render ----------
+  function renderAll(skipEl) {
+    const block = currentBlock();
+    const band = block.bands[state.band];
+
+    for (const btn of els.nodeButtons) {
+      const node = btn.dataset.node;
+      const active = node === state.node;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      btn.classList.toggle('dirty', editsFor(node, state.mode).length > 0);
+    }
+
+    for (const btn of els.modeButtons) {
+      const active = Number(btn.dataset.mode) === state.mode;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    els.blockNote.innerHTML = blockNoteHtml();
+    els.globalRange.value = String(block.global_gain_db);
+    els.globalValue.textContent = `${fmtDb(block.global_gain_db)} dB`;
+    els.stockToggle.checked = state.stockOverlay;
+
+    const typeKey = activeTypeKey(band);
+    for (const btn of els.typeButtons) {
+      btn.setAttribute('aria-pressed', btn.dataset.typeBtn === typeKey ? 'true' : 'false');
+    }
+
+    els.roBand.textContent = String(state.band);
+    els.roFreq.textContent = Math.round(band.freq).toLocaleString('en-US');
+    els.roGain.textContent = fmtDb(band.gain_db);
+    els.roQ.textContent = fmtQ(band.q);
+    els.roType.textContent = band._notch ? 'Notch (approx.)' : (TYPE_NAMES[Number(band.iir_type) | 0] || 'Filter');
+
+    syncTable(skipEl);
+    renderGraph();
+
+    const patch = EQCore.makePatch(work, state.node, state.mode);
+    const edits = patch.edits;
+    els.patchJson.textContent = JSON.stringify(patch, null, 2);
+    els.patchCount.textContent = `${edits.length} edit${edits.length === 1 ? '' : 's'}`;
+    els.patchCount.classList.toggle('dirty', edits.length > 0);
+    els.patchContext.textContent = `${state.node} · mode ${state.mode} · ${MODE_NAMES[state.mode]}`;
+    els.dirtySummary.textContent = edits.length
+      ? `${edits.length} change${edits.length === 1 ? '' : 's'} vs stock`
+      : 'stock';
+    els.dirtySummary.classList.toggle('dirty', edits.length > 0);
+  }
+
+  // ---------- reset ----------
+  function resetCurrent() {
+    const stockClone = EQCore.cloneBlock(EQCore.STOCK[state.node][currentKey()]);
+    if (STOCK_RAW[state.node].shared) {
+      work[state.node]['0'] = stockClone;
+      work[state.node]['1'] = stockClone;
+    } else {
+      work[state.node][currentKey()] = stockClone;
+    }
+    renderAll();
+  }
+
+  // ---------- copy ----------
+  async function copyPatch() {
+    const text = els.patchJson.textContent;
+    let ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (_) {
+        ok = false;
+      }
+    }
+    els.copyBtn.textContent = ok ? 'Copied' : 'Copy failed';
+    els.copyBtn.classList.toggle('copied', ok);
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      els.copyBtn.textContent = 'Copy';
+      els.copyBtn.classList.remove('copied');
+    }, 1400);
+  }
+
+  // ---------- graph pointer interactions ----------
+  function onPointerDown(e) {
+    const handle = e.target.closest ? e.target.closest('[data-band-handle]') : null;
+    if (!handle) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+
+    const idx = Number(handle.dataset.bandHandle);
+    const band = currentBlock().bands[idx];
+    const p = clientToSvg(e.clientX, e.clientY);
+    drag = {
+      pointerId: e.pointerId,
+      band: idx,
+      startX: p.x,
+      startY: p.y,
+      startLog: Math.log(clamp(band.freq, 20, 20000)),
+      startGain: band.gain_db
+    };
+    try { els.svg.setPointerCapture(e.pointerId); } catch (_) {}
+    els.svg.classList.add('dragging');
+
+    if (state.band !== idx) {
+      state.band = idx;
+      renderAll();
+    }
+  }
+
+  function onPointerMove(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    e.preventDefault();
+    const p = clientToSvg(e.clientX, e.clientY);
+    const dx = p.x - drag.startX;
+    const dy = p.y - drag.startY;
+
+    const logF = clamp(
+      drag.startLog + dx / PLOT.w * (EQCore.LN20K - EQCore.LN20),
+      EQCore.LN20,
+      EQCore.LN20K
+    );
+    const freq = clamp(Math.round(Math.exp(logF)), 20, 20000);
+    const dbDelta = -dy / PLOT.h * Y_SPAN;
+    const gain = clamp(round1(drag.startGain + dbDelta), -24, 24);
+
+    const band = currentBlock().bands[drag.band];
+    if (band.freq !== freq || band.gain_db !== gain) {
+      band.freq = freq;
+      band.gain_db = gain;
+      maybeClearNotch(band);
+      renderAll();
+    }
+  }
+
+  function endDrag(e) {
+    if (!drag) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
+    const d = drag;
+    drag = null;
+    els.svg.classList.remove('dragging');
+    try {
+      if (els.svg.hasPointerCapture && els.svg.hasPointerCapture(d.pointerId)) {
+        els.svg.releasePointerCapture(d.pointerId);
+      }
+    } catch (_) {}
+  }
+
+  function onWheel(e) {
+    const handle = e.target.closest ? e.target.closest('[data-band-handle]') : null;
+    if (!handle) return;
+    e.preventDefault();
+    const idx = Number(handle.dataset.bandHandle);
+    const dx = Number(e.deltaX) || 0;
+    const dy = Number(e.deltaY) || 0;
+    const rawDelta = Math.abs(dy) >= Math.abs(dx) ? dy : -dx;
+    if (!rawDelta) return;
+    state.band = idx;
+    adjustQ(idx, rawDelta < 0 ? 1 : -1);
+    renderAll();
+  }
+
+  function onSvgKeyDown(e) {
+    const handle = e.target.closest ? e.target.closest('[data-band-handle]') : null;
+    if (!handle) return;
+    const idx = Number(handle.dataset.bandHandle);
+    const band = currentBlock().bands[idx];
+    let changed = false;
+    switch (e.key) {
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        const factor = e.key === 'ArrowRight' ? 1.02 : 1 / 1.02;
+        const next = clamp(Math.round(band.freq * factor), 10, 24000);
+        if (next !== band.freq) {
+          band.freq = next;
+          changed = true;
+        }
+        break;
+      }
+      case 'ArrowUp':
+      case 'ArrowDown': {
+        const delta = e.key === 'ArrowUp' ? 0.1 : -0.1;
+        const next = clamp(round1(band.gain_db + delta), -24, 24);
+        if (next !== band.gain_db) {
+          band.gain_db = next;
+          maybeClearNotch(band);
+          changed = true;
+        }
+        break;
+      }
+      case '+':
+      case '=':
+      case '-':
+      case '_': {
+        adjustQ(idx, (e.key === '+' || e.key === '=') ? 1 : -1);
+        changed = true;
+        break;
+      }
+      default:
+        return;
+    }
+    if (changed) {
+      e.preventDefault();
+      state.band = idx;
+      renderAll();
+      const nextHandle = els.svg.querySelector(`[data-band-handle="${idx}"]`);
+      if (nextHandle) {
+        try { nextHandle.focus({ preventScroll: true }); } catch (_) { nextHandle.focus(); }
+      }
+    }
+  }
+
+  // ---------- wiring ----------
+  buildTable();
+  updateLayout();
+
+  for (const btn of els.nodeButtons) {
+    btn.addEventListener('click', () => {
+      const node = btn.dataset.node;
+      if (node === state.node) return;
+      state.node = node;
+      renderAll();
+    });
+  }
+
+  for (const btn of els.modeButtons) {
+    btn.addEventListener('click', () => {
+      const mode = Number(btn.dataset.mode);
+      if (mode === state.mode) return;
+      state.mode = mode;
+      renderAll();
+    });
+  }
+
+  for (const btn of els.typeButtons) {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.typeBtn;
+      const band = currentBand();
+      if (key === 'notch') {
+        if (!band._notch) {
+          band._prev = { iir_type: band.iir_type, gain_db: band.gain_db, q: band.q };
+          band._notch = true;
+          band.iir_type = 2;
+          band.gain_db = -18.0;
+          band.q = Math.max(band.q, 8.0);
+        }
+      } else {
+        if (band._notch) {
+          if (band._prev) {
+            band.gain_db = band._prev.gain_db;
+            band.q = band._prev.q;
+          }
+          delete band._prev;
+          band._notch = false;
+        }
+        const info = TYPE_BUTTON_INFO[key];
+        if (info && !info.group.includes(Number(band.iir_type))) {
+          band.iir_type = info.target;
+        }
+      }
+      renderAll();
+    });
+  }
+
+  els.qMinus.addEventListener('click', () => {
+    adjustQ(state.band, -1);
+    renderAll();
+  });
+  els.qPlus.addEventListener('click', () => {
+    adjustQ(state.band, 1);
+    renderAll();
+  });
+
+  els.globalRange.addEventListener('input', () => {
+    const value = round1(clamp(Number(els.globalRange.value), -24, 24));
+    if (!Number.isFinite(value)) return;
+    currentBlock().global_gain_db = value;
+    renderAll();
+  });
+
+  els.stockToggle.addEventListener('change', () => {
+    state.stockOverlay = els.stockToggle.checked;
+    renderGraph();
+  });
+
+  els.resetBtn.addEventListener('click', resetCurrent);
+  els.copyBtn.addEventListener('click', copyPatch);
+
+  els.bandTableBody.addEventListener('focusin', e => {
+    const row = e.target.closest ? e.target.closest('tr[data-band-row]') : null;
+    if (!row) return;
+    const idx = Number(row.dataset.bandRow);
+    if (idx !== state.band) {
+      state.band = idx;
+      renderAll();
+    }
+  });
+
+  els.bandTableBody.addEventListener('click', e => {
+    const row = e.target.closest ? e.target.closest('tr[data-band-row]') : null;
+    if (!row || e.target.closest('input, select, button')) return;
+    const idx = Number(row.dataset.bandRow);
+    if (idx !== state.band) {
+      state.band = idx;
+      renderAll();
+    }
+  });
+
+  els.bandTableBody.addEventListener('input', e => {
+    const el = e.target;
+    const field = el.dataset && el.dataset.field;
+    if (!field || el.tagName === 'SELECT') return;
+    if (el.type === 'number' && el.value === '') return;
+    const value = parseFieldValue(field, el.value, el.type);
+    if (value === null) return;
+    const idx = Number(el.dataset.band);
+    state.band = idx;
+    applyBandField(idx, field, value);
+    renderAll(el);
+  });
+
+  els.bandTableBody.addEventListener('change', e => {
+    const el = e.target;
+    const field = el.dataset && el.dataset.field;
+    if (!field) return;
+    const idx = Number(el.dataset.band);
+    state.band = idx;
+    if (el.value !== '' && el.value != null) {
+      const value = parseFieldValue(field, el.value, el.tagName === 'SELECT' ? 'select' : el.type);
+      if (value !== null) applyBandField(idx, field, value);
+    }
+    renderAll();
+  });
+
+  els.svg.addEventListener('pointerdown', onPointerDown);
+  els.svg.addEventListener('pointermove', onPointerMove);
+  els.svg.addEventListener('pointerup', endDrag);
+  els.svg.addEventListener('pointercancel', endDrag);
+  els.svg.addEventListener('lostpointercapture', endDrag);
+  els.svg.addEventListener('wheel', onWheel, { passive: false });
+  els.svg.addEventListener('keydown', onSvgKeyDown);
+
+  window.addEventListener('resize', () => {
+    if (updateLayout()) renderGraph();
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

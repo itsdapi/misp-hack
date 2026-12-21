@@ -1,0 +1,5 @@
+{
+  "edits": [
+    {"op": "set_eq_band", "node": "EQ76Media", "mode": 1, "band": 4, "gain_db": 4.5}
+  ]
+}

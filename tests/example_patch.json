@@ -1,0 +1,8 @@
+{
+  "edits": [
+    {"op": "set_eq_band", "node": "EQ74Media", "mode": 0, "band": 0, "gain_db": 5.1},
+    {"op": "set_eq_band", "node": "EQ76Media", "mode": 0, "band": 4, "gain_db": 4.5},
+    {"op": "set_eq_band", "node": "EQ76Media", "mode": 1, "band": 4, "gain_db": 4.5},
+    {"op": "set_dyneq_band", "node": "DynamicMedia", "mode": 0, "band": 0, "gain_db": 4.5}
+  ]
+}

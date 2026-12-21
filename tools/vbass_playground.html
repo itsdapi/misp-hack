@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VBass Playground</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; background:var(--background,#0b0e12); color:var(--foreground,#e7edf3); }
+  body { font-family:var(--font-sans,"Inter","Segoe UI",system-ui,sans-serif); font-size:13px; line-height:1.45; }
+  #app { max-width:760px; margin:0 auto; padding:0 0 30px; }
+  .hd { display:flex; align-items:baseline; gap:10px; padding:14px 0 10px; border-bottom:1px solid var(--border,#26303c); }
+  .hd h1 { margin:0; font-size:17px; font-weight:750; }
+  .hd span { font-size:11px; color:var(--muted-foreground,#8b98a8); }
+  .row { display:flex; align-items:center; gap:14px; padding:11px 0; border-bottom:1px solid var(--border,#26303c); }
+  .row label { min-width:110px; font-size:11.5px; font-weight:600; color:var(--foreground,#e7edf3); }
+  .row input[type=range] { flex:1; }
+  .row output { min-width:64px; text-align:right; font-variant-numeric:tabular-nums; font-size:12px; font-weight:650; color:var(--primary,#ff8a3d); }
+  .row .hint { font-size:9.5px; color:var(--muted-foreground,#8b98a8); max-width:180px; line-height:1.35; }
+  input[type=range] { -webkit-appearance:none; appearance:none; background:transparent; cursor:pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height:3px; border-radius:99px; background:var(--border,#26303c); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; margin-top:-4.5px; border-radius:50%; background:var(--primary,#ff8a3d); border:2px solid var(--background,#0b0e12); box-shadow:0 0 0 1px var(--primary,#ff8a3d); }
+  .switch { display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+  .switch input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  .track { position:relative; width:38px; height:20px; border:1px solid var(--border,#26303c); border-radius:999px; background:var(--muted,#171e27); transition:border-color .12s; flex:none; }
+  .track::after { content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--muted-foreground,#8b98a8); transition:transform .14s, background .14s; }
+  .switch input:checked + .track { border-color:var(--primary,#ff8a3d); }
+  .switch input:checked + .track::after { transform:translateX(18px); background:var(--primary,#ff8a3d); }
+  svg { display:block; width:100%; height:auto; }
+  svg text { font-family:var(--font-sans,system-ui); font-size:10px; fill:var(--muted-foreground,#8b98a8); pointer-events:none; }
+  .curve-vb { fill:none; stroke:var(--chart-1,#5bc8ff); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .curve-eq { fill:none; stroke:var(--muted-foreground,#8b98a8); stroke-width:1.5; stroke-dasharray:4 5; stroke-opacity:.6; }
+  .curve-area { fill:url(#fill); }
+  .grid { stroke:var(--border,#26303c); stroke-width:1; stroke-opacity:.45; }
+  .zero { stroke:var(--muted-foreground,#8b98a8); stroke-width:1.1; stroke-opacity:.5; }
+  .panel { padding:12px 0; border-bottom:1px solid var(--border,#26303c); }
+  .panel h2 { margin:0 0 6px; font-size:12px; font-weight:700; }
+  pre { margin:0; padding:10px 12px; background:var(--background,#0b0e12); border:1px solid var(--border,#26303c); border-radius:6px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; line-height:1.5; white-space:pre; overflow:auto; max-height:300px; }
+  .btn { border:0; border-radius:6px; background:var(--primary,#ff8a3d); color:var(--primary-foreground,#111318); padding:6px 14px; font-size:11px; font-weight:750; cursor:pointer; }
+  .btn:active { filter:brightness(.92); }
+  .btnrow { display:flex; align-items:center; gap:10px; margin-top:8px; }
+  .status { font-size:10.5px; color:var(--muted-foreground,#8b98a8); }
+  .status.on { color:var(--chart-1,#5bc8ff); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hd"><h1>VBass</h1><span>Xiaomi Sound Party · harmonic bass generator</span></div>
+
+  <div class="row">
+    <label>Enabled</label>
+    <label class="switch"><input type="checkbox" id="cbBypass" checked><span class="track"></span></label>
+    <span class="hint" id="bypassHint">stock = bypassed (inaudible)</span>
+  </div>
+  <div class="row">
+    <label for="rFc">fc (Hz)</label>
+    <input type="range" id="rFc" min="20" max="300" step="1" value="50">
+    <output id="oFc">50 Hz</output>
+    <span class="hint">crossover — content below this is the bass source</span>
+  </div>
+  <div class="row">
+    <label for="rRatio">ratio</label>
+    <input type="range" id="rRatio" min="0" max="100" step="1" value="35">
+    <output id="oRatio">35</output>
+    <span class="hint">how much of the output is generated harmonics (0=none, 100=all)</span>
+  </div>
+  <div class="row">
+    <label for="rBoost">boost (dB)</label>
+    <input type="range" id="rBoost" min="-12" max="12" step="0.5" value="0">
+    <output id="oBoost">+0.0 dB</output>
+    <span class="hint">extra gain applied to the generated harmonics</span>
+  </div>
+  <div class="row">
+    <label for="rKeep">keep low freq</label>
+    <label class="switch"><input type="checkbox" id="rKeep" checked><span class="track"></span></label>
+    <span class="hint" id="keepHint">original bass kept alongside harmonics</span>
+  </div>
+
+  <div class="panel">
+    <h2>Low-end response (20–300 Hz)</h2>
+    <svg id="g" viewBox="0 0 700 260"></svg>
+    <div style="font-size:9.5px;color:var(--muted-foreground,#8b98a8);margin-top:4px">Solid = VBass + bass-branch EQ. Dashed = bass-branch EQ alone (stock).</div>
+  </div>
+
+  <div class="panel">
+    <h2>Patch JSON</h2>
+    <pre id="pj"></pre>
+    <div class="btnrow">
+      <button type="button" class="btn" id="cb">Copy</button>
+      <span class="status" id="st">stock</span>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const FS=48000, LN20=Math.log(20), LN300=Math.log(300);
+
+// --- bass-branch EQ coefficients (EQ76Media mode1 + EQ80Media mode1, shared) ---
+// EQ76Media mode 1 @0x282e, EQ80Media mode 1 @0x2a86
+const EQ76=[
+ {t:2,f:800,g:-1.5,q:3.5},{t:2,f:3000,g:-1.5,q:4.5},{t:2,f:65,g:2.5,q:3.0},
+ {t:2,f:580,g:-3.0,q:3.0},{t:2,f:75,g:4.0,q:1.7},{t:2,f:2000,g:-2.0,q:2.0},
+ {t:2,f:120,g:2.0,q:3.0},{t:2,f:180,g:2.0,q:3.0},{t:2,f:700,g:0.7,q:2.0},
+ {t:2,f:60,g:4.0,q:4.0},{t:7,f:40,g:2.0,q:0},{t:8,f:4000,g:6.0,q:0}];
+const EQ80=[
+ {t:2,f:92,g:5.5,q:3.0},{t:2,f:1200,g:-2.0,q:1.5},{t:2,f:360,g:-1.5,q:1.5},
+ {t:4,f:400,g:5.0,q:0.707},{t:2,f:50,g:5.0,q:3.0},{t:2,f:150,g:1.5,q:5.0},
+ {t:2,f:200,g:1.5,q:3.0},{t:2,f:3000,g:1.5,q:1.0},{t:2,f:10190,g:0,q:0.7},
+ {t:2,f:21599,g:0,q:0.7},{t:7,f:40,g:0,q:0.7},{t:8,f:18000,g:0,q:0.7}];
+// bass branch gain: Gain4Media -15 dB
+const BASS_GAIN=-15;
+
+function bq(b,fs){const f=clamp(b.f,10,fs*.49),w0=2*Math.PI*f/fs,c=Math.cos(w0),s=Math.sin(w0),g=b.g||0,Q=Math.max(b.q||0.707,0.01),A=Math.pow(10,g/40),t=b.t|0;
+ let b0=1,b1=0,b2=0,a0=1,a1=0,a2=0,pg=1;
+ if(t===0||t===7){const al=s/(2*Q);b0=(1+c)/2;b1=-(1+c);b2=(1+c)/2;a0=1+al;a1=-2*c;a2=1-al;pg=Math.pow(10,g/20);}
+ else if(t===1||t===8){const al=s/(2*Q);b0=(1-c)/2;b1=1-c;b2=(1-c)/2;a0=1+al;a1=-2*c;a2=1-al;pg=Math.pow(10,g/20);}
+ else if(t===2){const al=s/(2*Q);b0=1+al*A;b1=-2*c;b2=1-al*A;a0=1+al/A;a1=-2*c;a2=1-al/A;}
+ else if(t===3||t===5){const sq=t===3?0.7071:Q,al=s/(2*sq),k=2*Math.sqrt(A)*al;b0=A*((A+1)+(A-1)*c+k);b1=-2*A*((A-1)+(A+1)*c);b2=A*((A+1)+(A-1)*c-k);a0=(A+1)-(A-1)*c+k;a1=2*((A-1)-(A+1)*c);a2=(A+1)-(A-1)*c-k;}
+ else if(t===4||t===6){const sq=t===4?0.7071:Q,al=s/(2*sq),k=2*Math.sqrt(A)*al;b0=A*((A+1)-(A-1)*c+k);b1=2*A*((A-1)-(A+1)*c);b2=A*((A+1)-(A-1)*c-k);a0=(A+1)+(A-1)*c+k;a1=-2*((A-1)+(A+1)*c);a2=(A+1)+(A-1)*c-k;}
+ return{b0:b0/a0,b1:b1/a0,b2:b2/a0,a1:a1/a0,a2:a2/a0,g:pg};}
+function magDb(c,f,fs){const w=2*Math.PI*clamp(f,1,fs*.499)/fs,cw=Math.cos(w),sw=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
+ const nr=c.b0+c.b1*cw+c.b2*c2,ni=-(c.b1*sw+c.b2*s2),dr=1+c.a1*cw+c.a2*c2,di=-(c.a1*sw+c.a2*s2);
+ return 20*Math.log10(Math.max(Math.hypot(nr,ni)/Math.max(Math.hypot(dr,di),1e-12)*c.g,1e-9));}
+function eqDb(freqs){const c76=EQ76.map(b=>bq(b,FS)),c80=EQ80.map(b=>bq(b,FS));
+ return freqs.map(f=>{let d=BASS_GAIN;for(const c of c76)d+=magDb(c,f,FS);for(const c of c80)d+=magDb(c,f,FS);return d;});}
+
+// --- VBass approximation: a low-shelf lift centred on fc, gain = f(ratio, boost) ---
+function vbassLift(fc,ratio,boostDb){
+ // ratio 0→0 dB, ratio 100→~12 dB peak below fc, smooth shelf
+ const pk=(ratio/100)*12;             // peak lift below fc
+ const sharp=2.5;                     // shelf steepness (per octave)
+ return f=>{
+  if(f>=fc*4) return 0;               // no effect above fc*4
+  const oct=Math.log2(fc*4/Math.max(f,10)); // octaves below fc*4
+  const shape=Math.min(1,oct/sharp);  // 0 at fc*4, 1 well below
+  return pk*shape + boostDb*shape;
+ };
+}
+
+// --- state ---
+const st={enabled:false,fc:50,ratio:35,boost:0,keep:true};
+const STOCK={enabled:false,fc:50,ratio:35,boost:0,keep:true};
+
+// --- curve ---
+const FREQS=[];for(let i=0;i<=200;i++){FREQS.push(Math.exp(LN20+(LN300-LN20)*i/200));}
+function renderCurve(){
+ const svg=$('g');
+ const W=700,H=260,x0=48,y0=16,W2=W-x0-16,H2=H-y0-30;
+ const yMin=-30,yMax=18,span=yMax-yMin;
+ const fy=db=>y0+(yMax-clamp(db,yMin,yMax))/span*H2;
+ const fx=f=>x0+Math.log(clamp(f,20,300)/20)/Math.log(300/20)*W2;
+ let html='<defs><clipPath id="pc"><rect x="'+x0+'" y="'+y0+'" width="'+W2+'" height="'+H2+'"/></clipPath>'+
+  '<linearGradient id="fill" gradientUnits="userSpaceOnUse" x1="0" y1="'+y0+'" x2="0" y2="'+(y0+H2)+'">'+
+  '<stop offset="0" stop-color="var(--chart-1,#5bc8ff)" stop-opacity="0.22"/>'+
+  '<stop offset="0.7" stop-color="var(--chart-1,#5bc8ff)" stop-opacity="0.06"/>'+
+  '<stop offset="1" stop-color="var(--chart-1,#5bc8ff)" stop-opacity="0"/></linearGradient></defs>';
+ // grid
+ const dbTicks=[-30,-24,-18,-12,-6,0,6,12,18];
+ for(const d of dbTicks){const y=fy(d);
+  html+='<line class="grid" x1="'+x0+'" y1="'+y.toFixed(1)+'" x2="'+(x0+W2)+'" y2="'+y.toFixed(1)+'"/>';
+  html+='<text x="'+(x0-6)+'" y="'+(y+3.5).toFixed(1)+'" text-anchor="end">'+(d===0?'0':(d>0?'+':'')+d)+'</text>';}
+ for(const f of[20,30,50,100,200,300]){const x=fx(f);
+  html+='<line class="grid" x1="'+x.toFixed(1)+'" y1="'+y0+'" x2="'+x.toFixed(1)+'" y2="'+(y0+H2)+'"/>';
+  html+='<text x="'+x.toFixed(1)+'" y="'+(y0+H2+14)+'" text-anchor="middle">'+f+'</text>';}
+ html+='<text x="'+(x0-6)+'" y="'+(y0-5)+'" text-anchor="end">dB</text>';
+ html+='<text x="'+(x0+W2)+'" y="'+(y0+H2+28)+'" text-anchor="end">Hz</text>';
+ // curves
+ const eqCurve=eqDb(FREQS);
+ const vb=vbassLift(st.fc,st.ratio,st.boost);
+ const vbCurve=eqCurve.map((d,i)=>d+(st.enabled?vb(FREQS[i]):0));
+ // area
+ let area='M'+x0+' '+(y0+H2);
+ for(let i=0;i<FREQS.length;i++)area+='L'+fx(FREQS[i]).toFixed(2)+' '+fy(vbCurve[i]).toFixed(2);
+ area+='L'+(x0+W2)+' '+(y0+H2)+'Z';
+ html+='<g clip-path="url(#pc)"><path class="curve-area" d="'+area+'"/>';
+ // stock (eq only, dashed)
+ let d2='';for(let i=0;i<FREQS.length;i++)d2+=(i?'L':'M')+fx(FREQS[i]).toFixed(2)+' '+fy(eqCurve[i]).toFixed(2);
+ html+='<path class="curve-eq" d="'+d2+'"/>';
+ // vbass curve
+ let d1='';for(let i=0;i<FREQS.length;i++)d1+=(i?'L':'M')+fx(FREQS[i]).toFixed(2)+' '+fy(vbCurve[i]).toFixed(2);
+ html+='<path class="curve-vb" d="'+d1+'"/></g>';
+ // fc marker
+ if(st.enabled){const x=fx(st.fc);html+='<line class="grid" x1="'+x.toFixed(1)+'" y1="'+y0+'" x2="'+x.toFixed(1)+'" y2="'+(y0+H2)+'" stroke-dasharray="3 3" stroke-opacity="0.7"/>';html+='<text x="'+(x+4)+'" y="'+(y0+10)+'" fill="var(--primary,#ff8a3d)" font-size="9">fc '+st.fc+'</text>';}
+ svg.innerHTML=html;
+}
+
+// --- patch JSON ---
+function buildPatch(){
+ const edits=[];
+ if(st.enabled!==STOCK.enabled||st.fc!==STOCK.fc||st.ratio!==STOCK.ratio||st.boost!==STOCK.boost||st.keep!==STOCK.keep){
+  const e={op:'set_vbass',node:'VBassMedia',mode:0,is_bypass:st.enabled?0:1,ratio:st.ratio,boost:Math.round(st.boost),fc:st.fc,keep_low_freq:st.keep?1:0};
+  edits.push(e);
+  // shared block: one edit covers both modes, but emit mode 1 too for clarity
+  edits.push({op:'set_vbass',node:'VBassMedia',mode:1,is_bypass:st.enabled?0:1,ratio:st.ratio,boost:Math.round(st.boost),fc:st.fc,keep_low_freq:st.keep?1:0});
+ }
+ return{edits};
+}
+function renderPatch(){
+ const p=buildPatch();
+ $('pj').textContent=JSON.stringify(p,null,2);
+ const n=p.edits.length;
+ $('st').textContent=n?`${n} edit${n===1?'':'s'}`:'stock';
+ $('st').className='status'+(n?' on':'');
+}
+
+// --- wiring ---
+function sync(){
+ $('bypassHint').textContent=st.enabled?'VBass active — harmonics being generated':'stock = bypassed (inaudible)';
+ $('keepHint').textContent=st.keep?'original bass kept alongside harmonics':'original bass removed — harmonics only';
+ $('oFc').textContent=st.fc+' Hz';
+ $('oRatio').textContent=st.ratio;
+ $('oBoost').textContent=(st.boost>=0?'+':'')+st.boost.toFixed(1)+' dB';
+ $('cbBypass').checked=st.enabled;$('rKeep').checked=st.keep;
+ $('rFc').value=st.fc;$('rRatio').value=st.ratio;$('rBoost').value=st.boost;
+ renderCurve();renderPatch();
+}
+$('cbBypass').addEventListener('change',e=>{st.enabled=e.target.checked;sync();});
+$('rKeep').addEventListener('change',e=>{st.keep=e.target.checked;sync();});
+$('rFc').addEventListener('input',e=>{st.fc=clamp(Math.round(+e.target.value),20,300);sync();});
+$('rRatio').addEventListener('input',e=>{st.ratio=clamp(Math.round(+e.target.value),0,100);sync();});
+$('rBoost').addEventListener('input',e=>{st.boost=clamp(+e.target.value,-12,12);sync();});
+$('cb').addEventListener('click',()=>{
+ const t=$('pj').textContent;
+ try{navigator.clipboard.writeText(t);}catch(_){}
+ $('cb').textContent='Copied!';setTimeout(()=>$('cb').textContent='Copy',1200);
+});
+sync();
+})();
+</script>
+</body>
+</html>

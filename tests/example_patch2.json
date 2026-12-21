@@ -1,0 +1,11 @@
+{
+  "edits": [
+    {"op": "set_effect_dev", "node": "EffectDev1Media", "mode": 0, "float_params": {"1": 750}},
+    {"op": "set_effect_dev", "node": "EffectDev2Media", "mode": 0, "int_params": {"7": 960}},
+    {"op": "set_vbass", "node": "VBassMedia", "mode": 0, "boost": 10},
+    {"op": "set_harmonic", "node": "HarmonicMedia", "mode": 0, "dry_gain": 80},
+    {"op": "set_stereo_widener", "node": "StereoWide88E51", "mode": 0, "widener": 10},
+    {"op": "set_mdrc_bypass", "node": "MDRC1Media", "mode": 0, "value": 1},
+    {"op": "set_drc_bypass", "node": "DRCAdvance42501", "mode": 0, "value": 1}
+  ]
+}

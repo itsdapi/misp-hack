@@ -1,0 +1,24 @@
+[
+  {
+    "sector": 281,
+    "offset": 1150976,
+    "file": "tests/bass_poc_sectors/bass_poc_sector_281.bin",
+    "changed_bytes": 9,
+    "changed_range": [
+      "0x119641",
+      "0x119660"
+    ],
+    "sha256": "0db5775e696c4a92ed5d0adc4935b22bbce460189f0da6a07623c435d3512ec8"
+  },
+  {
+    "sector": 283,
+    "offset": 1159168,
+    "file": "tests/bass_poc_sectors/bass_poc_sector_283.bin",
+    "changed_bytes": 1,
+    "changed_range": [
+      "0x11bee1",
+      "0x11bee1"
+    ],
+    "sha256": "5408d7a3b942f737c905021ddcaaa0c8a656d100f6e5e2e5794226049929ce53"
+  }
+]

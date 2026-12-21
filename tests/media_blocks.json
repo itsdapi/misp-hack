@@ -1,0 +1,2908 @@
+{
+  "Eq0Media": [
+    {
+      "descriptor_index": 5,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 62,
+      "mode_index": 0,
+      "node_name_uuid": "0x926b",
+      "config_index": 0,
+      "offset": 4988,
+      "file_offset": 9286,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 0.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 25,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 53,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 112,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 238,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 505,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 1070,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 2268,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 4807,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 40,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 6,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 62,
+      "mode_index": 1,
+      "node_name_uuid": "0x926b",
+      "config_index": 0,
+      "offset": 4988,
+      "file_offset": 9286,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 0.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 25,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 53,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 112,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 238,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 505,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 1070,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 2268,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 4807,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 40,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7
+          }
+        ]
+      }
+    }
+  ],
+  "EQ74Media": [
+    {
+      "descriptor_index": 7,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 74,
+      "mode_index": 0,
+      "node_name_uuid": "0x21a6",
+      "config_index": 0,
+      "offset": 5188,
+      "file_offset": 9486,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 2.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 14000,
+            "gain_db": 4.6,
+            "q": 2.0
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 16000,
+            "gain_db": 5.0,
+            "q": 2.0
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 7000,
+            "gain_db": -2.0,
+            "q": 2.0
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 4502,
+            "gain_db": -1.0,
+            "q": 4.0
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 10900,
+            "gain_db": 1.5,
+            "q": 5.5
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 4870,
+            "gain_db": -1.0,
+            "q": 5.0
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 8560,
+            "gain_db": -1.0,
+            "q": 4.0
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 13000,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 18000,
+            "gain_db": -4.0,
+            "q": 6.0
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 4000,
+            "gain_db": 3.0,
+            "q": 0.0
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 8,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 74,
+      "mode_index": 1,
+      "node_name_uuid": "0x21a6",
+      "config_index": 0,
+      "offset": 5188,
+      "file_offset": 9486,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 2.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 14000,
+            "gain_db": 4.6,
+            "q": 2.0
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 16000,
+            "gain_db": 5.0,
+            "q": 2.0
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 7000,
+            "gain_db": -2.0,
+            "q": 2.0
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 4502,
+            "gain_db": -1.0,
+            "q": 4.0
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 10900,
+            "gain_db": 1.5,
+            "q": 5.5
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 4870,
+            "gain_db": -1.0,
+            "q": 5.0
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 8560,
+            "gain_db": -1.0,
+            "q": 4.0
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 13000,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 18000,
+            "gain_db": -4.0,
+            "q": 6.0
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 4000,
+            "gain_db": 3.0,
+            "q": 0.0
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7
+          }
+        ]
+      }
+    }
+  ],
+  "EQ75Media": [
+    {
+      "descriptor_index": 9,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 75,
+      "mode_index": 0,
+      "node_name_uuid": "0x4a47",
+      "config_index": 0,
+      "offset": 5388,
+      "file_offset": 9686,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 7.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 18000,
+            "gain_db": 6.0,
+            "q": 6.0
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 17427,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 112,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 238,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 505,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 1070,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 2268,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 4807,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 7858,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 19806,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 4000,
+            "gain_db": 2.0,
+            "q": 0.0
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 10,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 75,
+      "mode_index": 1,
+      "node_name_uuid": "0x4a47",
+      "config_index": 0,
+      "offset": 5588,
+      "file_offset": 9886,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 7.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 18000,
+            "gain_db": 6.0,
+            "q": 6.0
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 17427,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 112,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 238,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 505,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 1070,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 4500,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 4807,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 7858,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 19806,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 4000,
+            "gain_db": 2.0,
+            "q": 0.0
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7
+          }
+        ]
+      }
+    }
+  ],
+  "EQ76Media": [
+    {
+      "descriptor_index": 11,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 76,
+      "mode_index": 0,
+      "node_name_uuid": "0x72e8",
+      "config_index": 0,
+      "offset": 5788,
+      "file_offset": 10086,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 0.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 800,
+            "gain_db": -1.5,
+            "q": 3.5
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 3000,
+            "gain_db": -1.5,
+            "q": 4.5
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 65,
+            "gain_db": 2.5,
+            "q": 3.0
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 580,
+            "gain_db": -3.0,
+            "q": 3.0
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 75,
+            "gain_db": 4.0,
+            "q": 2.0
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 2000,
+            "gain_db": -2.0,
+            "q": 2.0
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 120,
+            "gain_db": 2.0,
+            "q": 3.0
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 180,
+            "gain_db": 2.0,
+            "q": 3.0
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 700,
+            "gain_db": 0.7,
+            "q": 2.0
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 60,
+            "gain_db": 4.0,
+            "q": 4.0
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 40,
+            "gain_db": 2.0,
+            "q": 0.0
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 4000,
+            "gain_db": 6.0,
+            "q": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 12,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 76,
+      "mode_index": 1,
+      "node_name_uuid": "0x72e8",
+      "config_index": 0,
+      "offset": 5988,
+      "file_offset": 10286,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 0.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 800,
+            "gain_db": -1.5,
+            "q": 3.5
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 3000,
+            "gain_db": -1.5,
+            "q": 4.5
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 65,
+            "gain_db": 2.5,
+            "q": 3.0
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 580,
+            "gain_db": -3.0,
+            "q": 3.0
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 75,
+            "gain_db": 4.0,
+            "q": 1.7
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 2000,
+            "gain_db": -2.0,
+            "q": 2.0
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 120,
+            "gain_db": 2.0,
+            "q": 3.0
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 180,
+            "gain_db": 2.0,
+            "q": 3.0
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 700,
+            "gain_db": 0.7,
+            "q": 2.0
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 60,
+            "gain_db": 4.0,
+            "q": 4.0
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 40,
+            "gain_db": 2.0,
+            "q": 0.0
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 4000,
+            "gain_db": 6.0,
+            "q": 0.0
+          }
+        ]
+      }
+    }
+  ],
+  "EQ77Media": [
+    {
+      "descriptor_index": 13,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 77,
+      "mode_index": 0,
+      "node_name_uuid": "0x9b89",
+      "config_index": 0,
+      "offset": 6188,
+      "file_offset": 10486,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 17.7,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 150,
+            "gain_db": -2.5,
+            "q": 1.5
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 200,
+            "gain_db": -1.2,
+            "q": 2.0
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 100,
+            "gain_db": -1.5,
+            "q": 2.5
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 234,
+            "gain_db": -0.5,
+            "q": 4.0
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 260,
+            "gain_db": -0.3,
+            "q": 4.0
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 85,
+            "gain_db": -1.0,
+            "q": 3.5
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 320,
+            "gain_db": -0.6,
+            "q": 2.5
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 2700,
+            "gain_db": -1.5,
+            "q": 4.0
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 45,
+            "gain_db": 3.0,
+            "q": 0.0
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 4000,
+            "gain_db": 2.0,
+            "q": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 14,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 77,
+      "mode_index": 1,
+      "node_name_uuid": "0x9b89",
+      "config_index": 0,
+      "offset": 6188,
+      "file_offset": 10486,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 17.7,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 150,
+            "gain_db": -2.5,
+            "q": 1.5
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 200,
+            "gain_db": -1.2,
+            "q": 2.0
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 100,
+            "gain_db": -1.5,
+            "q": 2.5
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 234,
+            "gain_db": -0.5,
+            "q": 4.0
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 260,
+            "gain_db": -0.3,
+            "q": 4.0
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 85,
+            "gain_db": -1.0,
+            "q": 3.5
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 320,
+            "gain_db": -0.6,
+            "q": 2.5
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 2700,
+            "gain_db": -1.5,
+            "q": 4.0
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 45,
+            "gain_db": 3.0,
+            "q": 0.0
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 4000,
+            "gain_db": 2.0,
+            "q": 0.0
+          }
+        ]
+      }
+    }
+  ],
+  "EQ80Media": [
+    {
+      "descriptor_index": 15,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 83,
+      "mode_index": 0,
+      "node_name_uuid": "0xbbe3",
+      "config_index": 0,
+      "offset": 6388,
+      "file_offset": 10686,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 0.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 92,
+            "gain_db": 5.5,
+            "q": 3.0
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 1200,
+            "gain_db": -2.0,
+            "q": 1.5
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 360,
+            "gain_db": -1.5,
+            "q": 1.5
+          },
+          {
+            "index": 3,
+            "iir_type": 2,
+            "freq": 80,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 50,
+            "gain_db": 5.0,
+            "q": 3.0
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 150,
+            "gain_db": 1.5,
+            "q": 5.0
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 200,
+            "gain_db": 1.5,
+            "q": 3.0
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 3000,
+            "gain_db": 1.5,
+            "q": 1.0
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 40,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 16,
+      "type": 1,
+      "uuid": "0x737b",
+      "subid": 83,
+      "mode_index": 1,
+      "node_name_uuid": "0xbbe3",
+      "config_index": 0,
+      "offset": 6588,
+      "file_offset": 10886,
+      "size": 200,
+      "kind": "eq",
+      "value": {
+        "global_gain_db": 0.0,
+        "seg_num": 12,
+        "bands": [
+          {
+            "index": 0,
+            "iir_type": 2,
+            "freq": 92,
+            "gain_db": 5.5,
+            "q": 3.0
+          },
+          {
+            "index": 1,
+            "iir_type": 2,
+            "freq": 1200,
+            "gain_db": -2.0,
+            "q": 1.5
+          },
+          {
+            "index": 2,
+            "iir_type": 2,
+            "freq": 360,
+            "gain_db": -1.5,
+            "q": 1.5
+          },
+          {
+            "index": 3,
+            "iir_type": 4,
+            "freq": 400,
+            "gain_db": 5.0,
+            "q": 0.707
+          },
+          {
+            "index": 4,
+            "iir_type": 2,
+            "freq": 50,
+            "gain_db": 5.0,
+            "q": 3.0
+          },
+          {
+            "index": 5,
+            "iir_type": 2,
+            "freq": 150,
+            "gain_db": 1.5,
+            "q": 5.0
+          },
+          {
+            "index": 6,
+            "iir_type": 2,
+            "freq": 200,
+            "gain_db": 1.5,
+            "q": 3.0
+          },
+          {
+            "index": 7,
+            "iir_type": 2,
+            "freq": 3000,
+            "gain_db": 1.5,
+            "q": 1.0
+          },
+          {
+            "index": 8,
+            "iir_type": 2,
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 9,
+            "iir_type": 2,
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 10,
+            "iir_type": 7,
+            "freq": 40,
+            "gain_db": 0.0,
+            "q": 0.7
+          },
+          {
+            "index": 11,
+            "iir_type": 8,
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7
+          }
+        ]
+      }
+    }
+  ],
+  "DynamicMedia": [
+    {
+      "descriptor_index": 34,
+      "type": 3,
+      "uuid": "0x4731",
+      "subid": 3,
+      "mode_index": 0,
+      "node_name_uuid": "0x292a",
+      "config_index": 0,
+      "offset": 7901,
+      "file_offset": 12199,
+      "size": 216,
+      "kind": "dynamic_eq",
+      "value": {
+        "is_bypass": 0,
+        "n_section": 1,
+        "bands": [
+          {
+            "bypass": 0,
+            "fc": 80,
+            "q": 3.0,
+            "gain_db": 4.0,
+            "attack_ms": 30,
+            "release_ms": 300,
+            "threshold": -50.0,
+            "range2": -10.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.05,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 35,
+      "type": 3,
+      "uuid": "0x4731",
+      "subid": 3,
+      "mode_index": 1,
+      "node_name_uuid": "0x292a",
+      "config_index": 0,
+      "offset": 8117,
+      "file_offset": 12415,
+      "size": 216,
+      "kind": "dynamic_eq",
+      "value": {
+        "is_bypass": 0,
+        "n_section": 1,
+        "bands": [
+          {
+            "bypass": 0,
+            "fc": 80,
+            "q": 2.0,
+            "gain_db": 5.0,
+            "attack_ms": 30,
+            "release_ms": 300,
+            "threshold": -50.0,
+            "range2": -10.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.05,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          }
+        ]
+      }
+    }
+  ],
+  "DynamicEQMedia": [
+    {
+      "descriptor_index": 36,
+      "type": 3,
+      "uuid": "0x4731",
+      "subid": 4,
+      "mode_index": 0,
+      "node_name_uuid": "0xbea0",
+      "config_index": 0,
+      "offset": 8333,
+      "file_offset": 12631,
+      "size": 216,
+      "kind": "dynamic_eq",
+      "value": {
+        "is_bypass": 0,
+        "n_section": 2,
+        "bands": [
+          {
+            "bypass": 0,
+            "fc": 7000,
+            "q": 0.7,
+            "gain_db": 2.0,
+            "attack_ms": 10,
+            "release_ms": 300,
+            "threshold": -50.0,
+            "range2": -10.0,
+            "type": 3,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.05,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 4700,
+            "q": 2.8,
+            "gain_db": 3.5,
+            "attack_ms": 10,
+            "release_ms": 300,
+            "threshold": -50.0,
+            "range2": -10.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.05,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 37,
+      "type": 3,
+      "uuid": "0x4731",
+      "subid": 4,
+      "mode_index": 1,
+      "node_name_uuid": "0xbea0",
+      "config_index": 0,
+      "offset": 8333,
+      "file_offset": 12631,
+      "size": 216,
+      "kind": "dynamic_eq",
+      "value": {
+        "is_bypass": 0,
+        "n_section": 2,
+        "bands": [
+          {
+            "bypass": 0,
+            "fc": 7000,
+            "q": 0.7,
+            "gain_db": 2.0,
+            "attack_ms": 10,
+            "release_ms": 300,
+            "threshold": -50.0,
+            "range2": -10.0,
+            "type": 3,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.05,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 4700,
+            "q": 2.8,
+            "gain_db": 3.5,
+            "attack_ms": 10,
+            "release_ms": 300,
+            "threshold": -50.0,
+            "range2": -10.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.05,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          },
+          {
+            "bypass": 0,
+            "fc": 1000,
+            "q": 0.7,
+            "gain_db": 0.0,
+            "attack_ms": 5,
+            "release_ms": 300,
+            "threshold": -10.0,
+            "range2": 0.0,
+            "type": 2,
+            "old_rms_time": 1,
+            "algorithm": 0,
+            "effect_mode": 0,
+            "rms_time": 0.02,
+            "reserved_zero": true
+          }
+        ]
+      }
+    }
+  ],
+  "EffectDev1Media": [
+    {
+      "descriptor_index": 46,
+      "type": 3,
+      "uuid": "0xa4e1",
+      "subid": 1,
+      "mode_index": 0,
+      "node_name_uuid": "0x7a82",
+      "config_index": 0,
+      "offset": 8655,
+      "file_offset": 12953,
+      "size": 64,
+      "kind": "effect_dev0",
+      "value": {
+        "int_param": [
+          500,
+          500,
+          -10000,
+          -9,
+          200,
+          160,
+          300,
+          650
+        ],
+        "float_param": [
+          500.0,
+          700.0,
+          -1500.0,
+          -80.0,
+          -20.0,
+          15.0,
+          60.0,
+          -200.0
+        ]
+      }
+    },
+    {
+      "descriptor_index": 47,
+      "type": 3,
+      "uuid": "0xa4e1",
+      "subid": 1,
+      "mode_index": 1,
+      "node_name_uuid": "0x7a82",
+      "config_index": 0,
+      "offset": 8719,
+      "file_offset": 13017,
+      "size": 64,
+      "kind": "effect_dev0",
+      "value": {
+        "int_param": [
+          700,
+          90,
+          -8000,
+          -500,
+          230,
+          100,
+          -500,
+          650
+        ],
+        "float_param": [
+          0.0,
+          20.0,
+          -1500.0,
+          -80.0,
+          -100.0,
+          -50.0,
+          88800.0,
+          1200.0
+        ]
+      }
+    }
+  ],
+  "EffectDev2Media": [
+    {
+      "descriptor_index": 48,
+      "type": 3,
+      "uuid": "0xa4e1",
+      "subid": 2,
+      "mode_index": 0,
+      "node_name_uuid": "0xa323",
+      "config_index": 0,
+      "offset": 8783,
+      "file_offset": 13081,
+      "size": 64,
+      "kind": "effect_dev0",
+      "value": {
+        "int_param": [
+          600,
+          100,
+          -10000,
+          -84,
+          800,
+          -100,
+          150000,
+          950
+        ],
+        "float_param": [
+          100.0,
+          280.0,
+          -6000.0,
+          -300.0,
+          -500.0,
+          9.0,
+          200.0,
+          200.0
+        ]
+      }
+    },
+    {
+      "descriptor_index": 49,
+      "type": 3,
+      "uuid": "0xa4e1",
+      "subid": 2,
+      "mode_index": 1,
+      "node_name_uuid": "0xa323",
+      "config_index": 0,
+      "offset": 8847,
+      "file_offset": 13145,
+      "size": 64,
+      "kind": "effect_dev0",
+      "value": {
+        "int_param": [
+          800,
+          -100,
+          -5000,
+          -84,
+          230,
+          300,
+          150000,
+          8000
+        ],
+        "float_param": [
+          30.0,
+          70.0,
+          -2000.0,
+          -100.0,
+          -10.0,
+          -80.0,
+          60.0,
+          100.0
+        ]
+      }
+    }
+  ],
+  "Gain3Media": [
+    {
+      "descriptor_index": 52,
+      "type": 3,
+      "uuid": "0xa904",
+      "subid": 3,
+      "mode_index": 0,
+      "node_name_uuid": "0xec77",
+      "config_index": 0,
+      "offset": 8911,
+      "file_offset": 13209,
+      "size": 12,
+      "kind": "gain",
+      "value": {
+        "is_bypass": 0,
+        "reverse_phase": 0,
+        "gain_db": -11.0
+      }
+    },
+    {
+      "descriptor_index": 53,
+      "type": 3,
+      "uuid": "0xa904",
+      "subid": 3,
+      "mode_index": 1,
+      "node_name_uuid": "0xec77",
+      "config_index": 0,
+      "offset": 8911,
+      "file_offset": 13209,
+      "size": 12,
+      "kind": "gain",
+      "value": {
+        "is_bypass": 0,
+        "reverse_phase": 0,
+        "gain_db": -11.0
+      }
+    }
+  ],
+  "Gain4Media": [
+    {
+      "descriptor_index": 54,
+      "type": 3,
+      "uuid": "0xa904",
+      "subid": 4,
+      "mode_index": 0,
+      "node_name_uuid": "0x1518",
+      "config_index": 0,
+      "offset": 8923,
+      "file_offset": 13221,
+      "size": 12,
+      "kind": "gain",
+      "value": {
+        "is_bypass": 0,
+        "reverse_phase": 0,
+        "gain_db": -15.0
+      }
+    },
+    {
+      "descriptor_index": 55,
+      "type": 3,
+      "uuid": "0xa904",
+      "subid": 4,
+      "mode_index": 1,
+      "node_name_uuid": "0x1518",
+      "config_index": 0,
+      "offset": 8923,
+      "file_offset": 13221,
+      "size": 12,
+      "kind": "gain",
+      "value": {
+        "is_bypass": 0,
+        "reverse_phase": 0,
+        "gain_db": -15.0
+      }
+    }
+  ],
+  "VBassMedia": [
+    {
+      "descriptor_index": 56,
+      "type": 3,
+      "uuid": "0xb0d5",
+      "subid": 6,
+      "mode_index": 0,
+      "node_name_uuid": "0x6f44",
+      "config_index": 0,
+      "offset": 8935,
+      "file_offset": 13233,
+      "size": 48,
+      "kind": "virtual_bass",
+      "value": {
+        "is_bypass": 1,
+        "ratio": 35,
+        "boost": 0,
+        "fc": 50,
+        "keep_low_freq": 1,
+        "reserved": [
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30
+        ]
+      }
+    },
+    {
+      "descriptor_index": 57,
+      "type": 3,
+      "uuid": "0xb0d5",
+      "subid": 6,
+      "mode_index": 1,
+      "node_name_uuid": "0x6f44",
+      "config_index": 0,
+      "offset": 8935,
+      "file_offset": 13233,
+      "size": 48,
+      "kind": "virtual_bass",
+      "value": {
+        "is_bypass": 1,
+        "ratio": 35,
+        "boost": 0,
+        "fc": 50,
+        "keep_low_freq": 1,
+        "reserved": [
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30
+        ]
+      }
+    }
+  ],
+  "HarmonicMedia": [
+    {
+      "descriptor_index": 32,
+      "type": 3,
+      "uuid": "0x1b2a",
+      "subid": 1,
+      "mode_index": 0,
+      "node_name_uuid": "0x7716",
+      "config_index": 0,
+      "offset": 7877,
+      "file_offset": 12175,
+      "size": 24,
+      "kind": "harmonic_exciter",
+      "value": {
+        "is_bypass": 1,
+        "wet_highpass_freq": 100,
+        "wet_lowpass_freq": 20000,
+        "wet_gain": 50,
+        "dry_gain": 100,
+        "exciter_type": 0
+      }
+    },
+    {
+      "descriptor_index": 33,
+      "type": 3,
+      "uuid": "0x1b2a",
+      "subid": 1,
+      "mode_index": 1,
+      "node_name_uuid": "0x7716",
+      "config_index": 0,
+      "offset": 7877,
+      "file_offset": 12175,
+      "size": 24,
+      "kind": "harmonic_exciter",
+      "value": {
+        "is_bypass": 1,
+        "wet_highpass_freq": 100,
+        "wet_lowpass_freq": 20000,
+        "wet_gain": 50,
+        "dry_gain": 100,
+        "exciter_type": 0
+      }
+    }
+  ],
+  "StereoWide88E51": [
+    {
+      "descriptor_index": 42,
+      "type": 3,
+      "uuid": "0x88e5",
+      "subid": 1,
+      "mode_index": 0,
+      "node_name_uuid": "0x627b",
+      "config_index": 0,
+      "offset": 8629,
+      "file_offset": 12927,
+      "size": 12,
+      "kind": "stereo_widener",
+      "value": {
+        "is_bypass": 1,
+        "widener": 2,
+        "intensity": 50
+      }
+    },
+    {
+      "descriptor_index": 43,
+      "type": 3,
+      "uuid": "0x88e5",
+      "subid": 1,
+      "mode_index": 1,
+      "node_name_uuid": "0x627b",
+      "config_index": 0,
+      "offset": 8629,
+      "file_offset": 12927,
+      "size": 12,
+      "kind": "stereo_widener",
+      "value": {
+        "is_bypass": 1,
+        "widener": 2,
+        "intensity": 50
+      }
+    }
+  ],
+  "NoiseGateMedia": [
+    {
+      "descriptor_index": 58,
+      "type": 3,
+      "uuid": "0xb7c4",
+      "subid": 13,
+      "mode_index": 0,
+      "node_name_uuid": "0xaaa4",
+      "config_index": 0,
+      "offset": 8983,
+      "file_offset": 13281,
+      "size": 20,
+      "kind": "noise_gate",
+      "value": {
+        "is_bypass": 1,
+        "attack_ms": 300,
+        "release_ms": 5,
+        "threshold_db": -90.3,
+        "low_threshold_gain_db": 0.0
+      }
+    },
+    {
+      "descriptor_index": 59,
+      "type": 3,
+      "uuid": "0xb7c4",
+      "subid": 13,
+      "mode_index": 1,
+      "node_name_uuid": "0xaaa4",
+      "config_index": 0,
+      "offset": 8983,
+      "file_offset": 13281,
+      "size": 20,
+      "kind": "noise_gate",
+      "value": {
+        "is_bypass": 1,
+        "attack_ms": 300,
+        "release_ms": 5,
+        "threshold_db": -90.3,
+        "low_threshold_gain_db": 0.0
+      }
+    }
+  ],
+  "MDRC1Media": [
+    {
+      "descriptor_index": 111,
+      "type": 9,
+      "uuid": "0x74cb",
+      "subid": 1,
+      "mode_index": 0,
+      "node_name_uuid": "0xe03c",
+      "config_index": 0,
+      "offset": 10390,
+      "file_offset": 14688,
+      "size": 388,
+      "kind": "mdrc",
+      "value": {
+        "is_bypass": 1,
+        "way_num": 2,
+        "order": 2,
+        "low_freq": 100,
+        "high_freq": 1000,
+        "bands": [
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 134.29,
+                "out": 85.55
+              },
+              {
+                "in": 158.4,
+                "out": 107.9
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 137.37,
+                "out": 127.64
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 112,
+      "type": 9,
+      "uuid": "0x74cb",
+      "subid": 1,
+      "mode_index": 1,
+      "node_name_uuid": "0xe03c",
+      "config_index": 0,
+      "offset": 10390,
+      "file_offset": 14688,
+      "size": 388,
+      "kind": "mdrc",
+      "value": {
+        "is_bypass": 1,
+        "way_num": 2,
+        "order": 2,
+        "low_freq": 100,
+        "high_freq": 1000,
+        "bands": [
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 134.29,
+                "out": 85.55
+              },
+              {
+                "in": 158.4,
+                "out": 107.9
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 137.37,
+                "out": 127.64
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "MDRC2Media": [
+    {
+      "descriptor_index": 113,
+      "type": 9,
+      "uuid": "0x74cb",
+      "subid": 2,
+      "mode_index": 0,
+      "node_name_uuid": "0x08dd",
+      "config_index": 0,
+      "offset": 10778,
+      "file_offset": 15076,
+      "size": 388,
+      "kind": "mdrc",
+      "value": {
+        "is_bypass": 1,
+        "way_num": 2,
+        "order": 2,
+        "low_freq": 100,
+        "high_freq": 1000,
+        "bands": [
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "descriptor_index": 114,
+      "type": 9,
+      "uuid": "0x74cb",
+      "subid": 2,
+      "mode_index": 1,
+      "node_name_uuid": "0x08dd",
+      "config_index": 0,
+      "offset": 10778,
+      "file_offset": 15076,
+      "size": 388,
+      "kind": "mdrc",
+      "value": {
+        "is_bypass": 1,
+        "way_num": 2,
+        "order": 2,
+        "low_freq": 100,
+        "high_freq": 1000,
+        "bands": [
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          },
+          {
+            "length": 88,
+            "is_bypass": 0,
+            "attack_ms": 5.0,
+            "release_ms": 300.0,
+            "compress_attack_ms": 0.0,
+            "compress_release_ms": 0.0,
+            "rms_time": 25.0,
+            "detect_time": 0.0,
+            "input_gain_db": 0.0,
+            "output_gain_db": 0.0,
+            "threshold_num": 3,
+            "max_knee_width": 0.0,
+            "algorithm": 0,
+            "mode": 1,
+            "flag": 1,
+            "reserved": 0,
+            "thresholds": [
+              {
+                "in": -1.6,
+                "out": -1.6
+              },
+              {
+                "in": 138.4,
+                "out": 138.4
+              },
+              {
+                "in": 158.4,
+                "out": 158.4
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "Vol_BtmMusic": [
+    {
+      "descriptor_index": 40,
+      "type": 3,
+      "uuid": "0x74e3",
+      "subid": 92,
+      "mode_index": 0,
+      "node_name_uuid": "0x17d9",
+      "config_index": 0,
+      "offset": 8549,
+      "file_offset": 12847,
+      "size": 80,
+      "kind": "volume_table",
+      "value": {
+        "header_i32": [
+          -872411136,
+          50331647,
+          0,
+          4194305
+        ],
+        "table_head": [
+          0,
+          0,
+          72,
+          194,
+          0,
+          0,
+          32,
+          194,
+          0,
+          0,
+          16,
+          194,
+          0,
+          0,
+          240,
+          193,
+          0,
+          0,
+          212,
+          193,
+          0,
+          0,
+          192,
+          193,
+          0,
+          0,
+          160,
+          193,
+          0,
+          0,
+          132,
+          193,
+          0,
+          0,
+          88,
+          193,
+          0,
+          0,
+          56,
+          193,
+          0,
+          0,
+          32,
+          193,
+          0,
+          0,
+          16,
+          193,
+          0,
+          0,
+          224,
+          192,
+          0,
+          0,
+          160,
+          192,
+          0,
+          0,
+          32,
+          192,
+          0,
+          0,
+          0,
+          0
+        ],
+        "table_db": [
+          -50.0,
+          -40.0,
+          -36.0,
+          -30.0,
+          -26.5,
+          -24.0,
+          -20.0,
+          -16.5,
+          -13.5,
+          -11.5,
+          -10.0,
+          -9.0,
+          -7.0,
+          -5.0,
+          -2.5,
+          0.0
+        ]
+      }
+    },
+    {
+      "descriptor_index": 41,
+      "type": 3,
+      "uuid": "0x74e3",
+      "subid": 92,
+      "mode_index": 1,
+      "node_name_uuid": "0x17d9",
+      "config_index": 0,
+      "offset": 8549,
+      "file_offset": 12847,
+      "size": 80,
+      "kind": "volume_table",
+      "value": {
+        "header_i32": [
+          -872411136,
+          50331647,
+          0,
+          4194305
+        ],
+        "table_head": [
+          0,
+          0,
+          72,
+          194,
+          0,
+          0,
+          32,
+          194,
+          0,
+          0,
+          16,
+          194,
+          0,
+          0,
+          240,
+          193,
+          0,
+          0,
+          212,
+          193,
+          0,
+          0,
+          192,
+          193,
+          0,
+          0,
+          160,
+          193,
+          0,
+          0,
+          132,
+          193,
+          0,
+          0,
+          88,
+          193,
+          0,
+          0,
+          56,
+          193,
+          0,
+          0,
+          32,
+          193,
+          0,
+          0,
+          16,
+          193,
+          0,
+          0,
+          224,
+          192,
+          0,
+          0,
+          160,
+          192,
+          0,
+          0,
+          32,
+          192,
+          0,
+          0,
+          0,
+          0
+        ],
+        "table_db": [
+          -50.0,
+          -40.0,
+          -36.0,
+          -30.0,
+          -26.5,
+          -24.0,
+          -20.0,
+          -16.5,
+          -13.5,
+          -11.5,
+          -10.0,
+          -9.0,
+          -7.0,
+          -5.0,
+          -2.5,
+          0.0
+        ]
+      }
+    }
+  ],
+  "ChannelMeBF8E10": [
+    {
+      "descriptor_index": 60,
+      "type": 3,
+      "uuid": "0xbf8e",
+      "subid": 10,
+      "mode_index": 0,
+      "node_name_uuid": "0xed16",
+      "config_index": 0,
+      "offset": 9003,
+      "file_offset": 13301,
+      "size": 4,
+      "kind": "channel_merge",
+      "value": {
+        "raw_i32": 1
+      }
+    },
+    {
+      "descriptor_index": 61,
+      "type": 3,
+      "uuid": "0xbf8e",
+      "subid": 10,
+      "mode_index": 1,
+      "node_name_uuid": "0xed16",
+      "config_index": 0,
+      "offset": 9003,
+      "file_offset": 13301,
+      "size": 4,
+      "kind": "channel_merge",
+      "value": {
+        "raw_i32": 1
+      }
+    }
+  ],
+  "ChannelMeBF8E11": [
+    {
+      "descriptor_index": 62,
+      "type": 3,
+      "uuid": "0xbf8e",
+      "subid": 11,
+      "mode_index": 0,
+      "node_name_uuid": "0xed17",
+      "config_index": 0,
+      "offset": 9003,
+      "file_offset": 13301,
+      "size": 4,
+      "kind": "channel_merge",
+      "value": {
+        "raw_i32": 1
+      }
+    },
+    {
+      "descriptor_index": 63,
+      "type": 3,
+      "uuid": "0xbf8e",
+      "subid": 11,
+      "mode_index": 1,
+      "node_name_uuid": "0xed17",
+      "config_index": 0,
+      "offset": 9003,
+      "file_offset": 13301,
+      "size": 4,
+      "kind": "channel_merge",
+      "value": {
+        "raw_i32": 1
+      }
+    }
+  ],
+  "EnergyDete": [
+    {
+      "descriptor_index": 44,
+      "type": 3,
+      "uuid": "0xa248",
+      "subid": 1,
+      "mode_index": 0,
+      "node_name_uuid": "0x8ad1",
+      "config_index": 0,
+      "offset": 8641,
+      "file_offset": 12939,
+      "size": 14,
+      "kind": "form_raw",
+      "value": {
+        "hex": "01 00 05 00 0a 00 64 00 32 00 64 00 01 00"
+      }
+    },
+    {
+      "descriptor_index": 45,
+      "type": 3,
+      "uuid": "0xa248",
+      "subid": 1,
+      "mode_index": 1,
+      "node_name_uuid": "0x8ad1",
+      "config_index": 0,
+      "offset": 8641,
+      "file_offset": 12939,
+      "size": 14,
+      "kind": "form_raw",
+      "value": {
+        "hex": "01 00 05 00 0a 00 64 00 32 00 64 00 01 00"
+      }
+    }
+  ]
+}
