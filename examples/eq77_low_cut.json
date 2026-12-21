@@ -1,0 +1,14 @@
+{
+  "edits": [
+    {
+      "op": "set_eq_band",
+      "node": "EQ77Media",
+      "mode": 0,
+      "band": 8,
+      "iir_type": 4,
+      "freq": 1000,
+      "gain_db": -24.0,
+      "q": 0.707
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "edits": [
+    {
+      "op": "set_eq_band",
+      "node": "EQ75Media",
+      "mode": 0,
+      "band": 8,
+      "iir_type": 2,
+      "freq": 7858,
+      "gain_db": -24.0,
+      "q": 0.7
+    },
+    {
+      "op": "set_eq_band",
+      "node": "EQ75Media",
+      "mode": 1,
+      "band": 8,
+      "iir_type": 2,
+      "freq": 7858,
+      "gain_db": -24.0,
+      "q": 0.7
+    }
+  ]
+}

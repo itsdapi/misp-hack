@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JieLi visual cfg_tool client over USB CDC — probe / file read / live EQ.
+"""JieLi visual cfg_tool client over USB CDC 鈥?probe / file read / live EQ.
 
 Framing (visualization branch, CFG_TOOL_VER_VISUAL=2, matches the Xiaomi
 Sound Party firmware's [APP_CFG_TOOL] strings):
@@ -17,7 +17,7 @@ Channels dispatched by T byte 0x21 (all of them, no break):
 Read-only ops: QUERY_BASIC_INFO 0x400, QUERY_FILE_SIZE 0x0B,
 QUERY_FILE_CONTENT 0x0C, READ_ADDR_RANGE 0x27.
 Live EQ update: EFF_ADJ_CMD 0x500, uuid 0x737B (NODE_UUID_EQ),
-type EQ_SEG_CMD 0x7 — RAM-only, reverts on reboot. No flash access.
+type EQ_SEG_CMD 0x7 鈥?RAM-only, reverts on reboot. No flash access.
 """
 import argparse
 import json
@@ -27,6 +27,7 @@ import time
 
 H = b"\x5A\xAA\xA5"
 CH = 0x21  # channel id for both new_cfg_tool and effects_adj
+HEXDUMP = False
 
 OP_QUERY_BASIC_INFO = 0x00000400
 OP_QUERY_FILE_SIZE = 0x0000000B
@@ -111,7 +112,12 @@ def open_port(path: str):
         fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         tty.setraw(fd)
         termios.tcflush(fd, termios.TCIOFLUSH)
-        return (lambda n=4096: os.read(fd, n),
+        def rx(n=4096):
+            try:
+                return os.read(fd, n)
+            except BlockingIOError:
+                return b""
+        return (rx,
                 lambda b: os.write(fd, b),
                 lambda: os.close(fd))
 
@@ -132,11 +138,20 @@ class Cdc:
         return buf
 
     def transact(self, payload: bytes, sq=0x01, wait=0.8):
-        self.tx(frame(payload, sq=sq))
-        return parse_reply(self.drain(wait))
+        f = frame(payload, sq=sq)
+        if HEXDUMP:
+            print(f"[tx] {f.hex(' ')}", flush=True)
+        self.tx(f)
+        raw = self.drain(wait)
+        if HEXDUMP:
+            print(f"[rx] {raw.hex(' ') if raw else '(no data)'}", flush=True)
+        return parse_reply(raw)
 
     def send_sq(self, payload: bytes, sq: int = 0x01):
-        self.tx(frame(payload, sq=sq))
+        f = frame(payload, sq=sq)
+        if HEXDUMP:
+            print(f"[tx] {f.hex(' ')}", flush=True)
+        self.tx(f)
 
 
 def probe(port: str):
@@ -144,7 +159,7 @@ def probe(port: str):
     c.drain(0.5)
     replies = c.transact(cmd_payload(OP_QUERY_BASIC_INFO))
     if not replies:
-        print("no valid reply — device silent on this port")
+        print("no valid reply 鈥?device silent on this port")
         return 1
     for ch, sq, p in replies:
         info = decode_basic_info(p)
@@ -236,14 +251,17 @@ def eq_set(port: str, node_name: str, band_index: int, freq: int,
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("probe"); p.add_argument("port")
+    p = sub.add_parser("probe"); p.add_argument("port"); p.add_argument("--hexdump", action="store_true")
     p = sub.add_parser("file"); p.add_argument("port"); p.add_argument("file_id", type=int)
-    p.add_argument("out")
+    p.add_argument("out"); p.add_argument("--hexdump", action="store_true")
     p = sub.add_parser("eq"); p.add_argument("port"); p.add_argument("node_name")
     p.add_argument("band_index", type=int); p.add_argument("freq", type=int)
     p.add_argument("gain_db", type=float); p.add_argument("q", type=float)
     p.add_argument("iir_type", type=int, nargs="?", default=2)
+    p.add_argument("--hexdump", action="store_true")
     args = ap.parse_args()
+    global HEXDUMP
+    HEXDUMP = bool(args.hexdump)
     if args.cmd == "probe":
         return probe(args.port)
     if args.cmd == "file":

@@ -24,6 +24,9 @@
 
   /* Outermost wrapper: no padding, no card, no height tricks. */
   #app {
+    --branch-common: var(--muted-foreground, #8b98a8);
+    --branch-high: var(--chart-1, #5bc8ff);
+    --branch-low: var(--chart-4, #c79bff);
     width: 100%;
     max-width: 1480px;
     margin: 0 auto;
@@ -156,7 +159,7 @@
   .node-item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "name badge" "offset offset";
+    grid-template-areas: "name badge" "role role" "offset offset";
     column-gap: 7px;
     row-gap: 0;
     align-items: center;
@@ -209,6 +212,46 @@
     white-space: nowrap;
   }
   .badge.shared { color: var(--primary, #ff8a3d); border-color: var(--primary, #ff8a3d); }
+  .node-role {
+    grid-area: role;
+    margin-top: 1px;
+    font-size: 9px;
+    font-weight: 550;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    color: var(--muted-foreground, #8b98a8);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .node-role.common { color: var(--branch-common, #8b98a8); }
+  .node-role.high { color: var(--branch-high, #5bc8ff); }
+  .node-role.low { color: var(--branch-low, #c79bff); }
+  .node-role-note {
+    margin: 8px 0 0;
+    padding: 6px 7px;
+    border-left: 2px solid var(--branch-common, #8b98a8);
+    border-radius: calc(var(--radius, 6px) - 3px);
+    background: var(--muted, #171e27);
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 9.5px;
+    line-height: 1.55;
+  }
+  .node-role-note[data-branch="high"] { border-left-color: var(--branch-high, #5bc8ff); }
+  .node-role-note[data-branch="low"] { border-left-color: var(--branch-low, #c79bff); }
+  .node-role-note strong { color: var(--foreground, #e7edf3); font-weight: 650; }
+  .node-role-note .role-range {
+    display: block;
+    margin-top: 2px;
+    color: var(--foreground, #e7edf3);
+    font-weight: 550;
+  }
+  .node-role-note .role-warn {
+    display: block;
+    margin-top: 3px;
+    color: var(--primary, #ff8a3d);
+    font-weight: 600;
+  }
   .node-offset {
     grid-area: offset;
     margin-top: 1px;
@@ -327,6 +370,231 @@
     flex-direction: column;
     gap: 14px;
     min-width: 0;
+  }
+
+  /* Media signal-chain map: common input EQ, then the two splitter branches. */
+  .chain-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px 12px 11px;
+    background: var(--card, #11161d);
+    color: var(--card-foreground, #e7edf3);
+    border: 1px solid var(--border, #26303c);
+    border-radius: var(--radius, 6px);
+  }
+  .chain-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 3px 10px;
+    min-width: 0;
+  }
+  .chain-title {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--card-foreground, #e7edf3);
+  }
+  .chain-live {
+    padding: 0 5px;
+    border: 1px solid var(--border, #26303c);
+    border-radius: 999px;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: 0.09em;
+    line-height: 1.45;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .chain-sub {
+    font-size: 9.5px;
+    line-height: 1.45;
+    color: var(--muted-foreground, #8b98a8);
+  }
+  .chain-scroll {
+    min-width: 0;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    overscroll-behavior-x: contain;
+  }
+  .chain-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: max-content;
+    min-width: 100%;
+  }
+  .chain-upstream {
+    padding-bottom: 7px;
+    border-bottom: 1px dashed var(--border, #26303c);
+  }
+  .chain-row,
+  .chain-flow {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .chain-flow { flex-wrap: nowrap; }
+  .chain-fork,
+  .chain-join {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 10px;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 8.5px;
+    font-weight: 650;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .chain-fork-line {
+    width: 22px;
+    height: 1px;
+    background: var(--border, #26303c);
+    flex: none;
+  }
+  .chain-join .chain-fork-line { background: var(--muted-foreground, #8b98a8); opacity: 0.5; }
+  .chain-branches {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .chain-downstream { padding-top: 1px; }
+  .chain-branch {
+    display: grid;
+    grid-template-columns: 178px max-content;
+    align-items: center;
+    gap: 2px 10px;
+    padding-left: 8px;
+    border-left: 2px solid var(--border, #26303c);
+  }
+  .chain-branch.high { border-left-color: var(--branch-high, #5bc8ff); }
+  .chain-branch.low { border-left-color: var(--branch-low, #c79bff); }
+  .chain-branch-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .chain-zone {
+    padding: 0 5px;
+    border: 1px solid var(--border, #26303c);
+    border-radius: 999px;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: 0.09em;
+    line-height: 1.45;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex: none;
+  }
+  .chain-branch-head .chain-zone { align-self: flex-start; }
+  .chain-zone.common { color: var(--branch-common, #8b98a8); }
+  .chain-zone.high { color: var(--branch-high, #5bc8ff); border-color: var(--branch-high, #5bc8ff); }
+  .chain-zone.low { color: var(--branch-low, #c79bff); border-color: var(--branch-low, #c79bff); }
+  .chain-range {
+    font-size: 9px;
+    line-height: 1.35;
+    color: var(--muted-foreground, #8b98a8);
+  }
+  .chain-range strong { font-weight: 650; }
+  .chain-range.high strong { color: var(--branch-high, #5bc8ff); }
+  .chain-range.low strong { color: var(--branch-low, #c79bff); }
+  .chain-range .chain-warn { color: var(--primary, #ff8a3d); font-weight: 600; }
+  .chain-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border: 1px solid var(--node-accent, var(--border, #26303c));
+    border-radius: calc(var(--radius, 6px) - 2px);
+    background: var(--muted, #171e27);
+    box-shadow: inset 2px 0 0 var(--node-accent, var(--border, #26303c));
+    color: var(--foreground, #e7edf3);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
+  }
+  .chain-upstream .chain-node { --node-accent: var(--branch-common, #8b98a8); }
+  .chain-branch.high .chain-node { --node-accent: var(--branch-high, #5bc8ff); }
+  .chain-branch.low .chain-node { --node-accent: var(--branch-low, #c79bff); }
+  .chain-node:hover { background: var(--background, #0b0e12); }
+  .chain-node:focus-visible { outline: 2px solid var(--primary, #ff8a3d); outline-offset: 1px; }
+  .chain-node.active {
+    border-color: var(--primary, #ff8a3d);
+    background: var(--background, #0b0e12);
+    box-shadow: inset 2px 0 0 var(--primary, #ff8a3d);
+    color: var(--primary, #ff8a3d);
+  }
+  .chain-node.dirty::after {
+    content: "";
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--primary, #ff8a3d);
+    flex: none;
+  }
+  .chain-op {
+    padding: 2px 4px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 9.5px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .chain-op.endpoint,
+  .chain-op.splitter,
+  .chain-op.merge {
+    padding: 2px 6px;
+    border-color: var(--border, #26303c);
+    color: var(--foreground, #e7edf3);
+    font-weight: 650;
+  }
+  .chain-op.merge { border-color: var(--muted-foreground, #8b98a8); }
+  .chain-op.bypass {
+    border-style: dashed;
+    border-color: var(--border, #26303c);
+    opacity: 0.72;
+  }
+  .chain-arrow {
+    flex: none;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 10px;
+    line-height: 1;
+    opacity: 0.55;
+  }
+  .chain-merge-cue {
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 8.5px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .chain-branch.high .chain-merge-cue { color: var(--branch-high, #5bc8ff); }
+  .chain-branch.low .chain-merge-cue { color: var(--branch-low, #c79bff); }
+  .chain-out {
+    padding: 1px 5px;
+    border: 1px solid var(--border, #26303c);
+    border-radius: 999px;
+    color: var(--muted-foreground, #8b98a8);
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    line-height: 1.45;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
 
   /* Main EQ surface: no card, no border, no box around the graph. */
@@ -836,24 +1104,37 @@
         <div class="rail-label"><span>Node</span><span class="rail-hint">block map</span></div>
         <div class="node-list" role="group" aria-label="EQ node">
           <button type="button" class="node-item" data-node="Eq0Media" aria-pressed="false">
-            <span class="node-name">Eq0Media</span><span class="badge shared">shared</span><span class="node-offset">@0x2446</span>
+            <span class="node-name">Eq0Media</span><span class="badge shared">shared</span>
+            <span class="node-role common">common · before split · full-band</span>
+            <span class="node-offset">@0x2446</span>
           </button>
           <button type="button" class="node-item active" data-node="EQ74Media" aria-pressed="true">
-            <span class="node-name">EQ74Media</span><span class="badge shared">shared</span><span class="node-offset">@0x250e</span>
+            <span class="node-name">EQ74Media</span><span class="badge shared">shared</span>
+            <span class="node-role high">main/high · test 4–8 kHz</span>
+            <span class="node-offset">@0x250e</span>
           </button>
           <button type="button" class="node-item" data-node="EQ75Media" aria-pressed="false">
-            <span class="node-name">EQ75Media</span><span class="badge split">split</span><span class="node-offset">@0x25d6 / 0x269e</span>
+            <span class="node-name">EQ75Media</span><span class="badge split">split</span>
+            <span class="node-role high">main/high · test 4–8 kHz</span>
+            <span class="node-offset">@0x25d6 / 0x269e</span>
           </button>
           <button type="button" class="node-item" data-node="EQ76Media" aria-pressed="false">
-            <span class="node-name">EQ76Media</span><span class="badge split">split</span><span class="node-offset">@0x2766 / 0x282e</span>
+            <span class="node-name">EQ76Media</span><span class="badge split">split</span>
+            <span class="node-role low">low/bass · test 85 Hz–1 kHz</span>
+            <span class="node-offset">@0x2766 / 0x282e</span>
           </button>
-          <button type="button" class="node-item" data-node="EQ77Media" aria-pressed="false">
-            <span class="node-name">EQ77Media</span><span class="badge shared">shared</span><span class="node-offset">@0x28f6</span>
+          <button type="button" class="node-item" data-node="EQ77Media" aria-pressed="false" title="Low/bass branch — high-frequency cuts may be inaudible">
+            <span class="node-name">EQ77Media</span><span class="badge shared">shared</span>
+            <span class="node-role low">low/bass · 85 Hz–1 kHz · HF weak</span>
+            <span class="node-offset">@0x28f6</span>
           </button>
           <button type="button" class="node-item" data-node="EQ80Media" aria-pressed="false">
-            <span class="node-name">EQ80Media</span><span class="badge split">split</span><span class="node-offset">@0x29be / 0x2a86</span>
+            <span class="node-name">EQ80Media</span><span class="badge split">split</span>
+            <span class="node-role low">low/bass · test 85 Hz–1 kHz</span>
+            <span class="node-offset">@0x29be / 0x2a86</span>
           </button>
         </div>
+        <p class="node-role-note" id="nodeRoleNote" aria-live="polite"></p>
       </section>
 
       <section class="rail-section">
@@ -874,6 +1155,92 @@
     </aside>
 
     <div class="main-col">
+      <section class="chain-panel" aria-label="Media DSP signal flow map and expected audible EQ range">
+        <div class="chain-head">
+          <h2 class="chain-title">Media signal flow map</h2>
+          <span class="chain-live">live · RAM-only</span>
+          <span class="chain-sub">Stock stream.bin. Highlighted EQ nodes are editable here and accept live cfg_tool band updates; audibility depends on the active branch and content.</span>
+        </div>
+        <div class="chain-scroll">
+          <div class="chain-inner">
+            <div class="chain-upstream">
+              <div class="chain-row">
+                <span class="chain-zone common">common input · before split</span>
+                <span class="chain-op endpoint">Input / A2DP</span>
+                <span class="chain-arrow" aria-hidden="true">→</span>
+                <span class="chain-op">MIXER7</span>
+                <span class="chain-arrow" aria-hidden="true">→</span>
+                <span class="chain-op bypass" title="Bypassed in stock runtime">NoiseGateMedia (bypass)</span>
+                <span class="chain-arrow" aria-hidden="true">→</span>
+                <span class="chain-op bypass" title="Bypassed in stock runtime">HarmonicMedia (bypass)</span>
+                <span class="chain-arrow" aria-hidden="true">→</span>
+                <span class="chain-op bypass" title="Bypassed in stock runtime">StereoWide88E51 (bypass)</span>
+                <span class="chain-arrow" aria-hidden="true">→</span>
+                <button type="button" class="chain-node" data-node="Eq0Media" aria-pressed="false" title="Select Eq0Media">Eq0Media</button>
+                <span class="chain-arrow" aria-hidden="true">→</span>
+                <span class="chain-op splitter">SoundSplitter</span>
+              </div>
+            </div>
+            <div class="chain-fork" aria-hidden="true"><span class="chain-fork-line"></span><span>↓ splits into two parallel branches</span></div>
+            <div class="chain-branches">
+              <div class="chain-branch high">
+                <div class="chain-branch-head">
+                  <span class="chain-zone high">Main / High branch</span>
+                  <span class="chain-range high">audible test: <strong>high cut ~4–8 kHz</strong></span>
+                </div>
+                <div class="chain-flow">
+                  <span class="chain-op">DynamicEQMedia</span>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <button type="button" class="chain-node" data-node="EQ74Media" aria-pressed="true" title="Select EQ74Media">EQ74Media</button>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <span class="chain-op bypass" title="Bypassed in stock runtime">MDRC1Media (bypass)</span>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <span class="chain-op">EffectDev1Media</span>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <button type="button" class="chain-node" data-node="EQ75Media" aria-pressed="false" title="Select EQ75Media">EQ75Media</button>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <span class="chain-merge-cue">↓ merge</span>
+                </div>
+              </div>
+              <div class="chain-branch low">
+                <div class="chain-branch-head">
+                  <span class="chain-zone low">Low / Bass branch</span>
+                  <span class="chain-range low">audible test: <strong>low cut 85 Hz–1 kHz</strong><br><span class="chain-warn">high cuts may be inaudible · HF weak</span></span>
+                </div>
+                <div class="chain-flow">
+                  <span class="chain-op bypass" title="Bypassed in stock runtime">VBassMedia (bypass)</span>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <span class="chain-op">DynamicMedia</span>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <button type="button" class="chain-node" data-node="EQ76Media" aria-pressed="false" title="Select EQ76Media">EQ76Media</button>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <button type="button" class="chain-node" data-node="EQ80Media" aria-pressed="false" title="Select EQ80Media">EQ80Media</button>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <span class="chain-op bypass" title="Bypassed in stock runtime">MDRC2Media (bypass)</span>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <span class="chain-op">EffectDev2Media</span>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <button type="button" class="chain-node" data-node="EQ77Media" aria-pressed="false" title="Select EQ77Media">EQ77Media</button>
+                  <span class="chain-arrow" aria-hidden="true">→</span>
+                  <span class="chain-merge-cue">↓ merge</span>
+                </div>
+              </div>
+            </div>
+            <div class="chain-join" aria-hidden="true"><span class="chain-fork-line"></span><span>↓ both branches merge before output</span></div>
+            <div class="chain-downstream">
+              <div class="chain-row">
+                <span class="chain-zone common">merged output</span>
+                <span class="chain-op merge">ChannelMerge</span>
+                <span class="chain-arrow" aria-hidden="true">→</span>
+                <span class="chain-op merge">EffectDev</span>
+                <span class="chain-arrow" aria-hidden="true">→</span>
+                <span class="chain-out">output</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="eq-stage" aria-label="EQ response editor">
         <div class="stage-top">
           <div class="type-strip" role="group" aria-label="Selected band filter type">
@@ -975,6 +1342,50 @@
 
   const NODE_ORDER = ['Eq0Media', 'EQ74Media', 'EQ75Media', 'EQ76Media', 'EQ77Media', 'EQ80Media'];
   const MODE_NAMES = ['标准', 'BASS'];
+  const NODE_INFO = {
+    Eq0Media: {
+      branch: 'common',
+      label: 'common · before split',
+      range: 'Full-band — affects both branches',
+      note: 'Common input EQ before SoundSplitter. 10.19 kHz −12 dB was accepted OK by the device but not heard.',
+      warn: ''
+    },
+    EQ74Media: {
+      branch: 'high',
+      label: 'main / high branch',
+      range: 'Audible test: high-frequency cut ~4–8 kHz',
+      note: 'High-frequency cuts are clearly audible on this branch. 14 kHz −1.6 dB was accepted but too subtle to hear.',
+      warn: ''
+    },
+    EQ75Media: {
+      branch: 'high',
+      label: 'main / high branch',
+      range: 'Audible test: high-frequency cut ~4–8 kHz',
+      note: 'High-frequency cuts are clearly audible here; 7.858 kHz −24 dB was audibly confirmed.',
+      warn: ''
+    },
+    EQ76Media: {
+      branch: 'low',
+      label: 'low / bass branch',
+      range: 'Audible test: low-frequency cut 85 Hz–1 kHz',
+      note: 'Low-frequency cuts are clearly audible on this branch.',
+      warn: ''
+    },
+    EQ80Media: {
+      branch: 'low',
+      label: 'low / bass branch',
+      range: 'Audible test: low-frequency cut 85 Hz–1 kHz',
+      note: 'Low-frequency cuts are clearly audible on this branch.',
+      warn: ''
+    },
+    EQ77Media: {
+      branch: 'low',
+      label: 'low / bass branch',
+      range: 'Audible test: low-frequency cut 85 Hz–1 kHz (low-shelf 1 kHz −24 dB confirmed)',
+      note: 'This node is on the bass branch, which carries little high-frequency content.',
+      warn: 'High cuts may be inaudible here — 10.19 kHz −24 dB was not audible.'
+    }
+  };
 
   // Decoded stock EQ values from tests/media_blocks.json — EQ parameters only, no binary data.
   const STOCK_RAW = {
@@ -1429,6 +1840,7 @@
     modeButtons: Array.from(document.querySelectorAll('[data-mode]')),
     typeButtons: Array.from(document.querySelectorAll('[data-type-btn]')),
     blockNote: $('blockNote'),
+    nodeRoleNote: $('nodeRoleNote'),
     globalRange: $('globalRange'),
     globalValue: $('globalValue'),
     stockToggle: $('stockToggle'),
@@ -1576,6 +1988,13 @@
       return `<span class="badge shared">shared block</span><code>${raw.offset['0']}</code> — one block for mode 0 标准 and mode 1 BASS. Edits mirror across modes.`;
     }
     return `<span class="badge split">split blocks</span>mode 0 标准 <code>${raw.offset['0']}</code> · mode 1 BASS <code>${raw.offset['1']}</code> — edits apply to the selected mode.`;
+  }
+
+  function nodeRoleHtml() {
+    const info = NODE_INFO[state.node];
+    let html = `<strong>${info.label}</strong><span class="role-range">${info.range}</span><span>${info.note}</span>`;
+    if (info.warn) html += `<span class="role-warn">${info.warn}</span>`;
+    return html;
   }
 
   // ---------- band detail table ----------
@@ -1776,6 +2195,8 @@
     }
 
     els.blockNote.innerHTML = blockNoteHtml();
+    els.nodeRoleNote.dataset.branch = NODE_INFO[state.node].branch;
+    els.nodeRoleNote.innerHTML = nodeRoleHtml();
     els.globalRange.value = String(block.global_gain_db);
     els.globalValue.textContent = `${fmtDb(block.global_gain_db)} dB`;
     els.stockToggle.checked = state.stockOverlay;

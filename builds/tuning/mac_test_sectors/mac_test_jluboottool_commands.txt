@@ -1,2 +1,0 @@
-write 0x119000 builds/tuning/mac_test_sectors/mac_test_sector_281.bin
-write 0x11b000 builds/tuning/mac_test_sectors/mac_test_sector_283.bin
