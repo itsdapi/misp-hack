@@ -71,6 +71,16 @@ Bare Linux works too with usbfs and `/dev/sgN`, without `usbipd`.
 
 ---
 
+## Limitations
+
+- Current support only covers modifying parameters of existing DSP nodes
+  (including bypass and node-specific blocks).
+- Custom node connections / topology editing has not been researched or
+  implemented; the existing signal graph is treated as fixed.
+- Fully custom DSP nodes are not supported yet.
+
+---
+
 ## Step 1 — Dump your speaker first
 
 Always keep your own backup of the 2 MB flash before writing anything, even
@@ -398,3 +408,10 @@ The generated `jluboottool` command list is also available in
 | `docs/custom-tones.md` | Extract/decode WTS tones, prepare custom audio, package and flash `tone_en` |
 | `jl-uboot-tool/docs/how-to-enter-uboot.md` | How to enter the chip's USB download (UBOOT) mode |
 | `jl-uboot-tool/docs/usb-loader-v2.md` | The USB loader protocol used to read / write flash |
+
+---
+
+## TODO
+
+- Customize connections between existing nodes (topology editing).
+- Fully custom nodes.
