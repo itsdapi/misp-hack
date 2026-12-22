@@ -204,12 +204,8 @@ tested; global gain/bypass/multi-band were tested individually and audibly.
 
 ## Live-tooling notes
 
-- The working copy of `tools/cfg_tool_probe.py` adds `--hexdump` and fixes
-  its WSL non-blocking read path to catch `BlockingIOError`.
-- Windows COM3 vs WSL `/dev/ttyACM0`: use one owner at a time; `usbipd attach`
-  and `detach` transfer ownership.
-- On WSL idle/restart the USB attachment can need detach/reattach even though
-  the speaker remains in APP mode on Windows COM3.
+- `python tools/cfg_tool_probe.py ports` lists the Windows serial ports that match the speaker USB ID. `probe` chooses the port automatically when a single match is present.
+- Use `--hexdump` to inspect the framed serial messages. Close other applications using the COM port before running the tool.
 
 ## Live multi-node updates
 

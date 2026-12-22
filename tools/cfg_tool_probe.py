@@ -19,6 +19,8 @@ QUERY_FILE_CONTENT 0x0C, READ_ADDR_RANGE 0x27.
 Live EQ update: EFF_ADJ_CMD 0x500, uuid 0x737B (NODE_UUID_EQ),
 type EQ_SEG_CMD 0x7 鈥?RAM-only, reverts on reboot. No flash access.
 """
+from __future__ import annotations
+
 import argparse
 import json
 import struct
@@ -28,6 +30,7 @@ import time
 H = b"\x5A\xAA\xA5"
 CH = 0x21  # channel id for both new_cfg_tool and effects_adj
 HEXDUMP = False
+SPEAKER_USB_ID = (0x3654, 0x4655)
 
 OP_QUERY_BASIC_INFO = 0x00000400
 OP_QUERY_FILE_SIZE = 0x0000000B
@@ -106,6 +109,8 @@ def open_port(path: str):
         s = serial.Serial(path, 115200, timeout=0.3)
         return s.read, s.write, s.close
     except ImportError:
+        if sys.platform == "win32":
+            sys.exit("Windows serial access requires pyserial. Install it with: python -m pip install pyserial")
         import os
         import termios
         import tty
@@ -120,6 +125,18 @@ def open_port(path: str):
         return (rx,
                 lambda b: os.write(fd, b),
                 lambda: os.close(fd))
+
+
+def find_speaker_ports() -> list[str]:
+    """Return present serial ports for the speaker in normal USB mode."""
+    try:
+        from serial.tools import list_ports
+    except ImportError:
+        sys.exit("USB serial discovery requires pyserial. Install it with: python -m pip install pyserial")
+    return sorted({
+        port.device for port in list_ports.comports()
+        if (port.vid, port.pid) == SPEAKER_USB_ID
+    })
 
 
 class Cdc:
@@ -156,20 +173,24 @@ class Cdc:
 
 def probe(port: str):
     c = Cdc(port)
-    c.drain(0.5)
-    replies = c.transact(cmd_payload(OP_QUERY_BASIC_INFO))
+    try:
+        c.drain(0.5)
+        replies = c.transact(cmd_payload(OP_QUERY_BASIC_INFO))
+    finally:
+        c.close()
     if not replies:
         print("no valid reply 鈥?device silent on this port")
         return 1
     for ch, sq, p in replies:
         info = decode_basic_info(p)
         if info:
-            print(json.dumps(info, indent=2, ensure_ascii=False))
+            print(json.dumps(info, indent=2))
             c.max_buf = min(info["max_buffer_size"], 4096) or 1024
             print("cfg_tool channel: LIVE")
             return 0
         print(f"[reply id=0x{ch:02x} sq=0x{sq:02x}] {p[:96].hex()}")
-    return 0
+    print("no basic-info reply")
+    return 1
 
 
 def dump_file(port: str, file_id: int, out: str):
@@ -251,7 +272,10 @@ def eq_set(port: str, node_name: str, band_index: int, freq: int,
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("probe"); p.add_argument("port"); p.add_argument("--hexdump", action="store_true")
+    sub.add_parser("ports", help="list normal-mode Xiaomi Sound Party serial ports")
+    p = sub.add_parser("probe")
+    p.add_argument("port", nargs="?", default="auto", help="serial port or 'auto' (default)")
+    p.add_argument("--hexdump", action="store_true")
     p = sub.add_parser("file"); p.add_argument("port"); p.add_argument("file_id", type=int)
     p.add_argument("out"); p.add_argument("--hexdump", action="store_true")
     p = sub.add_parser("eq"); p.add_argument("port"); p.add_argument("node_name")
@@ -260,6 +284,17 @@ def main():
     p.add_argument("iir_type", type=int, nargs="?", default=2)
     p.add_argument("--hexdump", action="store_true")
     args = ap.parse_args()
+    if args.cmd == "ports":
+        for port in find_speaker_ports():
+            print(port)
+        return 0
+    if args.port == "auto":
+        ports = find_speaker_ports()
+        if not ports:
+            ap.error("no speaker serial port found (USB 3654:4655). Connect and power on the speaker in normal mode.")
+        if len(ports) > 1:
+            ap.error(f"multiple speaker serial ports found: {', '.join(ports)}. Specify a port explicitly.")
+        args.port = ports[0]
     global HEXDUMP
     HEXDUMP = bool(args.hexdump)
     if args.cmd == "probe":

@@ -1,21 +1,29 @@
 #!/usr/bin/env python3
 """Generate 4 KiB sector patch files for a Xiaomi Sound Party firmware image.
 
-This tool takes the original stock 2 MB dump and a patched 2 MB image, finds
-the 4 KiB flash sectors that differ, and writes each changed sector to a
-separate binary file. It also emits a ready-to-run command list for
-`jluboottool.py` so that only the changed sectors need to be written to flash.
-
-This keeps the rest of the flash (especially VM/settings) untouched.
+Compare two full images and write the changed resource sectors, an inspection
+manifest and a plan for the Windows flasher.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 SECTOR = 4096
+IMAGE_SIZE = 0x200000
+RESOURCE_START = 0x0ECF20
+RESOURCE_END = 0x123000
+
+
+def plan_path(image, directory):
+    resolved = Path(image).resolve()
+    try:
+        return os.path.relpath(resolved, directory.resolve())
+    except ValueError:  # Separate Windows drives cannot use relative paths.
+        return str(resolved)
 
 
 def main() -> None:
@@ -28,17 +36,17 @@ def main() -> None:
 
     stock = Path(args.stock).read_bytes()
     out = Path(args.patched).read_bytes()
-    if len(stock) != len(out):
-        raise SystemExit('stock and patched image sizes differ')
+    if len(stock) != IMAGE_SIZE or len(out) != IMAGE_SIZE:
+        raise SystemExit('baseline and patched image must each be exactly 2 MiB')
+    if stock[:RESOURCE_START] != out[:RESOURCE_START] or stock[RESOURCE_END:] != out[RESOURCE_END:]:
+        raise SystemExit('changes must be within the resource region (0x0ECF20 to 0x123000, exclusive)')
 
     outdir = Path(args.outdir)
-    outdir.mkdir(parents=True, exist_ok=True)
-
     sectors = sorted({i // SECTOR for i, (a, b) in enumerate(zip(stock, out)) if a != b})
     if not sectors:
         raise SystemExit('no byte differences detected')
 
-    commands = []
+    outdir.mkdir(parents=True, exist_ok=True)
     manifest = []
     for s in sectors:
         a = s * SECTOR
@@ -47,7 +55,6 @@ def main() -> None:
         changed = [a + i for i, (x, y) in enumerate(zip(stock[a:b], out[a:b])) if x != y]
         fn = outdir / f'{args.name}_sector_{s}.bin'
         fn.write_bytes(data)
-        commands.append(f'write {a:#x} {fn}')
         manifest.append({
             'sector': s,
             'offset': a,
@@ -61,15 +68,19 @@ def main() -> None:
     for e in manifest:
         print(f"  sector {e['sector']} @{e['offset']:#08x} changed {e['changed_bytes']} bytes"
               f" ({e['changed_range'][0]}..{e['changed_range'][1]})")
-    cmdfile = outdir / f'{args.name}_jluboottool_commands.txt'
-    cmdfile.write_text('\n'.join(commands) + '\n')
-    argsfile = outdir / f'{args.name}_jluboottool_args.txt'
-    argsfile.write_text(' '.join(commands) + '\n')
     jsonfile = outdir / f'{args.name}_manifest.json'
-    jsonfile.write_text(json.dumps(manifest, indent=2) + '\n')
-    print(f'wrote {cmdfile}')
-    print(f'wrote {argsfile}')
+    jsonfile.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+    plan = {
+        'baseline': plan_path(args.stock, outdir),
+        'target': plan_path(args.patched, outdir),
+        'baseline_sha256': hashlib.sha256(stock).hexdigest(),
+        'target_sha256': hashlib.sha256(out).hexdigest(),
+        'offsets': [entry['offset'] for entry in manifest],
+    }
+    flash_plan = outdir / f'{args.name}_flash_plan.json'
+    flash_plan.write_text(json.dumps(plan, indent=2) + '\n', encoding='utf-8')
     print(f'wrote {jsonfile}')
+    print(f'wrote {flash_plan}')
 
 
 if __name__ == '__main__':

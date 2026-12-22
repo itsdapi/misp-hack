@@ -195,7 +195,7 @@ repeated for multiple tones:
 
 ```bash
 python3 tools/build_tone_patch.py \
-  --stock dumps/xiaomi_sound_party_stock_dump1.bin \
+  --stock builds/my-speaker-backup/backup1.bin \
   --out builds/tuning/custom_tones_full.bin \
   --replace power_on.wts=builds/custom_tones/power_on.wts \
   --replace power_off.wts=builds/custom_tones/power_off.wts
@@ -217,17 +217,16 @@ The script reports the new resource length and changed 4 KiB sectors. Notes:
   only checks the 2 MB image length, so it will not stop a resource growth that
   reaches the VM region.
 
-Split the changed sectors and flash only those through the verified UBOOT
-path:
+Generate a flash plan from the same verified device backup used to build the target. Check the [Windows hardware prerequisites](../README.md#windows-hardware-prerequisites) before applying the plan.
 
 ```bash
 python3 tools/build_sector_patch.py \
-  --stock dumps/xiaomi_sound_party_stock_dump1.bin \
+  --stock builds/my-speaker-backup/backup1.bin \
   --patched builds/tuning/custom_tones_full.bin \
   --outdir builds/tuning/custom_tones_sectors \
   --name custom_tones
 
-pwsh tools/flash_tuning.ps1 -Name custom_tones
+python tools/windows_uboot.py flash --switch builds/tuning/custom_tones_sectors/custom_tones_flash_plan.json
 ```
 
 The flasher reads target sectors as baseline, writes only the changed 4 KiB

@@ -20,9 +20,10 @@ Stock 2 MB flash layout (decrypted image):
 
 What is verified for recovery:
 
-- While the normal app boots and enumerates `3654:4655`, the vendor USB
-  control request (`bmRequestType=0x83, bRequest=0, wValue=0xFC, wIndex=0xFE`)
-  reliably enters UBOOT1.00 (`4c4a:3442`) over `/dev/sgN`.
+- With the speaker powered off and USB data connected, the normal USB interface
+  `3654:4655` can enumerate. The [Windows maintenance tool](windows-native.md)
+  uses the local USB/IP service to switch to UBOOT1.00 (`4c4a:3442`) and
+  opens its Windows storage interface.
 - In UBOOT, the BR28 loader can read, erase and write 4 KiB sectors. Baseline
   read, write and readback verification succeeded on the resource area and
   stock values were restored byte-for-byte.

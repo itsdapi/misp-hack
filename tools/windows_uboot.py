@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Windows UBOOT discovery, mode switch, flash backup and verified sector writes."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import sys
+import time
+
+
+ROOT = Path(__file__).resolve().parents[1]
+UBOOT_TOOL = ROOT / 'jl-uboot-tool'
+FLASH_SIZE = 0x200000
+SECTOR_SIZE = 4096
+
+
+def wait_for_uboot(find_paths, seconds):
+    deadline = time.monotonic() + seconds
+    while True:
+        paths = find_paths()
+        if len(paths) > 1:
+            raise RuntimeError('Multiple Sound Party UBOOT interfaces were found. Connect only the target speaker.')
+        if paths:
+            return paths[0]
+        if time.monotonic() >= deadline:
+            raise RuntimeError('Windows did not expose a Sound Party UBOOT disk interface (4c4a:3442).')
+        time.sleep(0.1)
+
+
+def verify_inquiry(device):
+    response = bytearray(36)
+    residue = device.execute(bytes([0x12, 0, 0, 0, len(response), 0]), None, response)
+    vendor = response[8:16].decode('ascii', errors='replace').strip()
+    product = response[16:32].decode('ascii', errors='replace').strip()
+    if (vendor, product, residue) != ('BR28', 'UBOOT1.00', 0):
+        raise RuntimeError(f'Unexpected SCSI INQUIRY: {vendor!r} {product!r}, residue {residue}')
+    print('INQUIRY verified: BR28 UBOOT1.00', flush=True)
+
+
+def start_loader(device):
+    import yaml
+    from jltech.uboot import JL_UBOOT, JL_LoaderV2
+    from scsiio.common import SCSIException
+
+    data = UBOOT_TOOL / 'data'
+    spec = yaml.safe_load((data / 'usb-loaders.yaml').read_text(encoding='utf-8'))['br28']
+    chip = yaml.safe_load((data / 'chips.yaml').read_text(encoding='utf-8'))['br28']['uboot1.00']
+    # Use the BR28 loader supplied by jl-uboot-tool in its native format.
+    if (spec.get('encryption') != 'MengLi' or not chip.get('quirks', {}).get('memory-rw-mengli-crypt')
+            or spec.get('info', {}).get('protocol-version') != 'v2'):
+        raise RuntimeError('The supplied BR28 loader is incompatible with this workflow.')
+    rom = JL_UBOOT(device)
+    loader_data = (data / spec['file']).read_bytes()
+    block_size = spec['block-size']
+    for offset in range(0, len(loader_data), block_size):
+        rom.mem_write(spec['address'] + offset, loader_data[offset:offset + block_size])
+    rom.mem_jump(spec['address'], 1)  # SPI NOR flash
+
+    loader = JL_LoaderV2(device)
+    online = loader.online_device()
+    if online['type'] != 0x03:
+        raise RuntimeError(f'Expected SPI NOR flash, found loader device type {online["type"]:#x}')
+    try:
+        block_size = loader.usb_buffer_size()
+    except (SCSIException, AssertionError):
+        block_size = 512
+    if not 0 < block_size <= 0xffff:
+        raise RuntimeError(f'Invalid loader transfer size: {block_size}')
+    print(f'BR28 loader ready. Flash ID {online["id"]:#08x}.', flush=True)
+    return loader, block_size
+
+
+def read_flash(loader, start, length, block_size):
+    from scsiio.common import SCSIException
+
+    for offset in range(start, start + length, block_size):
+        size = min(start + length - offset, block_size)
+        for attempt in range(3):
+            try:
+                block = loader.flash_read(offset, size)
+                if loader.dev.residue or len(block) != size:
+                    raise SCSIException(f'Short flash read at {offset:#x}: {size} bytes requested')
+                break
+            except SCSIException:
+                if attempt == 2:
+                    raise
+                time.sleep(0.05)
+        yield block
+
+
+def dump_flash(loader, block_size, output):
+    output.mkdir(parents=True, exist_ok=False)
+    files = [output / f'backup{i}.bin' for i in (1, 2)]
+    for file in files:
+        print(f'Reading {file.name}', flush=True)
+        with file.open('xb') as stream:
+            stream.writelines(read_flash(loader, 0, FLASH_SIZE, min(512, block_size)))
+
+    reads = [file.read_bytes() for file in files]
+    if any(len(data) != FLASH_SIZE for data in reads) or reads[0] != reads[1]:
+        raise RuntimeError('The two flash reads are incomplete or differ.')
+    print(f'Both backups match. SHA-256 {hashlib.sha256(reads[0]).hexdigest()}')
+
+
+def load_flash_plan(plan_path):
+    plan = json.loads(plan_path.read_text(encoding='utf-8'))
+    baseline = (plan_path.parent / plan['baseline']).read_bytes()
+    target = (plan_path.parent / plan['target']).read_bytes()
+    for name, image in [('baseline', baseline), ('target', target)]:
+        if len(image) != FLASH_SIZE or hashlib.sha256(image).hexdigest() != plan[f'{name}_sha256']:
+            raise ValueError(f'Invalid {name} image size or checksum')
+    if baseline[:0x0ecf20] != target[:0x0ecf20] or baseline[0x123000:] != target[0x123000:]:
+        raise ValueError('Sound Party changes must be within the resource region')
+
+    sectors = []
+    for offset in range(0, FLASH_SIZE, SECTOR_SIZE):
+        before = baseline[offset:offset + SECTOR_SIZE]
+        after = target[offset:offset + SECTOR_SIZE]
+        if before != after:
+            sectors.append((offset, before, after))
+    if not sectors or [offset for offset, _, _ in sectors] != plan['offsets']:
+        raise ValueError('Image differences do not match the planned sectors')
+    return sectors
+
+
+def flash_sectors(loader, block_size, sectors, captures):
+    from scsiio.common import SCSIException
+
+    captures.mkdir(exist_ok=False)
+    read_size = min(512, block_size)
+    for offset, expected, _ in sectors:
+        data = b''.join(read_flash(loader, offset, SECTOR_SIZE, read_size))
+        (captures / f'baseline-{offset:06x}.bin').write_bytes(data)
+        if data != expected:
+            raise RuntimeError(f'Device baseline differs at {offset:#x}; no sectors written')
+        print(f'Baseline verified at {offset:#x}', flush=True)
+
+    for offset, _, expected in sectors:
+        print(f'Writing sector at {offset:#x}', flush=True)
+        loader.flash_erase_sector(offset)
+        for page in range(0, SECTOR_SIZE, block_size):
+            loader.flash_write(offset + page, expected[page:page + block_size])
+            if loader.dev.residue:
+                raise SCSIException(f'Short flash write at {offset + page:#x}; stopping')
+        data = b''.join(read_flash(loader, offset, SECTOR_SIZE, read_size))
+        (captures / f'readback-{offset:06x}.bin').write_bytes(data)
+        if data != expected:
+            raise RuntimeError(f'Sector readback differs at {offset:#x}; stopping')
+        print(f'Readback verified at {offset:#x}: SHA-256 {hashlib.sha256(data).hexdigest()}', flush=True)
+
+    print('PASS: baseline and readback verified for every planned sector.', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    commands.add_parser('devices', help='list present matching disk interfaces without opening them')
+    commands.add_parser('enter', help='request UBOOT using the existing local usbipd-win service')
+    commands.add_parser('probe', help='perform a standard SCSI INQUIRY on a matching interface')
+    dump = commands.add_parser('dump', help='read two full backups, compare them and reset the speaker')
+    dump.add_argument('output', type=Path, help='new output directory')
+    dump.add_argument('--switch', action='store_true', help='request UBOOT if the speaker is in normal mode')
+    flash = commands.add_parser('flash', help='apply a sector plan after checking the baseline and verify readback')
+    flash.add_argument('plan', type=Path, help='JSON plan naming the baseline, target, hashes and offsets')
+    flash.add_argument('--switch', action='store_true', help='request UBOOT if the speaker is in normal mode')
+    args = parser.parse_args()
+
+    if sys.platform != 'win32':
+        parser.exit(1, 'This tool only runs on Windows.\n')
+    sys.path[:0] = [str(UBOOT_TOOL), str(ROOT / 'tools' / '_vendored')]
+    from scsiio.common import SCSIException
+    from windows_devices import find_uboot_paths
+    from windows_scsi import WindowsSCSI
+    from windows_usbip import request_uboot
+
+    try:
+        if args.command == 'devices':
+            for path in find_uboot_paths():
+                print(path)
+            return 0
+        if args.command == 'dump' and args.output.exists():
+            raise FileExistsError(f'Output folder already exists: {args.output}')
+        if args.command == 'flash':
+            sectors = load_flash_plan(args.plan)
+            captures = args.plan.with_name(f'{args.plan.stem}-captures')
+            if captures.exists():
+                raise FileExistsError(f'Flash captures already exist: {captures}')
+        switch = args.command == 'enter' or (args.command in ('dump', 'flash') and args.switch)
+        if switch and not find_uboot_paths():
+            print(request_uboot(), flush=True)
+        path = wait_for_uboot(find_uboot_paths, 8 if switch else 0)
+        print(path, flush=True)
+        if args.command == 'enter':
+            return 0
+        with WindowsSCSI(path) as device:
+            verify_inquiry(device)
+            if args.command == 'probe':
+                return 0
+            loader, block_size = start_loader(device)
+            if args.command == 'dump':
+                dump_flash(loader, block_size, args.output.resolve())
+            else:
+                flash_sectors(loader, block_size, sectors, captures)
+            try:
+                loader.run_app(1)
+            except (SCSIException, AssertionError) as exc:
+                print(f'Reset did not return a confirmation; check for normal USB mode. ({exc})', flush=True)
+    except PermissionError as exc:
+        parser.exit(1, f'Access denied. Use an administrator PowerShell for SCSI operations. ({exc})\n')
+    except (EOFError, KeyError, OSError, RuntimeError, SCSIException, ValueError) as exc:
+        parser.exit(1, f'{exc}\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

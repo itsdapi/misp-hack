@@ -60,7 +60,7 @@ In-place edits preserve the file size, descriptor table, section boundaries, and
 `tools/build_tuning.py` turns a patch JSON into everything needed for a flash, without touching hardware:
 
 ```bash
-python3 tools/build_tuning.py <patch.json> [--name tuning]
+python tools/build_tuning.py <patch.json> --name tuning --stock builds/my-speaker-backup/backup1.bin
 ```
 
 It produces:
@@ -69,9 +69,9 @@ It produces:
 |---|---|
 | Patched `stream.bin` | `builds/tuning/<name>_stream.bin` |
 | Full 2 MB image | `builds/tuning/<name>_full.bin` |
-| 4 KiB sector files + `jluboottool` command list | `builds/tuning/<name>_sectors/` |
+| 4 KiB sector files, inspection manifest and Windows flash plan | `builds/tuning/<name>_sectors/` |
 
-It also prints a validation report: file sizes, SHA256s, changed-byte count, changed sectors, and a round-trip check that the `stream.bin` inside the full image matches the edited `stream.bin`.
+It also prints file sizes, SHA-256 hashes, change counts, changed sectors and the `stream.bin` round-trip result. Use a fresh backup from the target speaker for hardware builds. The repository stock dump remains the default for offline builds.
 
 For the bass POC patch, the generated outputs match the manually built artifacts byte-for-byte (same SHA256s), the round-trip check passes, and the stock dump is unchanged.
 
@@ -104,7 +104,7 @@ A minimal BASS-only proof-of-concept patch changes one EQ band in BASS mode only
 - Patch JSON: `tests/bass_poc_patch.json`
 - Edited `stream.bin`: `tests/bass_poc_stream.bin`
 - Full-image output: `builds/xiaomi_sound_party_bass_poc.bin`
-- Changed sectors and `jluboottool` command list: `tests/bass_poc_sectors/`
+- Changed sector files: `tests/bass_poc_sectors/`
 
 The patch changes `EQ76Media` mode 1 / band 4 from +4.0 dB to +4.5 dB. It is a small reversible test patch, not a tuning baseline.
 

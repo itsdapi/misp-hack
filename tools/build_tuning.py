@@ -5,7 +5,7 @@ Given a tuning patch JSON (the same format as tools/stream_tool.py), this
 script builds:
   1. builds/tuning/<name>_stream.bin          - patched stream.bin
   2. builds/tuning/<name>_full.bin            - full 2 MB patched image
-  3. builds/tuning/<name>_sectors/            - 4 KiB sector patches + command list
+  3. builds/tuning/<name>_sectors/            - 4 KiB sector patches and verified flash plan
 
 It only reads the stock dump and never touches a hardware device.
 """
@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(full_image) != IMAGE_SIZE:
         raise SystemExit(f"full image size {len(full_image)} != {IMAGE_SIZE}")
 
-    # Generate 4 KiB sector patches + jluboottool command list.
+    # Generate 4 KiB sector patches and the verified flash plan.
     run_step(
         [
             sys.executable,
@@ -221,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
         f"  sector files : {display_path(sectors_dir)} "
         f"({len(manifest)} files)"
     )
+    print(f"  flash plan   : {display_path(sectors_dir / f'{args.name}_flash_plan.json')}")
     print(
         f"round-trip     : {'PASS' if roundtrip_ok else 'FAIL'} "
         f"(embedded stream.bin sha256={sha256_bytes(embedded_stream)})"

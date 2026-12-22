@@ -10,6 +10,8 @@
 
 Xiaomi Sound Party (MDZ-39-DB) firmware analysis, tuning tools and patches.
 
+For backup and flashing, start with the [Windows hardware prerequisites](#windows-hardware-prerequisites).
+
 Licensed under the [MIT License](LICENSE). Third-party components keep their
 own licenses (`jl-uboot-tool/`, `jl-misctools/` are MIT by Andrey Grigoryev;
 vendored `crcmod` is MIT by Raymond L. Buvel and Craig McQueen). Vendor firmware dumps, extracted resources, and
@@ -52,7 +54,7 @@ This repo reverse-engineers the JieLi JL7016C6 (JL701N / BR28) audio DSP
 tuning in the speaker's 2 MB internal flash and provides safe in-place editors
 for the `stream.bin` parameter blocks that control the EQ / DSP chain.
 
-Real-hardware 4 KiB sector flashing and the audible EQ change are verified.
+Native Windows backup and verified 4 KiB sector flashing have been tested on real hardware.
 Only the changed sectors are written, so the VM / settings region is left
 untouched. See [Safety and recovery](#safety-and-recovery).
 
@@ -83,29 +85,14 @@ Ignored working directories: `builds/`, `decoded_tones/`, `tests/`. Root files i
 - Python 3. No `pip install` needed — `crcmod` is vendored in `tools/_vendored/`.
 - Any modern browser for the interactive tuning playgrounds.
 
-### For dumping and flashing
+### Windows hardware prerequisites
 
-Plain Windows cannot dump/flash the speaker directly because Windows binds it
-to `usbser.sys` (COM3) and the UBOOT trigger needs raw Linux usbfs access.
-Use **Linux** or **Windows 11 + WSL2**.
+**Start with the speaker powered off. Connect it directly to Windows with a USB data cable and leave the power button alone.** Wait until Windows detects exactly one Xiaomi Sound Party (MDZ-39-DB) as USB `3654:4655`. Its serial port can be any COM number. Leave the cable connected while switching modes, backing up or flashing.
 
-Proven setup:
-
-- Windows 11 host
-- WSL2 with Arch
-- `usbipd-win` 5.3.0 (`usbipd.exe list` shows the speaker)
-- `vhci-hcd` kernel module inside WSL:
-  ```bash
-  sudo modprobe vhci-hcd
-  ```
-- WSL packages: Python 3, `pyusb`, and `jl-uboot-tool/requirements.txt`
-  (`pyyaml`, `pycryptodomex`, `tqdm`).
-
-Bare Linux works too with usbfs and `/dev/sgN`, without `usbipd`.
-
-> In the commands below, replace `/mnt/c/path/to/misp-hack` with the WSL path
-> to your clone (for example `/home/you/misp-hack` or
-> `/mnt/c/Users/you/misp-hack`).
+- Tested with Windows 11 x64, Python 3.14.2 and [usbipd-win 5.3](https://github.com/dorssel/usbipd-win/releases). The local usbipd-win service handles the switch to UBOOT. Windows then reads and writes the flash through its native storage driver.
+- From the repository root, run `python -m pip install pyserial PyYAML pycryptodomex tqdm`. `pyserial` is used for live tuning and reading the running configuration.
+- Use an **administrator PowerShell** for backup and flash operations. Run `usbipd list` and find the single line for `3654:4655`. If it says `Not shared`, run `usbipd bind --busid <BUSID>` using that line’s bus ID. The workflow expects the device to show as `Shared`. Keep the Windows serial and storage drivers installed.
+- For a hardware write, use a fresh **2 MiB backup of the same speaker** as the build baseline and keep both matching backup files. Use a compatible tuning JSON from this repository’s tools or examples. The flash input is the generated `*_flash_plan.json`, together with its original baseline and target images. Keep those files at the paths recorded in the plan. The tool checks the live baseline of every target sector before erasing any sector.
 
 ---
 
@@ -119,72 +106,15 @@ Bare Linux works too with usbfs and `/dev/sgN`, without `usbipd`.
 
 ---
 
-## Step 1 — Dump your speaker first
+## Step 1 — Back up your speaker
 
-Always keep your own backup of the 2 MB flash before writing anything, even
-though a reference dump is included in `dumps/`.
+Meet the [Windows hardware prerequisites](#windows-hardware-prerequisites), then use a new output directory:
 
-1. Connect the speaker by USB, power it on in normal mode, and confirm it
-   appears in Windows as USB device `3654:4655` / COM3.
+```powershell
+python tools/windows_uboot.py dump --switch builds/my-speaker-backup
+```
 
-2. In an **elevated PowerShell** (needed once for `usbipd bind`), share and
-   attach the normal-mode speaker to WSL:
-
-   ```powershell
-   usbipd list
-   usbipd bind --busid <BUSID>                  # the 3654:4655 device
-   usbipd attach --wsl Arch --busid <BUSID>
-   ```
-
-3. Load `vhci-hcd` and check that WSL sees the speaker:
-
-   ```powershell
-   wsl -d Arch -u root -- bash -lc "modprobe vhci-hcd; lsusb"
-   # expect: 3654:4655 Jieli Technology USB Composite Device
-   ```
-
-4. Trigger UBOOT download mode from WSL:
-
-   ```powershell
-   wsl -d Arch -u root -- python3 /mnt/c/path/to/misp-hack/tools/trigger_uboot.py
-   ```
-
-   The speaker reboots into `UBOOT1.00` and `usbipd list` should now show
-   `4c4a:3442` on a busid.
-
-5. Attach the UBOOT device to WSL:
-
-   ```powershell
-   usbipd bind --busid <UBOOT_BUSID>
-   usbipd attach --wsl Arch --busid <UBOOT_BUSID>
-   ```
-
-6. Find the `/dev/sgN` device whose model is `UBOOT1.00`:
-
-   ```powershell
-   wsl -d Arch -u root -- bash -lc 'for d in /sys/class/scsi_generic/sg*; do echo "$d $(cat $d/device/model)"; done'
-   # example: /sys/class/scsi_generic/sg4 UBOOT1.00 -> use /dev/sg4
-   ```
-
-7. Read the full 2 MB flash twice and compare the hashes:
-
-   ```bash
-   cd /mnt/c/path/to/misp-hack/jl-uboot-tool
-   sudo python3 jluboottool.py --device /dev/sgN \
-     "read 0 0x200000 /mnt/c/path/to/misp-hack/dumps/my_dump1.bin" \
-     "read 0 0x200000 /mnt/c/path/to/misp-hack/dumps/my_dump2.bin" \
-     "exit"
-   sha256sum ../dumps/my_dump1.bin ../dumps/my_dump2.bin
-   ```
-
-   Both hashes should match. The reference stock dump in this repo has SHA256
-   `bddb5ec7ee32ad30b94c87469b95e13e55a0280482d4eb66620234eec71f5550`.
-   If your dump is different, keep it safe and pass it with `--stock` when
-   building patches (see below).
-
-8. After dumping, reset/power-cycle the speaker to return it to normal mode.
-   If needed, detach the USB device from WSL with
-   `usbipd detach --busid <UBOOT_BUSID>`.
+The command switches to UBOOT (`4c4a:3442`), checks the device identity through Windows SCSI, reads the full flash twice and compares the files byte-for-byte. It saves `backup1.bin` and `backup2.bin` and reports their SHA-256. Continue once both 2 MiB files match and the speaker has returned to `3654:4655`. Keep both files for recovery. The images in `dumps/` serve as references for offline work.
 
 ---
 
@@ -251,139 +181,54 @@ Two small patches under `examples/` match the live hardware checks:
 
 ### Live debugging (RAM only)
 
-Live EQ tuning talks to the running firmware over the USB CDC port. Use
-Windows `COM3` (requires `pyserial`) or attach the speaker to WSL/Linux and use
-`/dev/ttyACM0`. Only one process may own the port at a time.
+Live tuning talks to the running firmware through its Windows USB serial port. Only one process can use that port at a time. The CLI selects the port by USB ID when you pass `auto`. If multiple speakers are connected, use `ports` and specify a COM port.
 
-Probe the device first:
-
-```bash
-python3 tools/cfg_tool_probe.py probe /dev/ttyACM0
-# Windows example: python tools/cfg_tool_probe.py probe COM3
+```powershell
+python tools/cfg_tool_probe.py ports
+python tools/cfg_tool_probe.py probe
+python tools/cfg_tool_probe.py eq auto EQ75Media 8 7858 -24 0.7 2
+python tools/cfg_tool_probe.py eq auto EQ77Media 8 1000 -24 0.707 4
 ```
 
-Apply the two example cuts live with `EFF_ADJ_CMD` / `EQ_SEG_CMD`:
-
-```bash
-# EQ75Media band 8: 7858 Hz peak, -24 dB, Q 0.7 (iir_type 2)
-python3 tools/cfg_tool_probe.py eq /dev/ttyACM0 EQ75Media 8 7858 -24 0.7 2
-
-# EQ77Media band 8: 1000 Hz low shelf, -24 dB, Q 0.707 (iir_type 4)
-python3 tools/cfg_tool_probe.py eq /dev/ttyACM0 EQ77Media 8 1000 -24 0.707 4
-```
-
-An `OK` reply confirms the live update. These changes are RAM-only and affect
-the currently active runtime node; switching modes or rebooting reloads stock
-parameters. There are no flash writes in this flow. To restore stock while
-live, resend the stock band values (or reboot):
-
-```bash
-# EQ75Media stock: 7858 Hz peak, 0 dB, Q 0.7
-python3 tools/cfg_tool_probe.py eq /dev/ttyACM0 EQ75Media 8 7858 0.0 0.7 2
-
-# EQ77Media stock: 10190 Hz peak, 0 dB, Q 0.7
-python3 tools/cfg_tool_probe.py eq /dev/ttyACM0 EQ77Media 8 10190 0.0 0.7 2
-```
-
-For multi-node live batches, use `EFF_NODE_MERGE_UPDATE` with `reserve=1`; see
-[docs/live-tuning.md](docs/live-tuning.md).
+An `OK` reply confirms the live update. Switching modes or rebooting reloads the saved parameters. See the [live tuning notes](docs/live-tuning.md) for multi-node updates.
 
 ---
 
 ## Step 3 — Build the tuning files
 
-```bash
-python3 tools/build_tuning.py my_tuning.json --name mytuning
+Use one of the two matching backups from Step 1 as the input. This example applies a 1 kHz, −24 dB low shelf to `EQ77Media` band 8.
+
+```powershell
+python tools/build_tuning.py examples/eq77_low_cut.json --name eq77_low_cut --stock builds/my-speaker-backup/backup1.bin
+python tools/stream_tool.py verify builds/tuning/eq77_low_cut_stream.bin
 ```
-
-If you are using your own dump instead of the bundled stock dump:
-
-```bash
-python3 tools/build_tuning.py my_tuning.json --name mytuning --stock dumps/my_dump1.bin
-```
-
-This produces:
 
 | Output | Path |
 |---|---|
-| Patched `stream.bin` | `builds/tuning/mytuning_stream.bin` |
-| Full 2 MB image | `builds/tuning/mytuning_full.bin` |
-| 4 KiB sector files + manifest + `jluboottool` commands | `builds/tuning/mytuning_sectors/` |
+| Patched `stream.bin` | `builds/tuning/eq77_low_cut_stream.bin` |
+| Full 2 MiB target image | `builds/tuning/eq77_low_cut_full.bin` |
+| Changed 4 KiB sectors, manifest and flash plan | `builds/tuning/eq77_low_cut_sectors/` |
 
-Validate the patched `stream.bin` before flashing:
-
-```bash
-python3 tools/stream_tool.py verify builds/tuning/mytuning_stream.bin
-```
-
-The build script also checks that the edited `stream.bin` round-trips inside
-the full image byte-for-byte.
+The build checks that the target image contains the exact patched `stream.bin`. For offline experiments, omitting `--stock` uses the repository’s reference image.
 
 ---
 
-## Step 4 — Flash it
+## Step 4 — Flash the plan
 
-Connect and power on the speaker in normal mode. Make sure the WSL USB setup
-from [Requirements](#for-dumping-and-flashing) is in place. Build and flash
-the two example patches:
+Keep the speaker in the [same USB-only starting state](#windows-hardware-prerequisites). Use a fresh build name for each write so its baseline and readback captures have a new directory. From administrator PowerShell, run:
 
 ```powershell
-python3 tools/build_tuning.py examples/eq75_high_cut.json --name eq75_high_cut
-python3 tools/build_tuning.py examples/eq77_low_cut.json --name eq77_low_cut
-
-python3 tools/stream_tool.py verify builds/tuning/eq75_high_cut_stream.bin
-python3 tools/stream_tool.py verify builds/tuning/eq77_low_cut_stream.bin
-
-pwsh tools/flash_tuning.ps1 -Name eq75_high_cut
-pwsh tools/flash_tuning.ps1 -Name eq77_low_cut
+python tools/windows_uboot.py flash --switch builds/tuning/eq77_low_cut_sectors/eq77_low_cut_flash_plan.json
 ```
 
-The build step creates a patched `stream.bin`, a full 2 MB image and changed
-4 KiB sectors under `builds/tuning/<name>_*` (`builds/` is gitignored).
-Flashing writes only the changed sectors, verifies them by readback and resets
-the speaker. Unlike live tuning, a flashed change persists across mode
-switches and reboots. Restore stock by flashing a build made from stock values
-(or restoring the recorded stock sectors).
+Before erasing anything, the command compares all target sectors with the baseline. It then erases, writes and immediately verifies each changed 4 KiB sector before continuing. The EQ77 example changed two sectors in the hardware test. A successful flash reports `PASS: baseline and readback verified for every planned sector.` Verify that the speaker returns to ordinary USB mode before using the serial port.
 
-For any other patch JSON, from the repo root in **PowerShell**:
+To check the persisted configuration after reboot:
 
 ```powershell
-pwsh tools/flash_tuning.ps1 -Name mytuning
+python tools/cfg_tool_probe.py file auto 1 builds/tuning/eq77_readback.bin
+Get-FileHash builds/tuning/eq77_low_cut_stream.bin, builds/tuning/eq77_readback.bin
 ```
-
-The flasher automates the whole process:
-
-1. load `vhci-hcd` and attach the normal-mode speaker (`3654:4655`) to WSL
-2. send the UBOOT trigger and attach the UBOOT device (`4c4a:3442`)
-3. read the target sectors as a baseline
-4. erase/write **only** the changed 4 KiB sectors from the manifest
-5. read the sectors back and SHA256-verify them against the build
-6. reset the speaker into normal mode
-
-A successful run ends with:
-
-```text
-PASS: mytuning flashed and readback-verified. Speaker should reboot into normal mode.
-```
-
-Now play music through the speaker and listen for the tuning change.
-
-If the first `usbipd bind` fails with access denied, run that one-time command
-in an elevated PowerShell and try again.
-
-### Bare Linux / manual flash
-
-On Linux (without Windows/usbipd), run the trigger and worker directly as
-root:
-
-```bash
-sudo python3 tools/trigger_uboot.py
-# once UBOOT1.00 appears as /dev/sgN:
-sudo python3 tools/flash_sectors_wsl.py --repo "$PWD" --name mytuning --out /tmp/misp-hack-flash
-```
-
-The generated `jluboottool` command list is also available in
-`builds/tuning/mytuning_sectors/mytuning_jluboottool_commands.txt`.
 
 ---
 
@@ -391,12 +236,13 @@ The generated `jluboottool` command list is also available in
 
 | Problem | What to check |
 |---|---|
-| Speaker not in `usbipd list` | Use a USB data cable, power the speaker on in normal mode, check it shows as `3654:4655` / COM3. |
-| `usbipd bind` access denied | Run that command once in an elevated PowerShell. |
-| UBOOT does not appear after trigger | Make sure the `3654:4655` device is attached to WSL and visible in `lsusb`; make sure `pyusb` is installed; run `trigger_uboot.py` again. |
-| No `/dev/sgN` with model `UBOOT1.00` | Check the UBOOT device `4c4a:3442` is attached to WSL; check `modprobe vhci-hcd`; wait a moment and re-check `/sys/class/scsi_generic/`. |
-| Flash worker waits forever for UBOOT | The USB attach or trigger failed; check `usbipd list` and the worker log path printed by the script. |
-| Readback hash mismatch | Stop and do not unplug mid-write; re-run the flash after checking the manifest and cable connection. |
+| No `3654:4655` in `usbipd list` | Keep the power button untouched and verify the USB data cable, host port and USB enumeration. |
+| Speaker is `Not shared` | Run `usbipd bind --busid <BUSID>` in administrator PowerShell for the speaker’s current bus ID. |
+| No UBOOT after the switch | Check `usbipd list` and the speaker’s connection state. The appearance of `4c4a:3442` determines whether the switch succeeded. |
+| UBOOT appears, but the disk cannot be opened | Check administrator privileges and confirm Windows uses its storage driver for UBOOT. |
+| Baseline mismatch | Take a new verified backup and build from that image. The flasher stops before erase. |
+| Write or readback failure | Stop and keep the cable connected. Preserve the original backup and the captures saved beside the plan before deciding how to recover. |
+| Reset reports WinError 121 | Check whether `3654:4655` has reappeared. The reset can disconnect UBOOT before the host receives a reply. |
 
 ---
 
@@ -405,12 +251,14 @@ The generated `jluboottool` command list is also available in
 - Only the changed 4 KiB sectors are written; the VM / settings region is not
   touched.
 - Flash writes and readback verification have been tested on real hardware:
-  baseline sectors matched the stock dump, readback SHA256 matched, the speaker
-  rebooted normally, and audio playback confirmed the EQ change was audible.
+  the live baseline and readback matched the images, and the speaker returned
+  to ordinary USB mode.
 - **Do not run `erasechip` or write a full 2 MB image.** The hardware
   `0x16EF` USB_KEY recovery path is still untested.
-- Keep your own full backup dump safe. A patch is reversible by flashing a
-  patch built from the stock values (or restoring sectors from your dump).
+- Keep the original matching backups. To restore resource changes, create a reverse
+  plan with `build_sector_patch.py` from a fresh dump of the current device to
+  the desired resource image. Both images must preserve the same bytes outside
+  the resource region.
 - Flashing and modifying firmware is at your own risk; only flash hardware you
   own.
 
@@ -427,14 +275,14 @@ The generated `jluboottool` command list is also available in
 | `tools/build_tone_patch.py` | Replace tone files inside the `tone_en` resource directory |
 | `tools/eq_playground.html` | Interactive Ableton EQ Eight–style tuning UI (EQ nodes) |
 | `tools/vbass_playground.html` | Interactive virtual bass generator tuning UI |
-| `tools/flash_tuning.ps1` | One command (Windows+WSL2): attach, trigger UBOOT, flash, readback-verify, reset |
-| `tools/flash_sectors_wsl.py` | WSL/Linux worker: baseline read, sector write, readback verify, reset |
-| `tools/trigger_uboot.py` | Send the vendor USB control request that reboots the speaker into UBOOT1.00 |
+| `tools/windows_uboot.py` | Native Windows UBOOT discovery, double backup, verified write and reset |
+| `tools/cfg_tool_probe.py` | Discover the serial port, probe the running firmware, read configuration files and apply live EQ |
 
 ## Reference docs
 
 | Document | What it covers |
 |---|---|
+| `docs/windows-native.md` | Windows USB connection, backup and flash details |
 | `docs/README.md` | Index for the split technical documentation |
 | `docs/stream-format.md` | `stream.bin` container, pipelines, CRC, sparse EQ table |
 | `docs/media-dsp-chain.md` | Media signal chain, EQ / Dynamic EQ / Gain / EffectDev blocks |
