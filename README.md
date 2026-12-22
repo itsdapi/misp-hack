@@ -406,6 +406,7 @@ The generated `jluboottool` command list is also available in
 | `docs/flash-and-validation.md` | Flash environment, hardware validation, verification status, safety notes |
 | `docs/media-nodes.md` | Machine-readable cheat sheet of every decoded parameter block |
 | `docs/custom-tones.md` | Extract/decode WTS tones, prepare custom audio, package and flash `tone_en` |
+| `docs/usb-dac-plan.md` | USB DAC (UAC) implementation plan, RAM feasibility check, board-support requirements, safety gates |
 | `jl-uboot-tool/docs/how-to-enter-uboot.md` | How to enter the chip's USB download (UBOOT) mode |
 | `jl-uboot-tool/docs/usb-loader-v2.md` | The USB loader protocol used to read / write flash |
 

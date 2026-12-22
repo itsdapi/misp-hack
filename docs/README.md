@@ -16,6 +16,7 @@ This directory splits the technical findings into topic-focused documents:
 | [topology-and-recovery.md](topology-and-recovery.md) | flash layout, recovery model, topology editability |
 | [tooling-and-build.md](tooling-and-build.md) | `stream_tool.py`, offline build path, EQ playground, proof-of-concept artifacts |
 | [flash-and-validation.md](flash-and-validation.md) | UBOOT flash environment, hardware validation, verification status, safety notes |
+| [usb-dac-plan.md](usb-dac-plan.md) | USB DAC (UAC) implementation plan, RAM feasibility check, board-support requirements, safety gates |
 
 ## Tested environment
 
