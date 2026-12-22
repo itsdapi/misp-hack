@@ -10,6 +10,44 @@
 
 Xiaomi Sound Party (MDZ-39-DB) firmware analysis, tuning tools and patches.
 
+Licensed under the [MIT License](LICENSE). Third-party components keep their
+own licenses (`jl-uboot-tool/`, `jl-misctools/` are MIT by Andrey Grigoryev;
+vendored `crcmod` is MIT by Raymond L. Buvel and Craig McQueen). Vendor firmware dumps, extracted resources, and
+the JieLi SDK reference under `jl701n_soundbox_ref/` remain the property of
+their respective owners and are not covered by this license.
+
+## Legal notice and disclaimer
+
+This is an independent, non-commercial hobbyist and security-research project.
+It is **not affiliated with, sponsored by, endorsed by, or authorized by**
+Xiaomi Inc., ZhuHai Jieli Technology Co., Ltd., or any of their subsidiaries
+or affiliates. Product names, trademarks, firmware, SDK code and other
+proprietary materials referenced or included in this repository belong to
+their respective owners and are used only for identification, interoperability,
+educational, repair and research purposes. Such references do not imply any
+endorsement or partnership.
+
+The analysis and tools are intended solely for use on devices you own or are
+otherwise legally authorized to modify, and for lawful purposes such as
+interoperability, personal backup, repair and education. You are responsible
+for complying with all applicable laws and agreements in your jurisdiction,
+including copyright, trademark, consumer-protection, export-control and
+warranty rules. Do not use this project for unauthorized access, commercial
+redistribution of proprietary firmware, or any activity that infringes the
+rights of others. Nothing in this repository is intended to circumvent
+copyright protection or digital rights management.
+
+Firmware dumps, extracted resources and reference files are included only as
+technical reference material for research and preservation. If you are a
+rights holder and believe any material in this repository infringes your
+rights, please open an issue and the maintainer will review and remove the
+material promptly.
+
+This repository is provided "as-is", without warranty of any kind, and the
+maintainer accepts no liability for damage to devices, data, or legal
+consequences arising from its use. Nothing in this repository constitutes
+legal advice.
+
 This repo reverse-engineers the JieLi JL7016C6 (JL701N / BR28) audio DSP
 tuning in the speaker's 2 MB internal flash and provides safe in-place editors
 for the `stream.bin` parameter blocks that control the EQ / DSP chain.
