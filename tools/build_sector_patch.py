@@ -21,30 +21,24 @@ RESOURCE_END = 0x123000
 def plan_path(image, directory):
     resolved = Path(image).resolve()
     try:
-        return os.path.relpath(resolved, directory.resolve())
+        return os.path.relpath(resolved, Path(directory).resolve())
     except ValueError:  # Separate Windows drives cannot use relative paths.
         return str(resolved)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--stock', required=True)
-    ap.add_argument('--patched', required=True)
-    ap.add_argument('--outdir', required=True)
-    ap.add_argument('--name', default='patched')
-    args = ap.parse_args()
-
-    stock = Path(args.stock).read_bytes()
-    out = Path(args.patched).read_bytes()
+def build_sector_artifacts(stock_path, patched_path, outdir, name: str):
+    """Write sector files, manifest and flash plan; return (manifest, plan, paths)."""
+    stock = Path(stock_path).read_bytes()
+    out = Path(patched_path).read_bytes()
     if len(stock) != IMAGE_SIZE or len(out) != IMAGE_SIZE:
-        raise SystemExit('baseline and patched image must each be exactly 2 MiB')
+        raise ValueError('baseline and patched image must each be exactly 2 MiB')
     if stock[:RESOURCE_START] != out[:RESOURCE_START] or stock[RESOURCE_END:] != out[RESOURCE_END:]:
-        raise SystemExit('changes must be within the resource region (0x0ECF20 to 0x123000, exclusive)')
+        raise ValueError('changes must be within the resource region (0x0ECF20 to 0x123000, exclusive)')
 
-    outdir = Path(args.outdir)
+    outdir = Path(outdir)
     sectors = sorted({i // SECTOR for i, (a, b) in enumerate(zip(stock, out)) if a != b})
     if not sectors:
-        raise SystemExit('no byte differences detected')
+        raise ValueError('no byte differences detected')
 
     outdir.mkdir(parents=True, exist_ok=True)
     manifest = []
@@ -53,7 +47,7 @@ def main() -> None:
         b = a + SECTOR
         data = out[a:b]
         changed = [a + i for i, (x, y) in enumerate(zip(stock[a:b], out[a:b])) if x != y]
-        fn = outdir / f'{args.name}_sector_{s}.bin'
+        fn = outdir / f'{name}_sector_{s}.bin'
         fn.write_bytes(data)
         manifest.append({
             'sector': s,
@@ -64,23 +58,39 @@ def main() -> None:
             'sha256': hashlib.sha256(data).hexdigest(),
         })
 
-    print(f'changed sectors: {len(sectors)}')
-    for e in manifest:
-        print(f"  sector {e['sector']} @{e['offset']:#08x} changed {e['changed_bytes']} bytes"
-              f" ({e['changed_range'][0]}..{e['changed_range'][1]})")
-    jsonfile = outdir / f'{args.name}_manifest.json'
+    jsonfile = outdir / f'{name}_manifest.json'
     jsonfile.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     plan = {
-        'baseline': plan_path(args.stock, outdir),
-        'target': plan_path(args.patched, outdir),
+        'baseline': plan_path(stock_path, outdir),
+        'target': plan_path(patched_path, outdir),
         'baseline_sha256': hashlib.sha256(stock).hexdigest(),
         'target_sha256': hashlib.sha256(out).hexdigest(),
         'offsets': [entry['offset'] for entry in manifest],
     }
-    flash_plan = outdir / f'{args.name}_flash_plan.json'
+    flash_plan = outdir / f'{name}_flash_plan.json'
     flash_plan.write_text(json.dumps(plan, indent=2) + '\n', encoding='utf-8')
-    print(f'wrote {jsonfile}')
-    print(f'wrote {flash_plan}')
+    return manifest, plan, {'manifest': jsonfile, 'flash_plan': flash_plan}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--stock', required=True)
+    ap.add_argument('--patched', required=True)
+    ap.add_argument('--outdir', required=True)
+    ap.add_argument('--name', default='patched')
+    args = ap.parse_args()
+
+    try:
+        manifest, _plan, paths = build_sector_artifacts(args.stock, args.patched, args.outdir, args.name)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+
+    print(f'changed sectors: {len(manifest)}')
+    for e in manifest:
+        print(f"  sector {e['sector']} @{e['offset']:#08x} changed {e['changed_bytes']} bytes"
+              f" ({e['changed_range'][0]}..{e['changed_range'][1]})")
+    print(f'wrote {paths["manifest"]}')
+    print(f'wrote {paths["flash_plan"]}')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,248 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root,
+.dark {
+  --app-font-sans: "Inter", "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --app-font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --background: #0a0c0f;
+  --foreground: #e9ebef;
+  --card: #111418;
+  --card-foreground: #e9ebef;
+  --popover: #14181d;
+  --popover-foreground: #e9ebef;
+  --primary: #ffa23f;
+  --primary-foreground: #1d1103;
+  --secondary: #1a1f26;
+  --secondary-foreground: #e9ebef;
+  --muted: #171b21;
+  --muted-foreground: #8a93a2;
+  --accent: #222831;
+  --accent-foreground: #f3f4f6;
+  --destructive: #f05252;
+  --destructive-foreground: #fff5f5;
+  --border: #252b34;
+  --input: #2c333e;
+  --ring: #ffa23f;
+  --warning: #f2a93b;
+  --warning-foreground: #1c1200;
+  --success: #4cc38a;
+  --success-foreground: #06150d;
+  --chart-1: #ffa23f;
+  --chart-2: #ffcb7a;
+  --chart-3: #a78bfa;
+  --chart-4: #56b6f5;
+  --chart-5: #f472b6;
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --font-sans: var(--app-font-sans);
+  --font-mono: var(--app-font-mono);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--app-font-sans);
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="slider"] {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 32%, transparent);
+    color: var(--foreground);
+  }
+}
+
+@layer utilities {
+  .studio-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--border) 92%, transparent) transparent;
+  }
+
+  .studio-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .studio-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .studio-scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--border) 92%, transparent);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+
+  .studio-scroll::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--muted-foreground) 50%, transparent);
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  .eq-surface {
+    background:
+      radial-gradient(90% 80% at 48% 0%, color-mix(in srgb, var(--primary) 7%, transparent) 0%, transparent 58%),
+      linear-gradient(180deg, #101317 0%, #0b0d10 100%);
+  }
+
+  .welcome-surface {
+    background: var(--background);
+  }
+
+  .inset-panel {
+    background: var(--card);
+  }
+
+  .knob-face {
+    background: radial-gradient(circle at 38% 28%, #2a3039 0%, #171b21 52%, #0d1014 100%);
+    box-shadow:
+      inset 0 1px 1px color-mix(in srgb, #ffffff 10%, transparent),
+      0 2px 6px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* Compact the launcher when the Tauri window is near its minimum height. */
+@media (max-height: 720px) {
+  .welcome-shell {
+    gap: 1rem;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+
+  .welcome-card {
+    min-height: 128px;
+    gap: 0.45rem;
+    padding: 0.75rem 0.875rem;
+  }
+
+  .welcome-hero-title {
+    font-size: 30px;
+  }
+
+  .welcome-tags {
+    display: none;
+  }
+}
+
+/* React Flow canvas tuned for the graphite studio surface */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--border);
+  --xy-edge-stroke-selected: var(--primary);
+  --xy-connectionline-stroke: var(--primary);
+  --xy-minimap-background-color: var(--card);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  font-family: var(--app-font-sans);
+}
+
+.react-flow__pane {
+  cursor: grab;
+}
+
+.react-flow__pane.dragging {
+  cursor: grabbing;
+}
+
+.react-flow__node {
+  font-family: var(--app-font-sans);
+}
+
+.react-flow__node.dragging {
+  cursor: grabbing;
+}
+
+.react-flow__handle {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--background);
+  background: color-mix(in srgb, var(--muted-foreground) 70%, transparent);
+  min-width: 0;
+  min-height: 0;
+}
+
+.react-flow__edge-path {
+  stroke-width: 1.4;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 1.8;
+}
+
+.react-flow__attribution {
+  background: transparent !important;
+  color: color-mix(in srgb, var(--muted-foreground) 55%, transparent) !important;
+  font-size: 9px;
+  padding: 0 4px;
+}
+
+.react-flow__attribution a {
+  color: inherit !important;
+}
+
+.react-flow__selection {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  border-color: var(--primary);
+}

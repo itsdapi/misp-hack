@@ -21,9 +21,8 @@ Stock 2 MB flash layout (decrypted image):
 What is verified for recovery:
 
 - With the speaker powered off and USB data connected, the normal USB interface
-  `3654:4655` can enumerate. The [Windows maintenance tool](windows-native.md)
-  uses the local USB/IP service to switch to UBOOT1.00 (`4c4a:3442`) and
-  opens its Windows storage interface.
+  `3654:4655` can enumerate. The local USB/IP service switches it to UBOOT1.00
+  (`4c4a:3442`), which exposes a Windows storage interface.
 - In UBOOT, the BR28 loader can read, erase and write 4 KiB sectors. Baseline
   read, write and readback verification succeeded on the resource area and
   stock values were restored byte-for-byte.

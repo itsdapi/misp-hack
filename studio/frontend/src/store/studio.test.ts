@@ -1,0 +1,314 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import type { EqConfig, StudioDocument, VBassConfig } from "@/lib/types"
+import { validateDocument } from "@/lib/validate"
+import {
+  selectCanUndo,
+  selectDisplayedBaseline,
+  selectDisplayedDocument,
+  selectIsDirty,
+  useStudioStore,
+} from "./studio.ts"
+
+function makeBands(offset = 0): EqConfig["bands"] {
+  return Array.from({ length: 12 }, (_, index) => ({
+    freq: 100 + index * 100,
+    gain_db: offset,
+    q: 0.7,
+    iir_type: 2,
+  }))
+}
+
+function makeEq(globalGain = 0, gainOffset = 0): EqConfig {
+  return { global_gain: globalGain, bands: makeBands(gainOffset) }
+}
+
+function makeVBass(isBypass = 1, ratio = 35): VBassConfig {
+  return { is_bypass: isBypass, ratio, boost: 0, fc: 50, keep_low_freq: 1 }
+}
+
+function makeDoc(sourceSeed = "a", name = "stock"): StudioDocument {
+  const sha = sourceSeed.repeat(64).slice(0, 64)
+  const doc: StudioDocument = {
+    format: "misp-studio",
+    version: 2,
+    name,
+    device: { model: "Xiaomi Sound Party (MDZ-39-DB)", sourceSha256: sha },
+    modes: ["standard", "bass"],
+    topology: {
+      nodes: [
+        { id: "n-shared", type: "EQ77Media", protocolName: "EQ77Media", config: { standard: "eq-sh", bass: "eq-sh" } },
+        { id: "n-split", type: "EQ75Media", protocolName: "EQ75Media", config: { standard: "eq-s", bass: "eq-b" } },
+        { id: "n-vb", type: "VBassMedia", protocolName: "VBassMedia", config: { standard: "vb-sh", bass: "vb-sh" } },
+        { id: "n-ro", type: "Gain3Media", protocolName: "Gain3Media", config: {} },
+      ],
+      edges: [{ source: "n-ro", target: "n-split" }],
+    },
+    configs: {
+      "eq-sh": { kind: "eq", value: makeEq(1, 0.5) },
+      "eq-s": { kind: "eq", value: makeEq(2, 1) },
+      "eq-b": { kind: "eq", value: makeEq(-2, -1) },
+      "vb-sh": { kind: "vbass", value: makeVBass(1, 35) },
+    },
+  }
+  const check = validateDocument(JSON.parse(JSON.stringify(doc)))
+  assert.equal(check.ok, true, check.ok ? "" : check.error)
+  return check.ok ? check.document : doc
+}
+
+function cloneDoc(doc: StudioDocument): StudioDocument {
+  return JSON.parse(JSON.stringify(doc)) as StudioDocument
+}
+
+function loadFirmwareDoc(doc: StudioDocument) {
+  useStudioStore.getState().loadDocument(cloneDoc(doc), {
+    baselineKind: "firmware",
+    baseline: cloneDoc(doc),
+    sourcePath: "C:\\fw\\stream.bin",
+    baselinePath: "C:\\fw\\baseline.bin",
+  })
+}
+
+function eqValueOf(state = useStudioStore.getState(), cid: string): EqConfig {
+  const entry = state.document?.configs[cid]
+  assert.equal(entry?.kind, "eq")
+  return (entry as { kind: "eq"; value: EqConfig }).value
+}
+
+function vbValueOf(cid: string): VBassConfig {
+  const entry = useStudioStore.getState().document?.configs[cid]
+  assert.equal(entry?.kind, "vbass")
+  return (entry as { kind: "vbass"; value: VBassConfig }).value
+}
+
+test("store no longer exposes view-only bypass state", () => {
+  const state = useStudioStore.getState()
+  assert.equal("toggleBypass" in state, false)
+  assert.equal("bypassed" in state.ui, false)
+})
+
+test("split EQ node resets all mode configs in one undoable operation without touching topology", () => {
+  const base = makeDoc()
+  loadFirmwareDoc(base)
+
+  const s0 = useStudioStore.getState()
+  s0.applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 9
+    draft.bands[3].freq = 3333
+  })
+  s0.applyConfigEdit("eq-b", (draft) => {
+    draft.global_gain = -9
+    draft.bands[4].gain_db = 7.5
+  })
+
+  const edited = useStudioStore.getState().document!
+  const pastBefore = useStudioStore.getState().past.length
+  useStudioStore.getState().resetNodeToInitial("n-split")
+
+  const after = useStudioStore.getState()
+  assert.equal(after.past.length, pastBefore + 1, "exactly one history record pushed")
+  assert.equal(after.future.length, 0)
+  assert.deepEqual(eqValueOf(after, "eq-s"), base.configs["eq-s"].kind === "eq" ? base.configs["eq-s"].value : null)
+  assert.deepEqual(eqValueOf(after, "eq-b"), base.configs["eq-b"].kind === "eq" ? base.configs["eq-b"].value : null)
+  assert.deepEqual(after.document!.topology, base.topology, "topology and node.config refs unchanged")
+
+  useStudioStore.getState().undo()
+  assert.equal(useStudioStore.getState().document, edited, "single Ctrl+Z returns to pre-reset document reference")
+
+  // Redo then a fresh edit clears redo stack.
+  useStudioStore.getState().redo()
+  assert.equal(eqValueOf(useStudioStore.getState(), "eq-s").global_gain, 2)
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 5
+  })
+  assert.equal(useStudioStore.getState().future.length, 0)
+})
+
+test("shared EQ and VBass configs restore entire value including real is_bypass", () => {
+  const base = makeDoc()
+  loadFirmwareDoc(base)
+  const s = useStudioStore.getState()
+  s.applyConfigEdit("eq-sh", (draft) => {
+    draft.global_gain = 12
+    draft.bands[0].iir_type = 4
+    draft.bands[0].q = 3
+  })
+  useStudioStore.getState().setVBassField("vb-sh", "is_bypass", 0)
+  useStudioStore.getState().setVBassField("vb-sh", "ratio", 88)
+
+  useStudioStore.getState().resetNodeToInitial("n-shared")
+  useStudioStore.getState().resetNodeToInitial("n-vb")
+
+  const state = useStudioStore.getState()
+  assert.deepEqual(eqValueOf(state, "eq-sh"), (base.configs["eq-sh"] as { kind: "eq"; value: EqConfig }).value)
+  assert.deepEqual(vbValueOf("vb-sh"), makeVBass(1, 35), "real is_bypass and ratio restored to initial firmware values")
+})
+
+test("no-op reset keeps same reference, keeps redo stack and keeps isDirty clean", () => {
+  const base = makeDoc()
+  loadFirmwareDoc(base)
+
+  // Make an edit, undo it so redo exists and document === saved.
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 8
+  })
+  assert.equal(selectIsDirty(useStudioStore.getState()), true)
+  useStudioStore.getState().undo()
+  assert.equal(selectIsDirty(useStudioStore.getState()), false)
+
+  const pastLen = useStudioStore.getState().past.length
+  const futureLen = useStudioStore.getState().future.length
+  const docBefore = useStudioStore.getState().document
+  useStudioStore.getState().resetNodeToInitial("n-split")
+  const after = useStudioStore.getState()
+  assert.equal(after.document, docBefore)
+  assert.equal(after.past.length, pastLen)
+  assert.equal(after.future.length, futureLen, "redo stack preserved on no-op")
+
+  // Value-level dirty check: edit then reset back to baseline values without undoing reference chain.
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 8
+  })
+  assert.equal(selectIsDirty(useStudioStore.getState()), true)
+  useStudioStore.getState().resetNodeToInitial("n-split")
+  assert.notEqual(useStudioStore.getState().document, useStudioStore.getState().saved)
+  assert.equal(selectIsDirty(useStudioStore.getState()), false, "equal values to saved means not dirty")
+})
+
+test("reset is disabled during A comparison and mid-drag pending edits", () => {
+  const base = makeDoc()
+  loadFirmwareDoc(base)
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 6
+  })
+  useStudioStore.getState().setCompare("A")
+  const docAtA = useStudioStore.getState().document
+  useStudioStore.getState().resetNodeToInitial("n-split")
+  assert.equal(useStudioStore.getState().document, docAtA, "A view is read-only")
+
+  useStudioStore.getState().setCompare("B")
+  useStudioStore.getState().beginEdit()
+  useStudioStore.getState().liveUpdateConfig("eq-s", (draft) => {
+    draft.global_gain = 7
+  })
+  const pendingDoc = useStudioStore.getState().document
+  useStudioStore.getState().resetNodeToInitial("n-split")
+  assert.equal(useStudioStore.getState().document, pendingDoc, "pending drag blocks reset")
+  useStudioStore.getState().cancelEdit()
+})
+
+test("incompatible baseline rejects the entire node reset without partial writes", () => {
+  const doc = makeDoc()
+  const badBaseline = cloneDoc(doc)
+  // Remove one of the two mode configs from baseline to simulate broken baseline.
+  delete badBaseline.configs["eq-b"]
+  useStudioStore.getState().loadDocument(cloneDoc(doc), {
+    baselineKind: "snapshot",
+    baseline: badBaseline,
+  })
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 15
+  })
+
+  const beforeDoc = useStudioStore.getState().document
+  const pastLen = useStudioStore.getState().past.length
+  useStudioStore.getState().resetNodeToInitial("n-split")
+  const after = useStudioStore.getState()
+  assert.equal(after.document, beforeDoc, "no partial write to eq-s either")
+  assert.equal(after.past.length, pastLen)
+  assert.notEqual(after.error, null, "explains failure via store error")
+})
+
+test("baseline follows current session: F1 -> F2 or F1 -> JSON never leaks F1 initial values", () => {
+  const f1 = makeDoc("a", "F1")
+  const f2 = makeDoc("b", "F2")
+  const f2EqB = f2.configs["eq-s"]
+  assert.equal(f2EqB.kind, "eq")
+  if (f2EqB.kind === "eq") f2EqB.value.global_gain = -4
+
+  loadFirmwareDoc(f1)
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 20
+  })
+  // Import F2: initial firmware for current session must now be F2.
+  loadFirmwareDoc(f2)
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 19
+  })
+  useStudioStore.getState().resetNodeToInitial("n-split")
+  assert.equal(eqValueOf(useStudioStore.getState(), "eq-s").global_gain, -4, "restored F2 initial value, not F1")
+
+  // Open a JSON snapshot: baseline becomes opened snapshot and reset matches it.
+  const jsonDoc = cloneDoc(f2)
+  jsonDoc.configs["eq-s"] = { kind: "eq", value: makeEq(6, 2) }
+  useStudioStore.getState().loadDocument(jsonDoc, { baselineKind: "snapshot", baseline: cloneDoc(jsonDoc) })
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 1
+  })
+  useStudioStore.getState().resetNodeToInitial("n-split")
+  assert.equal(eqValueOf(useStudioStore.getState(), "eq-s").global_gain, 6, "restored opened JSON baseline, consistent with A/B")
+})
+
+test("viewing a snapshot is read-only and does not touch workspace, then replace is single-undoable", () => {
+  const ws = makeDoc("a", "Workspace")
+  loadFirmwareDoc(ws)
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 12
+  })
+  const workspaceBeforeView = useStudioStore.getState().document
+  assert.equal(selectIsDirty(useStudioStore.getState()), true)
+
+  const snapDoc = cloneDoc(ws)
+  snapDoc.configs["eq-s"] = { kind: "eq", value: makeEq(-3, -2) }
+  const snapBase = cloneDoc(ws)
+  useStudioStore.getState().setViewingSnapshot({
+    meta: {
+      id: "s-test-1",
+      kind: "flash",
+      createdAt: 1000,
+      note: "V-old",
+      baselineSha256: "b".repeat(64),
+      targetSha256: "c".repeat(64),
+      sourceStreamSha256: ws.device.sourceSha256,
+      model: ws.device.model,
+      dirPath: "C:\\snaps\\s-test-1",
+      valid: true,
+    },
+    document: snapDoc,
+    baselineDocument: snapBase,
+    baselinePath: "C:\\snaps\\s-test-1\\baseline.bin",
+    sourcePath: "C:\\snaps\\s-test-1\\source-stream.bin",
+    targetImagePath: "C:\\snaps\\s-test-1\\firmware.bin",
+  })
+
+  const viewingState = useStudioStore.getState()
+  assert.equal(viewingState.document, workspaceBeforeView, "workspace document untouched while viewing")
+  assert.equal(selectDisplayedDocument(viewingState), snapDoc)
+  assert.equal(selectDisplayedBaseline(viewingState), snapBase)
+  assert.equal(selectCanUndo(viewingState), false, "undo disabled while viewing history")
+
+  viewingState.applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 99
+  })
+  viewingState.setVBassField("vb-sh", "ratio", 99)
+  viewingState.resetNodeToInitial("n-split")
+  viewingState.undo()
+  assert.equal(useStudioStore.getState().document, workspaceBeforeView, "workspace preserved against silent edits")
+
+  const cur = useStudioStore.getState()
+  cur.replaceWorkspaceWithLoaded({
+    document: snapDoc,
+    baselineDocument: snapBase,
+    sourcePath: "C:\\snaps\\s-test-1\\source-stream.bin",
+    baselinePath: "C:\\snaps\\s-test-1\\baseline.bin",
+  })
+  const replaced = useStudioStore.getState()
+  assert.equal(replaced.viewingSnapshot, null)
+  assert.equal(replaced.document, snapDoc)
+  assert.equal(selectIsDirty(replaced), false, "loaded snapshot workspace is clean")
+  assert.equal(selectDisplayedDocument(replaced), snapDoc)
+
+  replaced.undo()
+  assert.equal(useStudioStore.getState().document, workspaceBeforeView, "Ctrl+Z recovers previous workspace")
+})

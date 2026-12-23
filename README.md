@@ -74,7 +74,7 @@ untouched. See [Safety and recovery](#safety-and-recovery).
 | `jl-misctools/` | Third-party JieLi firmware unpacking and packing utilities |
 | `jl701n_soundbox_ref/` | Reference subset of the JieLi JL701N soundbox SDK used for analysis |
 
-Ignored working directories: `builds/`, `decoded_tones/`, `tests/`. Root files include `.gitignore`, `README.md`, and `studio.md`.
+Ignored working directories: `builds/`, `decoded_tones/`, `tests/`. Root files include `.gitignore` and `README.md`.
 
 ---
 
@@ -282,7 +282,6 @@ Get-FileHash builds/tuning/eq77_low_cut_stream.bin, builds/tuning/eq77_readback.
 
 | Document | What it covers |
 |---|---|
-| `docs/windows-native.md` | Windows USB connection, backup and flash details |
 | `docs/README.md` | Index for the split technical documentation |
 | `docs/stream-format.md` | `stream.bin` container, pipelines, CRC, sparse EQ table |
 | `docs/media-dsp-chain.md` | Media signal chain, EQ / Dynamic EQ / Gain / EffectDev blocks |

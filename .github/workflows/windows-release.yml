@@ -1,0 +1,95 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - '**'
+
+permissions: {}
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.created && !github.event.deleted
+    runs-on: windows-2022
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: studio/frontend/package-lock.json
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+
+      - name: Install frontend dependencies
+        working-directory: studio/frontend
+        run: npm ci
+
+      - name: Package Python worker
+        run: |
+          python -m pip install -r studio/packaging/requirements-worker.txt PyInstaller==6.22.3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./studio/packaging/build-worker.ps1 -Python python
+
+      - name: Build Windows x64 installer
+        working-directory: studio/frontend
+        run: |
+          $env:TAURI_FRONTEND_PATH = $PWD.Path
+          $env:TAURI_APP_PATH = (Resolve-Path ../src-tauri).Path
+          $env:CARGO_TARGET_DIR = Join-Path (Resolve-Path ../..).Path 'builds/tauri-target'
+          $config = Join-Path $env:TAURI_APP_PATH 'tauri.release.conf.json'
+          npm run tauri -- build --config $config --target x86_64-pc-windows-msvc -- --locked
+
+      - name: Collect release files
+        run: |
+          $output = 'builds/tauri-target/x86_64-pc-windows-msvc/release'
+          $installers = @(Get-ChildItem "$output/bundle/nsis" -Filter '*-setup.exe' -File)
+          if ($installers.Count -ne 1) {
+            throw "Expected one NSIS installer, found $($installers.Count)."
+          }
+
+          New-Item -ItemType Directory release-files | Out-Null
+          Copy-Item -LiteralPath $installers[0].FullName -Destination release-files/MISP-Studio-Windows-x64-setup.exe
+          Compress-Archive -LiteralPath "$output/misp-studio.exe", 'builds/sidecars/misp-worker.exe', `
+            'builds/sidecars/misp-hardware-helper.exe' `
+            -DestinationPath release-files/MISP-Studio-Windows-x64-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-release
+          path: release-files/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64-release
+          path: release-files
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >-
+          gh release create --verify-tag --generate-notes --title "$GITHUB_REF_NAME" -- "$GITHUB_REF_NAME"
+          release-files/MISP-Studio-Windows-x64-setup.exe
+          release-files/MISP-Studio-Windows-x64-portable.zip

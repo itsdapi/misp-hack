@@ -1,0 +1,4045 @@
+{
+  "format": "misp-studio",
+  "version": 2,
+  "name": "Xiaomi Sound Party · 原厂示例基准",
+  "device": {
+    "model": "Xiaomi Sound Party (MDZ-39-DB)",
+    "profileId": "mdz-39-db.stock-v4",
+    "sourceSha256": "a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5"
+  },
+  "modes": [
+    "standard",
+    "bass"
+  ],
+  "topology": {
+    "nodes": [
+      {
+        "id": "n-0624-9",
+        "type": "LINEIN9",
+        "protocolName": "LINEIN9",
+        "uuid": 1572,
+        "subid": 9,
+        "config": {}
+      },
+      {
+        "id": "n-0624-14",
+        "type": "LINEIN14",
+        "protocolName": "LINEIN14",
+        "uuid": 1572,
+        "subid": 14,
+        "config": {}
+      },
+      {
+        "id": "n-0a2c-1",
+        "type": "config26041",
+        "protocolName": "config26041",
+        "uuid": 2604,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-0a2c-7",
+        "type": "config26047",
+        "protocolName": "config26047",
+        "uuid": 2604,
+        "subid": 7,
+        "config": {}
+      },
+      {
+        "id": "n-0a2c-10",
+        "type": "config260410",
+        "protocolName": "config260410",
+        "uuid": 2604,
+        "subid": 10,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-1",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-2",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-6",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 6,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-19",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 19,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-35",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 35,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-50",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 50,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-51",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 51,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-78",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 78,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-79",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 79,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-84",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 84,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-85",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 85,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-98",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 98,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-99",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 99,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-100",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 100,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-101",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 101,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-105",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 105,
+        "config": {}
+      },
+      {
+        "id": "n-1a85-106",
+        "type": "0x1a85",
+        "protocolName": "",
+        "uuid": 6789,
+        "subid": 106,
+        "config": {}
+      },
+      {
+        "id": "n-1b2a-1",
+        "type": "HarmonicMedia",
+        "protocolName": "HarmonicMedia",
+        "uuid": 6954,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-1bf5-1",
+        "type": "Fade1",
+        "protocolName": "Fade1",
+        "uuid": 7157,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-1bf5-2",
+        "type": "Fade2",
+        "protocolName": "Fade2",
+        "uuid": 7157,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-1ecd-13",
+        "type": "0x1ecd",
+        "protocolName": "",
+        "uuid": 7885,
+        "subid": 13,
+        "config": {}
+      },
+      {
+        "id": "n-1ecd-16",
+        "type": "0x1ecd",
+        "protocolName": "",
+        "uuid": 7885,
+        "subid": 16,
+        "config": {}
+      },
+      {
+        "id": "n-23c1-1",
+        "type": "config91531",
+        "protocolName": "config91531",
+        "uuid": 9153,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-2d57-1",
+        "type": "0x2d57",
+        "protocolName": "",
+        "uuid": 11607,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-2dfb-1",
+        "type": "LE_Audio_Sink0",
+        "protocolName": "LE_Audio_Sink0",
+        "uuid": 11771,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-2dfb-2",
+        "type": "LE_Audio_Sink1",
+        "protocolName": "LE_Audio_Sink1",
+        "uuid": 11771,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-2dfb-4",
+        "type": "LE_Audio_Sink",
+        "protocolName": "LE_Audio_Sink",
+        "uuid": 11771,
+        "subid": 4,
+        "config": {}
+      },
+      {
+        "id": "n-4250-1",
+        "type": "DRCAdvance42501",
+        "protocolName": "DRCAdvance42501",
+        "uuid": 16976,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-4250-2",
+        "type": "DRCAdvance42502",
+        "protocolName": "DRCAdvance42502",
+        "uuid": 16976,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-4731-1",
+        "type": "DynamicEQP47311",
+        "protocolName": "DynamicEQP47311",
+        "uuid": 18225,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-4731-3",
+        "type": "DynamicMedia",
+        "protocolName": "DynamicMedia",
+        "uuid": 18225,
+        "subid": 3,
+        "config": {}
+      },
+      {
+        "id": "n-4731-4",
+        "type": "DynamicEQMedia",
+        "protocolName": "DynamicEQMedia",
+        "uuid": 18225,
+        "subid": 4,
+        "config": {}
+      },
+      {
+        "id": "n-503d-2",
+        "type": "0x503d",
+        "protocolName": "",
+        "uuid": 20541,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-503d-3",
+        "type": "0x503d",
+        "protocolName": "",
+        "uuid": 20541,
+        "subid": 3,
+        "config": {}
+      },
+      {
+        "id": "n-503d-4",
+        "type": "0x503d",
+        "protocolName": "",
+        "uuid": 20541,
+        "subid": 4,
+        "config": {}
+      },
+      {
+        "id": "n-603a-2",
+        "type": "leaudio",
+        "protocolName": "leaudio",
+        "uuid": 24634,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-6963-3",
+        "type": "IIS0_RX2",
+        "protocolName": "IIS0_RX2",
+        "uuid": 26979,
+        "subid": 3,
+        "config": {}
+      },
+      {
+        "id": "n-69a5-1",
+        "type": "IIS0_TX1",
+        "protocolName": "IIS0_TX1",
+        "uuid": 27045,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-69a5-2",
+        "type": "IIS0_TX2",
+        "protocolName": "IIS0_TX2",
+        "uuid": 27045,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-69a5-3",
+        "type": "IIS0_TX3",
+        "protocolName": "IIS0_TX3",
+        "uuid": 27045,
+        "subid": 3,
+        "config": {}
+      },
+      {
+        "id": "n-69a5-6",
+        "type": "IIS0_TX6",
+        "protocolName": "IIS0_TX6",
+        "uuid": 27045,
+        "subid": 6,
+        "config": {}
+      },
+      {
+        "id": "n-6fec-14",
+        "type": "0x6fec",
+        "protocolName": "",
+        "uuid": 28652,
+        "subid": 14,
+        "config": {}
+      },
+      {
+        "id": "n-737b-10",
+        "type": "EscoUlEq",
+        "protocolName": "EscoUlEq",
+        "uuid": 29563,
+        "subid": 10,
+        "config": {}
+      },
+      {
+        "id": "n-737b-11",
+        "type": "EscoDlEq",
+        "protocolName": "EscoDlEq",
+        "uuid": 29563,
+        "subid": 11,
+        "config": {}
+      },
+      {
+        "id": "n-737b-62",
+        "type": "Eq0Media",
+        "protocolName": "Eq0Media",
+        "uuid": 29563,
+        "subid": 62,
+        "config": {
+          "standard": "eq-737b-62-0",
+          "bass": "eq-737b-62-0"
+        }
+      },
+      {
+        "id": "n-737b-69",
+        "type": "EQ17",
+        "protocolName": "EQ17",
+        "uuid": 29563,
+        "subid": 69,
+        "config": {}
+      },
+      {
+        "id": "n-737b-70",
+        "type": "EQ70",
+        "protocolName": "EQ70",
+        "uuid": 29563,
+        "subid": 70,
+        "config": {}
+      },
+      {
+        "id": "n-737b-72",
+        "type": "EQ6",
+        "protocolName": "EQ6",
+        "uuid": 29563,
+        "subid": 72,
+        "config": {}
+      },
+      {
+        "id": "n-737b-73",
+        "type": "EQ73",
+        "protocolName": "EQ73",
+        "uuid": 29563,
+        "subid": 73,
+        "config": {}
+      },
+      {
+        "id": "n-737b-74",
+        "type": "EQ74Media",
+        "protocolName": "EQ74Media",
+        "uuid": 29563,
+        "subid": 74,
+        "config": {
+          "standard": "eq-737b-74-0",
+          "bass": "eq-737b-74-0"
+        }
+      },
+      {
+        "id": "n-737b-75",
+        "type": "EQ75Media",
+        "protocolName": "EQ75Media",
+        "uuid": 29563,
+        "subid": 75,
+        "config": {
+          "standard": "eq-737b-75-0",
+          "bass": "eq-737b-75-1"
+        }
+      },
+      {
+        "id": "n-737b-76",
+        "type": "EQ76Media",
+        "protocolName": "EQ76Media",
+        "uuid": 29563,
+        "subid": 76,
+        "config": {
+          "standard": "eq-737b-76-0",
+          "bass": "eq-737b-76-1"
+        }
+      },
+      {
+        "id": "n-737b-77",
+        "type": "EQ77Media",
+        "protocolName": "EQ77Media",
+        "uuid": 29563,
+        "subid": 77,
+        "config": {
+          "standard": "eq-737b-77-0",
+          "bass": "eq-737b-77-0"
+        }
+      },
+      {
+        "id": "n-737b-78",
+        "type": "EQ78",
+        "protocolName": "EQ78",
+        "uuid": 29563,
+        "subid": 78,
+        "config": {}
+      },
+      {
+        "id": "n-737b-79",
+        "type": "EQ79",
+        "protocolName": "EQ79",
+        "uuid": 29563,
+        "subid": 79,
+        "config": {}
+      },
+      {
+        "id": "n-737b-80",
+        "type": "EQ80",
+        "protocolName": "EQ80",
+        "uuid": 29563,
+        "subid": 80,
+        "config": {}
+      },
+      {
+        "id": "n-737b-81",
+        "type": "EQ81",
+        "protocolName": "EQ81",
+        "uuid": 29563,
+        "subid": 81,
+        "config": {}
+      },
+      {
+        "id": "n-737b-82",
+        "type": "EQ82",
+        "protocolName": "EQ82",
+        "uuid": 29563,
+        "subid": 82,
+        "config": {}
+      },
+      {
+        "id": "n-737b-83",
+        "type": "EQ80Media",
+        "protocolName": "EQ80Media",
+        "uuid": 29563,
+        "subid": 83,
+        "config": {
+          "standard": "eq-737b-83-0",
+          "bass": "eq-737b-83-1"
+        }
+      },
+      {
+        "id": "n-7398-14",
+        "type": "0x7398",
+        "protocolName": "",
+        "uuid": 29592,
+        "subid": 14,
+        "config": {}
+      },
+      {
+        "id": "n-74cb-1",
+        "type": "MDRC1Media",
+        "protocolName": "MDRC1Media",
+        "uuid": 29899,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-74cb-2",
+        "type": "MDRC2Media",
+        "protocolName": "MDRC2Media",
+        "uuid": 29899,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-74cb-3",
+        "type": "MDRC3",
+        "protocolName": "MDRC3",
+        "uuid": 29899,
+        "subid": 3,
+        "config": {}
+      },
+      {
+        "id": "n-74cb-4",
+        "type": "MDRC4",
+        "protocolName": "MDRC4",
+        "uuid": 29899,
+        "subid": 4,
+        "config": {}
+      },
+      {
+        "id": "n-74e3-1",
+        "type": "Vol_SysTone",
+        "protocolName": "Vol_SysTone",
+        "uuid": 29923,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-74e3-2",
+        "type": "Vol_SysKTone",
+        "protocolName": "Vol_SysKTone",
+        "uuid": 29923,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-74e3-9",
+        "type": "Vol_BtcCall",
+        "protocolName": "Vol_BtcCall",
+        "uuid": 29923,
+        "subid": 9,
+        "config": {}
+      },
+      {
+        "id": "n-74e3-21",
+        "type": "Vol_PcspkMusic",
+        "protocolName": "Vol_PcspkMusic",
+        "uuid": 29923,
+        "subid": 21,
+        "config": {}
+      },
+      {
+        "id": "n-74e3-28",
+        "type": "Vol_LE_Audio",
+        "protocolName": "Vol_LE_Audio",
+        "uuid": 29923,
+        "subid": 28,
+        "config": {}
+      },
+      {
+        "id": "n-74e3-53",
+        "type": "Vol_SysRing",
+        "protocolName": "Vol_SysRing",
+        "uuid": 29923,
+        "subid": 53,
+        "config": {}
+      },
+      {
+        "id": "n-74e3-70",
+        "type": "Vol_WMic0",
+        "protocolName": "Vol_WMic0",
+        "uuid": 29923,
+        "subid": 70,
+        "config": {}
+      },
+      {
+        "id": "n-74e3-71",
+        "type": "Vol_WMic1",
+        "protocolName": "Vol_WMic1",
+        "uuid": 29923,
+        "subid": 71,
+        "config": {}
+      },
+      {
+        "id": "n-74e3-92",
+        "type": "Vol_BtmMusic",
+        "protocolName": "Vol_BtmMusic",
+        "uuid": 29923,
+        "subid": 92,
+        "config": {}
+      },
+      {
+        "id": "n-768a-1",
+        "type": "0x768a",
+        "protocolName": "",
+        "uuid": 30346,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-7de5-4",
+        "type": "0x7de5",
+        "protocolName": "",
+        "uuid": 32229,
+        "subid": 4,
+        "config": {}
+      },
+      {
+        "id": "n-8346-1",
+        "type": "0x8346",
+        "protocolName": "",
+        "uuid": 33606,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-8458-1",
+        "type": "0x8458",
+        "protocolName": "",
+        "uuid": 33880,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-849a-1",
+        "type": "0x849a",
+        "protocolName": "",
+        "uuid": 33946,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-88e5-1",
+        "type": "StereoWide88E51",
+        "protocolName": "StereoWide88E51",
+        "uuid": 35045,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-9b3b-19",
+        "type": "config3973919",
+        "protocolName": "config3973919",
+        "uuid": 39739,
+        "subid": 19,
+        "config": {}
+      },
+      {
+        "id": "n-9b3b-30",
+        "type": "config3973914",
+        "protocolName": "config3973914",
+        "uuid": 39739,
+        "subid": 30,
+        "config": {}
+      },
+      {
+        "id": "n-9b3b-31",
+        "type": "config3973918",
+        "protocolName": "config3973918",
+        "uuid": 39739,
+        "subid": 31,
+        "config": {}
+      },
+      {
+        "id": "n-a248-1",
+        "type": "EnergyDete",
+        "protocolName": "EnergyDete",
+        "uuid": 41544,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-a4e1-1",
+        "type": "EffectDev1Media",
+        "protocolName": "EffectDev1Media",
+        "uuid": 42209,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-a4e1-2",
+        "type": "EffectDev2Media",
+        "protocolName": "EffectDev2Media",
+        "uuid": 42209,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-a576-1",
+        "type": "config423581",
+        "protocolName": "config423581",
+        "uuid": 42358,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-a576-6",
+        "type": "config423586",
+        "protocolName": "config423586",
+        "uuid": 42358,
+        "subid": 6,
+        "config": {}
+      },
+      {
+        "id": "n-a576-16",
+        "type": "config4235839",
+        "protocolName": "config4235839",
+        "uuid": 42358,
+        "subid": 16,
+        "config": {}
+      },
+      {
+        "id": "n-a576-18",
+        "type": "config4235818",
+        "protocolName": "config4235818",
+        "uuid": 42358,
+        "subid": 18,
+        "config": {}
+      },
+      {
+        "id": "n-a576-19",
+        "type": "config4235819",
+        "protocolName": "config4235819",
+        "uuid": 42358,
+        "subid": 19,
+        "config": {}
+      },
+      {
+        "id": "n-a576-26",
+        "type": "config4235811",
+        "protocolName": "config4235811",
+        "uuid": 42358,
+        "subid": 26,
+        "config": {}
+      },
+      {
+        "id": "n-a724-2",
+        "type": "0xa724",
+        "protocolName": "",
+        "uuid": 42788,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-a724-3",
+        "type": "0xa724",
+        "protocolName": "",
+        "uuid": 42788,
+        "subid": 3,
+        "config": {}
+      },
+      {
+        "id": "n-a904-2",
+        "type": "Gain2",
+        "protocolName": "Gain2",
+        "uuid": 43268,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-a904-3",
+        "type": "Gain3Media",
+        "protocolName": "Gain3Media",
+        "uuid": 43268,
+        "subid": 3,
+        "config": {}
+      },
+      {
+        "id": "n-a904-4",
+        "type": "Gain4Media",
+        "protocolName": "Gain4Media",
+        "uuid": 43268,
+        "subid": 4,
+        "config": {}
+      },
+      {
+        "id": "n-b0d5-6",
+        "type": "VBassMedia",
+        "protocolName": "VBassMedia",
+        "uuid": 45269,
+        "subid": 6,
+        "config": {
+          "standard": "vbass-b0d5-6-0",
+          "bass": "vbass-b0d5-6-0"
+        }
+      },
+      {
+        "id": "n-b711-2",
+        "type": "PCMIC1",
+        "protocolName": "PCMIC1",
+        "uuid": 46865,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-b7c4-13",
+        "type": "NoiseGateMedia",
+        "protocolName": "NoiseGateMedia",
+        "uuid": 47044,
+        "subid": 13,
+        "config": {}
+      },
+      {
+        "id": "n-b7c4-16",
+        "type": "NoiseGate1",
+        "protocolName": "NoiseGate1",
+        "uuid": 47044,
+        "subid": 16,
+        "config": {}
+      },
+      {
+        "id": "n-bf8e-10",
+        "type": "ChannelMeBF8E10",
+        "protocolName": "ChannelMeBF8E10",
+        "uuid": 49038,
+        "subid": 10,
+        "config": {}
+      },
+      {
+        "id": "n-bf8e-11",
+        "type": "ChannelMeBF8E11",
+        "protocolName": "ChannelMeBF8E11",
+        "uuid": 49038,
+        "subid": 11,
+        "config": {}
+      },
+      {
+        "id": "n-cadc-8",
+        "type": "0xcadc",
+        "protocolName": "",
+        "uuid": 51932,
+        "subid": 8,
+        "config": {}
+      },
+      {
+        "id": "n-d06d-1",
+        "type": "esco_adc",
+        "protocolName": "esco_adc",
+        "uuid": 53357,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-d06d-20",
+        "type": "ADC13",
+        "protocolName": "ADC13",
+        "uuid": 53357,
+        "subid": 20,
+        "config": {}
+      },
+      {
+        "id": "n-d06d-22",
+        "type": "ADC19",
+        "protocolName": "ADC19",
+        "uuid": 53357,
+        "subid": 22,
+        "config": {}
+      },
+      {
+        "id": "n-d06d-23",
+        "type": "ADC6",
+        "protocolName": "ADC6",
+        "uuid": 53357,
+        "subid": 23,
+        "config": {}
+      },
+      {
+        "id": "n-d186-2",
+        "type": "0xd186",
+        "protocolName": "",
+        "uuid": 53638,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-d186-7",
+        "type": "0xd186",
+        "protocolName": "",
+        "uuid": 53638,
+        "subid": 7,
+        "config": {}
+      },
+      {
+        "id": "n-d911-7",
+        "type": "0xd911",
+        "protocolName": "",
+        "uuid": 55569,
+        "subid": 7,
+        "config": {}
+      },
+      {
+        "id": "n-d911-18",
+        "type": "0xd911",
+        "protocolName": "",
+        "uuid": 55569,
+        "subid": 18,
+        "config": {}
+      },
+      {
+        "id": "n-da15-32",
+        "type": "ChannelExpand21",
+        "protocolName": "ChannelExpand21",
+        "uuid": 55829,
+        "subid": 32,
+        "config": {}
+      },
+      {
+        "id": "n-da15-42",
+        "type": "ChannelExpand42",
+        "protocolName": "ChannelExpand42",
+        "uuid": 55829,
+        "subid": 42,
+        "config": {}
+      },
+      {
+        "id": "n-dbf5-1",
+        "type": "MICDNSDBF51",
+        "protocolName": "MICDNSDBF51",
+        "uuid": 56309,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-e2cb-1",
+        "type": "config580591",
+        "protocolName": "config580591",
+        "uuid": 58059,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-e62a-1",
+        "type": "MIXER1",
+        "protocolName": "MIXER1",
+        "uuid": 58922,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-e62a-7",
+        "type": "MIXER7",
+        "protocolName": "MIXER7",
+        "uuid": 58922,
+        "subid": 7,
+        "config": {}
+      },
+      {
+        "id": "n-e62a-12",
+        "type": "MIXER20",
+        "protocolName": "MIXER20",
+        "uuid": 58922,
+        "subid": 12,
+        "config": {}
+      },
+      {
+        "id": "n-e62a-18",
+        "type": "MIXER16",
+        "protocolName": "MIXER16",
+        "uuid": 58922,
+        "subid": 18,
+        "config": {}
+      },
+      {
+        "id": "n-e62a-24",
+        "type": "MIXER8",
+        "protocolName": "MIXER8",
+        "uuid": 58922,
+        "subid": 24,
+        "config": {}
+      },
+      {
+        "id": "n-eb56-2",
+        "type": "pcspk",
+        "protocolName": "pcspk",
+        "uuid": 60246,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-eb56-5",
+        "type": "leaudio",
+        "protocolName": "leaudio",
+        "uuid": 60246,
+        "subid": 5,
+        "config": {}
+      },
+      {
+        "id": "n-ed7f-5",
+        "type": "0xed7f",
+        "protocolName": "",
+        "uuid": 60799,
+        "subid": 5,
+        "config": {}
+      },
+      {
+        "id": "n-ed7f-10",
+        "type": "0xed7f",
+        "protocolName": "",
+        "uuid": 60799,
+        "subid": 10,
+        "config": {}
+      },
+      {
+        "id": "n-ed7f-22",
+        "type": "0xed7f",
+        "protocolName": "",
+        "uuid": 60799,
+        "subid": 22,
+        "config": {}
+      },
+      {
+        "id": "n-f975-7",
+        "type": "A2DP_RX7",
+        "protocolName": "A2DP_RX7",
+        "uuid": 63861,
+        "subid": 7,
+        "config": {}
+      },
+      {
+        "id": "n-f975-14",
+        "type": "A2DP_RX14",
+        "protocolName": "A2DP_RX14",
+        "uuid": 63861,
+        "subid": 14,
+        "config": {}
+      },
+      {
+        "id": "n-fb3b-14",
+        "type": "0xfb3b",
+        "protocolName": "",
+        "uuid": 64315,
+        "subid": 14,
+        "config": {}
+      },
+      {
+        "id": "n-ff09-1",
+        "type": "0xff09",
+        "protocolName": "",
+        "uuid": 65289,
+        "subid": 1,
+        "config": {}
+      },
+      {
+        "id": "n-ff09-2",
+        "type": "0xff09",
+        "protocolName": "",
+        "uuid": 65289,
+        "subid": 2,
+        "config": {}
+      },
+      {
+        "id": "n-ff09-3",
+        "type": "0xff09",
+        "protocolName": "",
+        "uuid": 65289,
+        "subid": 3,
+        "config": {}
+      },
+      {
+        "id": "n-ff09-4",
+        "type": "0xff09",
+        "protocolName": "",
+        "uuid": 65289,
+        "subid": 4,
+        "config": {}
+      },
+      {
+        "id": "n-ff09-5",
+        "type": "0xff09",
+        "protocolName": "",
+        "uuid": 65289,
+        "subid": 5,
+        "config": {}
+      },
+      {
+        "id": "n-ff09-6",
+        "type": "0xff09",
+        "protocolName": "",
+        "uuid": 65289,
+        "subid": 6,
+        "config": {}
+      },
+      {
+        "id": "n-ff09-7",
+        "type": "0xff09",
+        "protocolName": "",
+        "uuid": 65289,
+        "subid": 7,
+        "config": {}
+      },
+      {
+        "id": "n-ff09-32",
+        "type": "0xff09",
+        "protocolName": "",
+        "uuid": 65289,
+        "subid": 32,
+        "config": {}
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-1408-0",
+        "pipeline": 5128,
+        "source": "n-f975-7",
+        "target": "n-1a85-50",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 0
+      },
+      {
+        "id": "e-1408-1",
+        "pipeline": 5128,
+        "source": "n-1a85-50",
+        "target": "n-ed7f-10",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 1
+      },
+      {
+        "id": "e-1408-2",
+        "pipeline": 5128,
+        "source": "n-ed7f-10",
+        "target": "n-a576-18",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 2
+      },
+      {
+        "id": "e-1408-3",
+        "pipeline": 5128,
+        "source": "n-a576-18",
+        "target": "n-74e3-92",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 3
+      },
+      {
+        "id": "e-1408-4",
+        "pipeline": 5128,
+        "source": "n-74e3-92",
+        "target": "n-e62a-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 4
+      },
+      {
+        "id": "e-1408-5",
+        "pipeline": 5128,
+        "source": "n-e62a-7",
+        "target": "n-b7c4-13",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 5
+      },
+      {
+        "id": "e-1408-6",
+        "pipeline": 5128,
+        "source": "n-b7c4-13",
+        "target": "n-1b2a-1",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 6
+      },
+      {
+        "id": "e-1408-7",
+        "pipeline": 5128,
+        "source": "n-1b2a-1",
+        "target": "n-88e5-1",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 7
+      },
+      {
+        "id": "e-1408-8",
+        "pipeline": 5128,
+        "source": "n-88e5-1",
+        "target": "n-737b-62",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 8
+      },
+      {
+        "id": "e-1408-9",
+        "pipeline": 5128,
+        "source": "n-737b-62",
+        "target": "n-d911-18",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 9
+      },
+      {
+        "id": "e-1408-15",
+        "pipeline": 5128,
+        "source": "n-d911-18",
+        "target": "n-a904-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 15
+      },
+      {
+        "id": "e-1408-16",
+        "pipeline": 5128,
+        "source": "n-a904-3",
+        "target": "n-4731-4",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 16
+      },
+      {
+        "id": "e-1408-17",
+        "pipeline": 5128,
+        "source": "n-4731-4",
+        "target": "n-737b-74",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 17
+      },
+      {
+        "id": "e-1408-18",
+        "pipeline": 5128,
+        "source": "n-737b-74",
+        "target": "n-74cb-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 18
+      },
+      {
+        "id": "e-1408-19",
+        "pipeline": 5128,
+        "source": "n-74cb-1",
+        "target": "n-bf8e-10",
+        "sourcePort": 1,
+        "targetPort": 1,
+        "order": 19
+      },
+      {
+        "id": "e-1408-20",
+        "pipeline": 5128,
+        "source": "n-bf8e-10",
+        "target": "n-a4e1-1",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 20
+      },
+      {
+        "id": "e-1408-21",
+        "pipeline": 5128,
+        "source": "n-a4e1-1",
+        "target": "n-737b-75",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 21
+      },
+      {
+        "id": "e-1408-22",
+        "pipeline": 5128,
+        "source": "n-737b-75",
+        "target": "n-503d-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 22
+      },
+      {
+        "id": "e-1408-23",
+        "pipeline": 5128,
+        "source": "n-503d-2",
+        "target": "n-69a5-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 23
+      },
+      {
+        "id": "e-1408-24",
+        "pipeline": 5128,
+        "source": "n-d911-18",
+        "target": "n-a904-4",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 24
+      },
+      {
+        "id": "e-1408-25",
+        "pipeline": 5128,
+        "source": "n-a904-4",
+        "target": "n-b0d5-6",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 25
+      },
+      {
+        "id": "e-1408-26",
+        "pipeline": 5128,
+        "source": "n-b0d5-6",
+        "target": "n-4731-3",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 26
+      },
+      {
+        "id": "e-1408-27",
+        "pipeline": 5128,
+        "source": "n-4731-3",
+        "target": "n-737b-76",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 27
+      },
+      {
+        "id": "e-1408-28",
+        "pipeline": 5128,
+        "source": "n-737b-76",
+        "target": "n-737b-83",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 28
+      },
+      {
+        "id": "e-1408-29",
+        "pipeline": 5128,
+        "source": "n-737b-83",
+        "target": "n-74cb-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 29
+      },
+      {
+        "id": "e-1408-30",
+        "pipeline": 5128,
+        "source": "n-74cb-2",
+        "target": "n-bf8e-11",
+        "sourcePort": 1,
+        "targetPort": 1,
+        "order": 30
+      },
+      {
+        "id": "e-1408-31",
+        "pipeline": 5128,
+        "source": "n-bf8e-11",
+        "target": "n-a4e1-2",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 31
+      },
+      {
+        "id": "e-1408-32",
+        "pipeline": 5128,
+        "source": "n-a4e1-2",
+        "target": "n-737b-77",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 32
+      },
+      {
+        "id": "e-1408-33",
+        "pipeline": 5128,
+        "source": "n-737b-77",
+        "target": "n-a248-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 33
+      },
+      {
+        "id": "e-1408-34",
+        "pipeline": 5128,
+        "source": "n-a248-1",
+        "target": "n-503d-2",
+        "sourcePort": 1,
+        "targetPort": 1,
+        "order": 34
+      },
+      {
+        "id": "e-1408-35",
+        "pipeline": 5128,
+        "source": "n-503d-2",
+        "target": "n-69a5-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 35
+      },
+      {
+        "id": "e-1408-36",
+        "pipeline": 5128,
+        "source": "n-603a-2",
+        "target": "n-e62a-7",
+        "sourcePort": 0,
+        "targetPort": 3,
+        "order": 36
+      },
+      {
+        "id": "e-1408-37",
+        "pipeline": 5128,
+        "source": "n-e62a-7",
+        "target": "n-b7c4-13",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 37
+      },
+      {
+        "id": "e-1408-38",
+        "pipeline": 5128,
+        "source": "n-b7c4-13",
+        "target": "n-1b2a-1",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 38
+      },
+      {
+        "id": "e-1408-39",
+        "pipeline": 5128,
+        "source": "n-1b2a-1",
+        "target": "n-88e5-1",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 39
+      },
+      {
+        "id": "e-1408-40",
+        "pipeline": 5128,
+        "source": "n-88e5-1",
+        "target": "n-737b-62",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 40
+      },
+      {
+        "id": "e-1408-41",
+        "pipeline": 5128,
+        "source": "n-737b-62",
+        "target": "n-d911-18",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 41
+      },
+      {
+        "id": "e-1408-47",
+        "pipeline": 5128,
+        "source": "n-d911-18",
+        "target": "n-a904-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 47
+      },
+      {
+        "id": "e-1408-48",
+        "pipeline": 5128,
+        "source": "n-a904-3",
+        "target": "n-4731-4",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 48
+      },
+      {
+        "id": "e-1408-49",
+        "pipeline": 5128,
+        "source": "n-4731-4",
+        "target": "n-737b-74",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 49
+      },
+      {
+        "id": "e-1408-50",
+        "pipeline": 5128,
+        "source": "n-737b-74",
+        "target": "n-74cb-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 50
+      },
+      {
+        "id": "e-1408-51",
+        "pipeline": 5128,
+        "source": "n-74cb-1",
+        "target": "n-bf8e-10",
+        "sourcePort": 1,
+        "targetPort": 1,
+        "order": 51
+      },
+      {
+        "id": "e-1408-52",
+        "pipeline": 5128,
+        "source": "n-bf8e-10",
+        "target": "n-a4e1-1",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 52
+      },
+      {
+        "id": "e-1408-53",
+        "pipeline": 5128,
+        "source": "n-a4e1-1",
+        "target": "n-737b-75",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 53
+      },
+      {
+        "id": "e-1408-54",
+        "pipeline": 5128,
+        "source": "n-737b-75",
+        "target": "n-503d-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 54
+      },
+      {
+        "id": "e-1408-55",
+        "pipeline": 5128,
+        "source": "n-503d-2",
+        "target": "n-69a5-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 55
+      },
+      {
+        "id": "e-1408-56",
+        "pipeline": 5128,
+        "source": "n-d911-18",
+        "target": "n-a904-4",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 56
+      },
+      {
+        "id": "e-1408-57",
+        "pipeline": 5128,
+        "source": "n-a904-4",
+        "target": "n-b0d5-6",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 57
+      },
+      {
+        "id": "e-1408-58",
+        "pipeline": 5128,
+        "source": "n-b0d5-6",
+        "target": "n-4731-3",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 58
+      },
+      {
+        "id": "e-1408-59",
+        "pipeline": 5128,
+        "source": "n-4731-3",
+        "target": "n-737b-76",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 59
+      },
+      {
+        "id": "e-1408-60",
+        "pipeline": 5128,
+        "source": "n-737b-76",
+        "target": "n-737b-83",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 60
+      },
+      {
+        "id": "e-1408-61",
+        "pipeline": 5128,
+        "source": "n-737b-83",
+        "target": "n-74cb-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 61
+      },
+      {
+        "id": "e-1408-62",
+        "pipeline": 5128,
+        "source": "n-74cb-2",
+        "target": "n-bf8e-11",
+        "sourcePort": 1,
+        "targetPort": 1,
+        "order": 62
+      },
+      {
+        "id": "e-1408-63",
+        "pipeline": 5128,
+        "source": "n-bf8e-11",
+        "target": "n-a4e1-2",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 63
+      },
+      {
+        "id": "e-1408-64",
+        "pipeline": 5128,
+        "source": "n-a4e1-2",
+        "target": "n-737b-77",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 64
+      },
+      {
+        "id": "e-1408-65",
+        "pipeline": 5128,
+        "source": "n-737b-77",
+        "target": "n-a248-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 65
+      },
+      {
+        "id": "e-1408-66",
+        "pipeline": 5128,
+        "source": "n-a248-1",
+        "target": "n-503d-2",
+        "sourcePort": 1,
+        "targetPort": 1,
+        "order": 66
+      },
+      {
+        "id": "e-1408-67",
+        "pipeline": 5128,
+        "source": "n-503d-2",
+        "target": "n-69a5-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 67
+      },
+      {
+        "id": "e-49ec-0",
+        "pipeline": 18924,
+        "source": "n-d06d-23",
+        "target": "n-da15-32",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 0
+      },
+      {
+        "id": "e-49ec-1",
+        "pipeline": 18924,
+        "source": "n-da15-32",
+        "target": "n-e62a-18",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 1
+      },
+      {
+        "id": "e-49ec-2",
+        "pipeline": 18924,
+        "source": "n-e62a-18",
+        "target": "n-1ecd-13",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 2
+      },
+      {
+        "id": "e-49ec-3",
+        "pipeline": 18924,
+        "source": "n-1ecd-13",
+        "target": "n-0a2c-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 3
+      },
+      {
+        "id": "e-49ec-4",
+        "pipeline": 18924,
+        "source": "n-0a2c-7",
+        "target": "n-e2cb-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 4
+      },
+      {
+        "id": "e-49ec-5",
+        "pipeline": 18924,
+        "source": "n-e2cb-1",
+        "target": "n-23c1-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 5
+      },
+      {
+        "id": "e-49ec-6",
+        "pipeline": 18924,
+        "source": "n-0624-9",
+        "target": "n-e62a-18",
+        "sourcePort": 0,
+        "targetPort": 5,
+        "order": 6
+      },
+      {
+        "id": "e-49ec-7",
+        "pipeline": 18924,
+        "source": "n-e62a-18",
+        "target": "n-1ecd-13",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 7
+      },
+      {
+        "id": "e-49ec-8",
+        "pipeline": 18924,
+        "source": "n-1ecd-13",
+        "target": "n-0a2c-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 8
+      },
+      {
+        "id": "e-49ec-9",
+        "pipeline": 18924,
+        "source": "n-0a2c-7",
+        "target": "n-e2cb-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 9
+      },
+      {
+        "id": "e-49ec-10",
+        "pipeline": 18924,
+        "source": "n-e2cb-1",
+        "target": "n-23c1-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 10
+      },
+      {
+        "id": "e-7674-0",
+        "pipeline": 30324,
+        "source": "n-768a-1",
+        "target": "n-1a85-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 0
+      },
+      {
+        "id": "e-7674-1",
+        "pipeline": 30324,
+        "source": "n-1a85-1",
+        "target": "n-a576-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 1
+      },
+      {
+        "id": "e-7674-2",
+        "pipeline": 30324,
+        "source": "n-a576-1",
+        "target": "n-74e3-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 2
+      },
+      {
+        "id": "e-7674-3",
+        "pipeline": 30324,
+        "source": "n-74e3-1",
+        "target": "n-e62a-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 3
+      },
+      {
+        "id": "e-7674-4",
+        "pipeline": 30324,
+        "source": "n-e62a-1",
+        "target": "n-a724-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 4
+      },
+      {
+        "id": "e-7674-5",
+        "pipeline": 30324,
+        "source": "n-a724-2",
+        "target": "n-a904-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 5
+      },
+      {
+        "id": "e-7674-6",
+        "pipeline": 30324,
+        "source": "n-a904-2",
+        "target": "n-737b-70",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 6
+      },
+      {
+        "id": "e-7674-7",
+        "pipeline": 30324,
+        "source": "n-737b-70",
+        "target": "n-74cb-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 7
+      },
+      {
+        "id": "e-7674-8",
+        "pipeline": 30324,
+        "source": "n-74cb-3",
+        "target": "n-737b-80",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 8
+      },
+      {
+        "id": "e-7674-9",
+        "pipeline": 30324,
+        "source": "n-737b-80",
+        "target": "n-503d-4",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 9
+      },
+      {
+        "id": "e-7674-10",
+        "pipeline": 30324,
+        "source": "n-503d-4",
+        "target": "n-69a5-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 10
+      },
+      {
+        "id": "e-7674-11",
+        "pipeline": 30324,
+        "source": "n-a724-2",
+        "target": "n-737b-82",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 11
+      },
+      {
+        "id": "e-7674-12",
+        "pipeline": 30324,
+        "source": "n-737b-82",
+        "target": "n-4731-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 12
+      },
+      {
+        "id": "e-7674-13",
+        "pipeline": 30324,
+        "source": "n-4731-1",
+        "target": "n-737b-78",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 13
+      },
+      {
+        "id": "e-7674-14",
+        "pipeline": 30324,
+        "source": "n-737b-78",
+        "target": "n-74cb-4",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 14
+      },
+      {
+        "id": "e-7674-15",
+        "pipeline": 30324,
+        "source": "n-74cb-4",
+        "target": "n-737b-81",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 15
+      },
+      {
+        "id": "e-7674-16",
+        "pipeline": 30324,
+        "source": "n-737b-81",
+        "target": "n-503d-4",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 16
+      },
+      {
+        "id": "e-7674-17",
+        "pipeline": 30324,
+        "source": "n-503d-4",
+        "target": "n-69a5-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 17
+      },
+      {
+        "id": "e-7674-18",
+        "pipeline": 30324,
+        "source": "n-8346-1",
+        "target": "n-1a85-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 18
+      },
+      {
+        "id": "e-7674-19",
+        "pipeline": 30324,
+        "source": "n-1a85-2",
+        "target": "n-1ecd-16",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 19
+      },
+      {
+        "id": "e-7674-20",
+        "pipeline": 30324,
+        "source": "n-1ecd-16",
+        "target": "n-74e3-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 20
+      },
+      {
+        "id": "e-7674-21",
+        "pipeline": 30324,
+        "source": "n-74e3-2",
+        "target": "n-e62a-1",
+        "sourcePort": 0,
+        "targetPort": 3,
+        "order": 21
+      },
+      {
+        "id": "e-7674-22",
+        "pipeline": 30324,
+        "source": "n-e62a-1",
+        "target": "n-a724-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 22
+      },
+      {
+        "id": "e-7674-23",
+        "pipeline": 30324,
+        "source": "n-a724-2",
+        "target": "n-a904-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 23
+      },
+      {
+        "id": "e-7674-24",
+        "pipeline": 30324,
+        "source": "n-a904-2",
+        "target": "n-737b-70",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 24
+      },
+      {
+        "id": "e-7674-25",
+        "pipeline": 30324,
+        "source": "n-737b-70",
+        "target": "n-74cb-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 25
+      },
+      {
+        "id": "e-7674-26",
+        "pipeline": 30324,
+        "source": "n-74cb-3",
+        "target": "n-737b-80",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 26
+      },
+      {
+        "id": "e-7674-27",
+        "pipeline": 30324,
+        "source": "n-737b-80",
+        "target": "n-503d-4",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 27
+      },
+      {
+        "id": "e-7674-28",
+        "pipeline": 30324,
+        "source": "n-503d-4",
+        "target": "n-69a5-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 28
+      },
+      {
+        "id": "e-7674-29",
+        "pipeline": 30324,
+        "source": "n-a724-2",
+        "target": "n-737b-82",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 29
+      },
+      {
+        "id": "e-7674-30",
+        "pipeline": 30324,
+        "source": "n-737b-82",
+        "target": "n-4731-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 30
+      },
+      {
+        "id": "e-7674-31",
+        "pipeline": 30324,
+        "source": "n-4731-1",
+        "target": "n-737b-78",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 31
+      },
+      {
+        "id": "e-7674-32",
+        "pipeline": 30324,
+        "source": "n-737b-78",
+        "target": "n-74cb-4",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 32
+      },
+      {
+        "id": "e-7674-33",
+        "pipeline": 30324,
+        "source": "n-74cb-4",
+        "target": "n-737b-81",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 33
+      },
+      {
+        "id": "e-7674-34",
+        "pipeline": 30324,
+        "source": "n-737b-81",
+        "target": "n-503d-4",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 34
+      },
+      {
+        "id": "e-7674-35",
+        "pipeline": 30324,
+        "source": "n-503d-4",
+        "target": "n-69a5-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 35
+      },
+      {
+        "id": "e-7674-36",
+        "pipeline": 30324,
+        "source": "n-cadc-8",
+        "target": "n-1a85-51",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 36
+      },
+      {
+        "id": "e-7674-37",
+        "pipeline": 30324,
+        "source": "n-1a85-51",
+        "target": "n-a576-19",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 37
+      },
+      {
+        "id": "e-7674-38",
+        "pipeline": 30324,
+        "source": "n-a576-19",
+        "target": "n-74e3-53",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 38
+      },
+      {
+        "id": "e-7674-39",
+        "pipeline": 30324,
+        "source": "n-74e3-53",
+        "target": "n-e62a-1",
+        "sourcePort": 0,
+        "targetPort": 6,
+        "order": 39
+      },
+      {
+        "id": "e-7674-40",
+        "pipeline": 30324,
+        "source": "n-e62a-1",
+        "target": "n-a724-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 40
+      },
+      {
+        "id": "e-7674-41",
+        "pipeline": 30324,
+        "source": "n-a724-2",
+        "target": "n-a904-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 41
+      },
+      {
+        "id": "e-7674-42",
+        "pipeline": 30324,
+        "source": "n-a904-2",
+        "target": "n-737b-70",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 42
+      },
+      {
+        "id": "e-7674-43",
+        "pipeline": 30324,
+        "source": "n-737b-70",
+        "target": "n-74cb-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 43
+      },
+      {
+        "id": "e-7674-44",
+        "pipeline": 30324,
+        "source": "n-74cb-3",
+        "target": "n-737b-80",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 44
+      },
+      {
+        "id": "e-7674-45",
+        "pipeline": 30324,
+        "source": "n-737b-80",
+        "target": "n-503d-4",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 45
+      },
+      {
+        "id": "e-7674-46",
+        "pipeline": 30324,
+        "source": "n-503d-4",
+        "target": "n-69a5-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 46
+      },
+      {
+        "id": "e-7674-47",
+        "pipeline": 30324,
+        "source": "n-a724-2",
+        "target": "n-737b-82",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 47
+      },
+      {
+        "id": "e-7674-48",
+        "pipeline": 30324,
+        "source": "n-737b-82",
+        "target": "n-4731-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 48
+      },
+      {
+        "id": "e-7674-49",
+        "pipeline": 30324,
+        "source": "n-4731-1",
+        "target": "n-737b-78",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 49
+      },
+      {
+        "id": "e-7674-50",
+        "pipeline": 30324,
+        "source": "n-737b-78",
+        "target": "n-74cb-4",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 50
+      },
+      {
+        "id": "e-7674-51",
+        "pipeline": 30324,
+        "source": "n-74cb-4",
+        "target": "n-737b-81",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 51
+      },
+      {
+        "id": "e-7674-52",
+        "pipeline": 30324,
+        "source": "n-737b-81",
+        "target": "n-503d-4",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 52
+      },
+      {
+        "id": "e-7674-53",
+        "pipeline": 30324,
+        "source": "n-503d-4",
+        "target": "n-69a5-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 53
+      },
+      {
+        "id": "e-99aa-0",
+        "pipeline": 39338,
+        "source": "n-f975-14",
+        "target": "n-1a85-99",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 0
+      },
+      {
+        "id": "e-99aa-1",
+        "pipeline": 39338,
+        "source": "n-1a85-99",
+        "target": "n-ed7f-22",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 1
+      },
+      {
+        "id": "e-99aa-2",
+        "pipeline": 39338,
+        "source": "n-ed7f-22",
+        "target": "n-ff09-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 2
+      },
+      {
+        "id": "e-99aa-3",
+        "pipeline": 39338,
+        "source": "n-ff09-1",
+        "target": "n-e62a-12",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 3
+      },
+      {
+        "id": "e-99aa-4",
+        "pipeline": 39338,
+        "source": "n-e62a-12",
+        "target": "n-d911-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 4
+      },
+      {
+        "id": "e-99aa-10",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 10
+      },
+      {
+        "id": "e-99aa-11",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-0a2c-10",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 11
+      },
+      {
+        "id": "e-99aa-12",
+        "pipeline": 39338,
+        "source": "n-0a2c-10",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 12
+      },
+      {
+        "id": "e-99aa-13",
+        "pipeline": 39338,
+        "source": "n-0624-14",
+        "target": "n-ff09-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 13
+      },
+      {
+        "id": "e-99aa-14",
+        "pipeline": 39338,
+        "source": "n-ff09-2",
+        "target": "n-1a85-79",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 14
+      },
+      {
+        "id": "e-99aa-15",
+        "pipeline": 39338,
+        "source": "n-1a85-79",
+        "target": "n-e62a-12",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 15
+      },
+      {
+        "id": "e-99aa-16",
+        "pipeline": 39338,
+        "source": "n-e62a-12",
+        "target": "n-d911-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 16
+      },
+      {
+        "id": "e-99aa-22",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 22
+      },
+      {
+        "id": "e-99aa-23",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-0a2c-10",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 23
+      },
+      {
+        "id": "e-99aa-24",
+        "pipeline": 39338,
+        "source": "n-0a2c-10",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 24
+      },
+      {
+        "id": "e-99aa-25",
+        "pipeline": 39338,
+        "source": "n-6fec-14",
+        "target": "n-1a85-98",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 25
+      },
+      {
+        "id": "e-99aa-26",
+        "pipeline": 39338,
+        "source": "n-1a85-98",
+        "target": "n-ff09-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 26
+      },
+      {
+        "id": "e-99aa-27",
+        "pipeline": 39338,
+        "source": "n-ff09-3",
+        "target": "n-e62a-12",
+        "sourcePort": 1,
+        "targetPort": 2,
+        "order": 27
+      },
+      {
+        "id": "e-99aa-28",
+        "pipeline": 39338,
+        "source": "n-e62a-12",
+        "target": "n-d911-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 28
+      },
+      {
+        "id": "e-99aa-34",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 34
+      },
+      {
+        "id": "e-99aa-35",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-0a2c-10",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 35
+      },
+      {
+        "id": "e-99aa-36",
+        "pipeline": 39338,
+        "source": "n-0a2c-10",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 36
+      },
+      {
+        "id": "e-99aa-37",
+        "pipeline": 39338,
+        "source": "n-fb3b-14",
+        "target": "n-ff09-4",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 37
+      },
+      {
+        "id": "e-99aa-38",
+        "pipeline": 39338,
+        "source": "n-ff09-4",
+        "target": "n-1a85-100",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 38
+      },
+      {
+        "id": "e-99aa-39",
+        "pipeline": 39338,
+        "source": "n-1a85-100",
+        "target": "n-e62a-12",
+        "sourcePort": 0,
+        "targetPort": 3,
+        "order": 39
+      },
+      {
+        "id": "e-99aa-40",
+        "pipeline": 39338,
+        "source": "n-e62a-12",
+        "target": "n-d911-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 40
+      },
+      {
+        "id": "e-99aa-46",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 46
+      },
+      {
+        "id": "e-99aa-47",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-0a2c-10",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 47
+      },
+      {
+        "id": "e-99aa-48",
+        "pipeline": 39338,
+        "source": "n-0a2c-10",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 48
+      },
+      {
+        "id": "e-99aa-49",
+        "pipeline": 39338,
+        "source": "n-7398-14",
+        "target": "n-ff09-5",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 49
+      },
+      {
+        "id": "e-99aa-50",
+        "pipeline": 39338,
+        "source": "n-ff09-5",
+        "target": "n-1a85-101",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 50
+      },
+      {
+        "id": "e-99aa-51",
+        "pipeline": 39338,
+        "source": "n-1a85-101",
+        "target": "n-e62a-12",
+        "sourcePort": 0,
+        "targetPort": 4,
+        "order": 51
+      },
+      {
+        "id": "e-99aa-52",
+        "pipeline": 39338,
+        "source": "n-e62a-12",
+        "target": "n-d911-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 52
+      },
+      {
+        "id": "e-99aa-58",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 58
+      },
+      {
+        "id": "e-99aa-59",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-0a2c-10",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 59
+      },
+      {
+        "id": "e-99aa-60",
+        "pipeline": 39338,
+        "source": "n-0a2c-10",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 60
+      },
+      {
+        "id": "e-99aa-61",
+        "pipeline": 39338,
+        "source": "n-6963-3",
+        "target": "n-ff09-6",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 61
+      },
+      {
+        "id": "e-99aa-62",
+        "pipeline": 39338,
+        "source": "n-ff09-6",
+        "target": "n-1a85-105",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 62
+      },
+      {
+        "id": "e-99aa-63",
+        "pipeline": 39338,
+        "source": "n-1a85-105",
+        "target": "n-e62a-12",
+        "sourcePort": 0,
+        "targetPort": 5,
+        "order": 63
+      },
+      {
+        "id": "e-99aa-64",
+        "pipeline": 39338,
+        "source": "n-e62a-12",
+        "target": "n-d911-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 64
+      },
+      {
+        "id": "e-99aa-70",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 70
+      },
+      {
+        "id": "e-99aa-71",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-0a2c-10",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 71
+      },
+      {
+        "id": "e-99aa-72",
+        "pipeline": 39338,
+        "source": "n-0a2c-10",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 72
+      },
+      {
+        "id": "e-99aa-73",
+        "pipeline": 39338,
+        "source": "n-d06d-22",
+        "target": "n-ff09-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 73
+      },
+      {
+        "id": "e-99aa-74",
+        "pipeline": 39338,
+        "source": "n-ff09-7",
+        "target": "n-1a85-106",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 74
+      },
+      {
+        "id": "e-99aa-75",
+        "pipeline": 39338,
+        "source": "n-1a85-106",
+        "target": "n-e62a-12",
+        "sourcePort": 0,
+        "targetPort": 6,
+        "order": 75
+      },
+      {
+        "id": "e-99aa-76",
+        "pipeline": 39338,
+        "source": "n-e62a-12",
+        "target": "n-d911-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 76
+      },
+      {
+        "id": "e-99aa-82",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 82
+      },
+      {
+        "id": "e-99aa-83",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-0a2c-10",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 83
+      },
+      {
+        "id": "e-99aa-84",
+        "pipeline": 39338,
+        "source": "n-0a2c-10",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 84
+      },
+      {
+        "id": "e-99aa-85",
+        "pipeline": 39338,
+        "source": "n-d186-7",
+        "target": "n-ff09-32",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 85
+      },
+      {
+        "id": "e-99aa-86",
+        "pipeline": 39338,
+        "source": "n-ff09-32",
+        "target": "n-1a85-78",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 86
+      },
+      {
+        "id": "e-99aa-87",
+        "pipeline": 39338,
+        "source": "n-1a85-78",
+        "target": "n-e62a-12",
+        "sourcePort": 0,
+        "targetPort": 7,
+        "order": 87
+      },
+      {
+        "id": "e-99aa-88",
+        "pipeline": 39338,
+        "source": "n-e62a-12",
+        "target": "n-d911-7",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 88
+      },
+      {
+        "id": "e-99aa-94",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 94
+      },
+      {
+        "id": "e-99aa-95",
+        "pipeline": 39338,
+        "source": "n-d911-7",
+        "target": "n-0a2c-10",
+        "sourcePort": 6,
+        "targetPort": 0,
+        "order": 95
+      },
+      {
+        "id": "e-99aa-96",
+        "pipeline": 39338,
+        "source": "n-0a2c-10",
+        "target": "n-2d57-1",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 96
+      },
+      {
+        "id": "e-99aa-97",
+        "pipeline": 39338,
+        "source": "n-2dfb-4",
+        "target": "n-1a85-35",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 97
+      },
+      {
+        "id": "e-99aa-98",
+        "pipeline": 39338,
+        "source": "n-1a85-35",
+        "target": "n-a576-16",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 98
+      },
+      {
+        "id": "e-99aa-99",
+        "pipeline": 39338,
+        "source": "n-a576-16",
+        "target": "n-74e3-28",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 99
+      },
+      {
+        "id": "e-99aa-100",
+        "pipeline": 39338,
+        "source": "n-74e3-28",
+        "target": "n-eb56-5",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 100
+      },
+      {
+        "id": "e-9c2d-0",
+        "pipeline": 39981,
+        "source": "n-2dfb-1",
+        "target": "n-1a85-84",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 0
+      },
+      {
+        "id": "e-9c2d-1",
+        "pipeline": 39981,
+        "source": "n-1a85-84",
+        "target": "n-1bf5-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 1
+      },
+      {
+        "id": "e-9c2d-2",
+        "pipeline": 39981,
+        "source": "n-1bf5-1",
+        "target": "n-74e3-70",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 2
+      },
+      {
+        "id": "e-9c2d-3",
+        "pipeline": 39981,
+        "source": "n-74e3-70",
+        "target": "n-e62a-24",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 3
+      },
+      {
+        "id": "e-9c2d-4",
+        "pipeline": 39981,
+        "source": "n-e62a-24",
+        "target": "n-737b-72",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 4
+      },
+      {
+        "id": "e-9c2d-5",
+        "pipeline": 39981,
+        "source": "n-737b-72",
+        "target": "n-b7c4-16",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 5
+      },
+      {
+        "id": "e-9c2d-6",
+        "pipeline": 39981,
+        "source": "n-b7c4-16",
+        "target": "n-a576-26",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 6
+      },
+      {
+        "id": "e-9c2d-7",
+        "pipeline": 39981,
+        "source": "n-a576-26",
+        "target": "n-69a5-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 7
+      },
+      {
+        "id": "e-9c2d-8",
+        "pipeline": 39981,
+        "source": "n-2dfb-2",
+        "target": "n-1a85-85",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 8
+      },
+      {
+        "id": "e-9c2d-9",
+        "pipeline": 39981,
+        "source": "n-1a85-85",
+        "target": "n-1bf5-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 9
+      },
+      {
+        "id": "e-9c2d-10",
+        "pipeline": 39981,
+        "source": "n-1bf5-2",
+        "target": "n-74e3-71",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 10
+      },
+      {
+        "id": "e-9c2d-11",
+        "pipeline": 39981,
+        "source": "n-74e3-71",
+        "target": "n-e62a-24",
+        "sourcePort": 0,
+        "targetPort": 6,
+        "order": 11
+      },
+      {
+        "id": "e-9c2d-12",
+        "pipeline": 39981,
+        "source": "n-e62a-24",
+        "target": "n-737b-72",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 12
+      },
+      {
+        "id": "e-9c2d-13",
+        "pipeline": 39981,
+        "source": "n-737b-72",
+        "target": "n-b7c4-16",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 13
+      },
+      {
+        "id": "e-9c2d-14",
+        "pipeline": 39981,
+        "source": "n-b7c4-16",
+        "target": "n-a576-26",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 14
+      },
+      {
+        "id": "e-9c2d-15",
+        "pipeline": 39981,
+        "source": "n-a576-26",
+        "target": "n-69a5-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 15
+      },
+      {
+        "id": "e-ba11-0",
+        "pipeline": 47633,
+        "source": "n-8458-1",
+        "target": "n-1a85-6",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 0
+      },
+      {
+        "id": "e-ba11-1",
+        "pipeline": 47633,
+        "source": "n-1a85-6",
+        "target": "n-ed7f-5",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 1
+      },
+      {
+        "id": "e-ba11-2",
+        "pipeline": 47633,
+        "source": "n-ed7f-5",
+        "target": "n-a576-6",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 2
+      },
+      {
+        "id": "e-ba11-3",
+        "pipeline": 47633,
+        "source": "n-a576-6",
+        "target": "n-74e3-9",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 3
+      },
+      {
+        "id": "e-ba11-4",
+        "pipeline": 47633,
+        "source": "n-74e3-9",
+        "target": "n-737b-11",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 4
+      },
+      {
+        "id": "e-ba11-5",
+        "pipeline": 47633,
+        "source": "n-737b-11",
+        "target": "n-4250-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 5
+      },
+      {
+        "id": "e-ba11-6",
+        "pipeline": 47633,
+        "source": "n-4250-1",
+        "target": "n-da15-42",
+        "sourcePort": 1,
+        "targetPort": 1,
+        "order": 6
+      },
+      {
+        "id": "e-ba11-7",
+        "pipeline": 47633,
+        "source": "n-da15-42",
+        "target": "n-a724-3",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 7
+      },
+      {
+        "id": "e-ba11-8",
+        "pipeline": 47633,
+        "source": "n-a724-3",
+        "target": "n-737b-73",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 8
+      },
+      {
+        "id": "e-ba11-9",
+        "pipeline": 47633,
+        "source": "n-737b-73",
+        "target": "n-503d-3",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 9
+      },
+      {
+        "id": "e-ba11-10",
+        "pipeline": 47633,
+        "source": "n-503d-3",
+        "target": "n-7de5-4",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 10
+      },
+      {
+        "id": "e-ba11-11",
+        "pipeline": 47633,
+        "source": "n-7de5-4",
+        "target": "n-69a5-6",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 11
+      },
+      {
+        "id": "e-ba11-12",
+        "pipeline": 47633,
+        "source": "n-a724-3",
+        "target": "n-737b-79",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 12
+      },
+      {
+        "id": "e-ba11-13",
+        "pipeline": 47633,
+        "source": "n-737b-79",
+        "target": "n-503d-3",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 13
+      },
+      {
+        "id": "e-ba11-14",
+        "pipeline": 47633,
+        "source": "n-503d-3",
+        "target": "n-7de5-4",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 14
+      },
+      {
+        "id": "e-ba11-15",
+        "pipeline": 47633,
+        "source": "n-7de5-4",
+        "target": "n-69a5-6",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 15
+      },
+      {
+        "id": "e-ba11-16",
+        "pipeline": 47633,
+        "source": "n-d06d-1",
+        "target": "n-dbf5-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 16
+      },
+      {
+        "id": "e-ba11-17",
+        "pipeline": 47633,
+        "source": "n-dbf5-1",
+        "target": "n-9b3b-19",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 17
+      },
+      {
+        "id": "e-ba11-18",
+        "pipeline": 47633,
+        "source": "n-9b3b-19",
+        "target": "n-737b-10",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 18
+      },
+      {
+        "id": "e-ba11-19",
+        "pipeline": 47633,
+        "source": "n-737b-10",
+        "target": "n-4250-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 19
+      },
+      {
+        "id": "e-ba11-20",
+        "pipeline": 47633,
+        "source": "n-4250-2",
+        "target": "n-0a2c-1",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 20
+      },
+      {
+        "id": "e-ba11-21",
+        "pipeline": 47633,
+        "source": "n-0a2c-1",
+        "target": "n-849a-1",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 21
+      },
+      {
+        "id": "e-dc8d-0",
+        "pipeline": 56461,
+        "source": "n-d186-2",
+        "target": "n-9b3b-30",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 0
+      },
+      {
+        "id": "e-dc8d-1",
+        "pipeline": 56461,
+        "source": "n-9b3b-30",
+        "target": "n-1a85-19",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 1
+      },
+      {
+        "id": "e-dc8d-2",
+        "pipeline": 56461,
+        "source": "n-1a85-19",
+        "target": "n-74e3-21",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 2
+      },
+      {
+        "id": "e-dc8d-3",
+        "pipeline": 56461,
+        "source": "n-74e3-21",
+        "target": "n-eb56-2",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 3
+      },
+      {
+        "id": "e-dc8d-4",
+        "pipeline": 56461,
+        "source": "n-d06d-20",
+        "target": "n-737b-69",
+        "sourcePort": 0,
+        "targetPort": 0,
+        "order": 4
+      },
+      {
+        "id": "e-dc8d-5",
+        "pipeline": 56461,
+        "source": "n-737b-69",
+        "target": "n-9b3b-31",
+        "sourcePort": 0,
+        "targetPort": 1,
+        "order": 5
+      },
+      {
+        "id": "e-dc8d-6",
+        "pipeline": 56461,
+        "source": "n-9b3b-31",
+        "target": "n-b711-2",
+        "sourcePort": 1,
+        "targetPort": 0,
+        "order": 6
+      }
+    ],
+    "pipelines": [
+      {
+        "id": "p-1408",
+        "uuid": 5128,
+        "label": "pipeline-Media##媒体.x6flow##立体声",
+        "parameterGroups": [
+          {
+            "modeIndex": 0,
+            "label": "标准"
+          },
+          {
+            "modeIndex": 1,
+            "label": "BASS"
+          }
+        ]
+      },
+      {
+        "id": "p-49ec",
+        "uuid": 18924,
+        "label": "pipeline-recoder##录音.x6flow##默认分组",
+        "parameterGroups": [
+          {
+            "modeIndex": 0,
+            "label": "参数组1"
+          }
+        ]
+      },
+      {
+        "id": "p-7674",
+        "uuid": 30324,
+        "label": "pipeline-tone-normal##系统模式.x6flow##立体声",
+        "parameterGroups": [
+          {
+            "modeIndex": 0,
+            "label": "标准"
+          }
+        ]
+      },
+      {
+        "id": "p-99aa",
+        "uuid": 39338,
+        "label": "pipeline-LE_Audio##LE_Audio.x6flow##立体声",
+        "parameterGroups": [
+          {
+            "modeIndex": 0,
+            "label": "标准"
+          }
+        ]
+      },
+      {
+        "id": "p-9c2d",
+        "uuid": 39981,
+        "label": "pipeline-mic_effect##麦克风音效.x6flow##无线mic_单声道",
+        "parameterGroups": [
+          {
+            "modeIndex": 0,
+            "label": "参数组1"
+          }
+        ]
+      },
+      {
+        "id": "p-ba11",
+        "uuid": 47633,
+        "label": "pipeline-CVP##蓝牙通话.x6flow##立体声",
+        "parameterGroups": [
+          {
+            "modeIndex": 0,
+            "label": "标准"
+          }
+        ]
+      },
+      {
+        "id": "p-dc8d",
+        "uuid": 56461,
+        "label": "pipeline-PCAudio##USB Audio.x6flow##默认分组",
+        "parameterGroups": [
+          {
+            "modeIndex": 0,
+            "label": "参数组1"
+          }
+        ]
+      }
+    ]
+  },
+  "configs": {
+    "eq-737b-62-0": {
+      "kind": "eq",
+      "value": {
+        "global_gain": 0.0,
+        "bands": [
+          {
+            "freq": 25,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 53,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 112,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 238,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 505,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 1070,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 2268,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 4807,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 40,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 7
+          },
+          {
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 8
+          }
+        ]
+      }
+    },
+    "eq-737b-74-0": {
+      "kind": "eq",
+      "value": {
+        "global_gain": 2.0,
+        "bands": [
+          {
+            "freq": 14000,
+            "gain_db": 4.6,
+            "q": 2.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 16000,
+            "gain_db": 5.0,
+            "q": 2.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 7000,
+            "gain_db": -2.0,
+            "q": 2.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 4502,
+            "gain_db": -1.0,
+            "q": 4.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 10900,
+            "gain_db": 1.5,
+            "q": 5.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 4870,
+            "gain_db": -1.0,
+            "q": 5.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 8560,
+            "gain_db": -1.0,
+            "q": 4.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 13000,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 18000,
+            "gain_db": -4.0,
+            "q": 6.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 4000,
+            "gain_db": 3.0,
+            "q": 0.0,
+            "iir_type": 7
+          },
+          {
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 8
+          }
+        ]
+      }
+    },
+    "eq-737b-75-0": {
+      "kind": "eq",
+      "value": {
+        "global_gain": 7.0,
+        "bands": [
+          {
+            "freq": 18000,
+            "gain_db": 6.0,
+            "q": 6.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 17427,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 112,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 238,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 505,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 1070,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 2268,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 4807,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 7858,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 19806,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 4000,
+            "gain_db": 2.0,
+            "q": 0.0,
+            "iir_type": 7
+          },
+          {
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 8
+          }
+        ]
+      }
+    },
+    "eq-737b-75-1": {
+      "kind": "eq",
+      "value": {
+        "global_gain": 7.0,
+        "bands": [
+          {
+            "freq": 18000,
+            "gain_db": 6.0,
+            "q": 6.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 17427,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 112,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 238,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 505,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 1070,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 4500,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 4807,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 7858,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 19806,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 4000,
+            "gain_db": 2.0,
+            "q": 0.0,
+            "iir_type": 7
+          },
+          {
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 8
+          }
+        ]
+      }
+    },
+    "eq-737b-76-0": {
+      "kind": "eq",
+      "value": {
+        "global_gain": 0.0,
+        "bands": [
+          {
+            "freq": 800,
+            "gain_db": -1.5,
+            "q": 3.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 3000,
+            "gain_db": -1.5,
+            "q": 4.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 65,
+            "gain_db": 2.5,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 580,
+            "gain_db": -3.0,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 75,
+            "gain_db": 4.0,
+            "q": 2.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 2000,
+            "gain_db": -2.0,
+            "q": 2.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 120,
+            "gain_db": 2.0,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 180,
+            "gain_db": 2.0,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 700,
+            "gain_db": 0.7,
+            "q": 2.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 60,
+            "gain_db": 4.0,
+            "q": 4.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 40,
+            "gain_db": 2.0,
+            "q": 0.0,
+            "iir_type": 7
+          },
+          {
+            "freq": 4000,
+            "gain_db": 6.0,
+            "q": 0.0,
+            "iir_type": 8
+          }
+        ]
+      }
+    },
+    "eq-737b-76-1": {
+      "kind": "eq",
+      "value": {
+        "global_gain": 0.0,
+        "bands": [
+          {
+            "freq": 800,
+            "gain_db": -1.5,
+            "q": 3.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 3000,
+            "gain_db": -1.5,
+            "q": 4.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 65,
+            "gain_db": 2.5,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 580,
+            "gain_db": -3.0,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 75,
+            "gain_db": 4.0,
+            "q": 1.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 2000,
+            "gain_db": -2.0,
+            "q": 2.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 120,
+            "gain_db": 2.0,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 180,
+            "gain_db": 2.0,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 700,
+            "gain_db": 0.7,
+            "q": 2.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 60,
+            "gain_db": 4.0,
+            "q": 4.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 40,
+            "gain_db": 2.0,
+            "q": 0.0,
+            "iir_type": 7
+          },
+          {
+            "freq": 4000,
+            "gain_db": 6.0,
+            "q": 0.0,
+            "iir_type": 8
+          }
+        ]
+      }
+    },
+    "eq-737b-77-0": {
+      "kind": "eq",
+      "value": {
+        "global_gain": 17.7,
+        "bands": [
+          {
+            "freq": 150,
+            "gain_db": -2.5,
+            "q": 1.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 200,
+            "gain_db": -1.2,
+            "q": 2.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 100,
+            "gain_db": -1.5,
+            "q": 2.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 234,
+            "gain_db": -0.5,
+            "q": 4.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 260,
+            "gain_db": -0.3,
+            "q": 4.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 85,
+            "gain_db": -1.0,
+            "q": 3.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 320,
+            "gain_db": -0.6,
+            "q": 2.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 2700,
+            "gain_db": -1.5,
+            "q": 4.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 45,
+            "gain_db": 3.0,
+            "q": 0.0,
+            "iir_type": 7
+          },
+          {
+            "freq": 4000,
+            "gain_db": 2.0,
+            "q": 0.0,
+            "iir_type": 8
+          }
+        ]
+      }
+    },
+    "eq-737b-83-0": {
+      "kind": "eq",
+      "value": {
+        "global_gain": 0.0,
+        "bands": [
+          {
+            "freq": 92,
+            "gain_db": 5.5,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 1200,
+            "gain_db": -2.0,
+            "q": 1.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 360,
+            "gain_db": -1.5,
+            "q": 1.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 80,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 50,
+            "gain_db": 5.0,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 150,
+            "gain_db": 1.5,
+            "q": 5.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 200,
+            "gain_db": 1.5,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 3000,
+            "gain_db": 1.5,
+            "q": 1.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 40,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 7
+          },
+          {
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 8
+          }
+        ]
+      }
+    },
+    "eq-737b-83-1": {
+      "kind": "eq",
+      "value": {
+        "global_gain": 0.0,
+        "bands": [
+          {
+            "freq": 92,
+            "gain_db": 5.5,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 1200,
+            "gain_db": -2.0,
+            "q": 1.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 360,
+            "gain_db": -1.5,
+            "q": 1.5,
+            "iir_type": 2
+          },
+          {
+            "freq": 400,
+            "gain_db": 5.0,
+            "q": 0.707,
+            "iir_type": 4
+          },
+          {
+            "freq": 50,
+            "gain_db": 5.0,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 150,
+            "gain_db": 1.5,
+            "q": 5.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 200,
+            "gain_db": 1.5,
+            "q": 3.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 3000,
+            "gain_db": 1.5,
+            "q": 1.0,
+            "iir_type": 2
+          },
+          {
+            "freq": 10190,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 21599,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 2
+          },
+          {
+            "freq": 40,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 7
+          },
+          {
+            "freq": 18000,
+            "gain_db": 0.0,
+            "q": 0.7,
+            "iir_type": 8
+          }
+        ]
+      }
+    },
+    "vbass-b0d5-6-0": {
+      "kind": "vbass",
+      "value": {
+        "is_bypass": 1,
+        "ratio": 35,
+        "boost": 0,
+        "fc": 50,
+        "keep_low_freq": 1
+      }
+    }
+  }
+}

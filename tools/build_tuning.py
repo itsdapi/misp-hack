@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -36,6 +35,8 @@ from build_tone_patch import (  # noqa: E402
     parse_outer_entries,
 )
 from jltech.cipher import jl_sfc_cipher  # noqa: E402
+from build_stream_patch import build_full_image  # noqa: E402
+from build_sector_patch import build_sector_artifacts  # noqa: E402
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -74,18 +75,112 @@ def extract_embedded_stream(image: bytes) -> bytes:
     return bytes(entries[-1]["data"])
 
 
-def run_step(cmd: list[str]) -> str:
-    proc = subprocess.run(
-        cmd,
-        cwd=ROOT,
-        text=True,
-        capture_output=True,
+def extract_stock_stream_bytes(stock: bytes) -> bytes:
+    """Library variant that raises ValueError instead of SystemExit."""
+    if len(stock) != IMAGE_SIZE:
+        raise ValueError(f"stock dump size {len(stock)} != {IMAGE_SIZE}")
+    try:
+        return extract_stock_stream(stock)
+    except (SystemExit, KeyError, ValueError) as error:
+        raise ValueError(str(error) or "unable to extract stream.bin from stock image") from None
+
+
+def build_tuning_artifacts(
+    stock: bytes,
+    stock_path: Path,
+    patched_stream: bytes,
+    name: str,
+    outdir: Path,
+) -> dict:
+    """Build and validate all flash artifacts from a prepared patched stream.
+
+    Raises ValueError on invalid inputs. Returns a structured report used by
+    both the CLI report printer and MISP Studio.
+    """
+    if len(stock) != IMAGE_SIZE:
+        raise ValueError(f"stock dump size {len(stock)} != {IMAGE_SIZE}")
+    if not name or any(ch in name for ch in '/\\:*?"<>|') or name in (".", ".."):
+        raise ValueError("invalid output name")
+    stock_sha = sha256_bytes(stock)
+    stock_stream = extract_stock_stream_bytes(stock)
+    sf = StreamFile(bytes(patched_stream))
+    validate_info = sf.validate()
+    patched_stream = bytes(sf.data)
+    if len(patched_stream) != 19689:
+        raise ValueError(f"patched stream.bin size {len(patched_stream)} != 19689")
+    stream_spans = sf.diff_bytes(stock_stream)
+    stream_changed_bytes = sum(b - a for a, b in stream_spans)
+    stream_sectors = sorted(
+        {i // SECTOR_SIZE for i, (a, b) in enumerate(zip(stock_stream, patched_stream)) if a != b}
     )
-    if proc.returncode != 0:
-        sys.stderr.write(proc.stdout)
-        sys.stderr.write(proc.stderr)
-        raise SystemExit(f"command failed ({proc.returncode}): {' '.join(cmd)}")
-    return proc.stdout
+
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    stream_out = outdir / f"{name}_stream.bin"
+    full_out = outdir / f"{name}_full.bin"
+    sectors_dir = outdir / f"{name}_sectors"
+
+    stream_out.write_bytes(patched_stream)
+
+    # Clear stale sector artifacts for this prefix before regenerating them.
+    if sectors_dir.is_dir():
+        for old in sectors_dir.glob(f"{name}_*"):
+            if old.is_file():
+                old.unlink()
+
+    try:
+        full_image = build_full_image(stock, patched_stream)
+    except ValueError as error:
+        raise ValueError(str(error)) from None
+    full_out.write_bytes(full_image)
+    if len(full_image) != IMAGE_SIZE:
+        raise ValueError(f"full image size {len(full_image)} != {IMAGE_SIZE}")
+
+    try:
+        manifest, plan, paths = build_sector_artifacts(stock_path, full_out, sectors_dir, name)
+    except ValueError as error:
+        raise ValueError(str(error)) from None
+
+    embedded_stream = extract_stock_stream_bytes(full_image)
+    roundtrip_ok = embedded_stream == patched_stream
+
+    full_diffs = [i for i, (a, b) in enumerate(zip(stock, full_image)) if a != b]
+    full_sectors = sorted({i // SECTOR_SIZE for i in full_diffs})
+
+    return {
+        "name": name,
+        "outdir": str(outdir),
+        "baseline": {
+            "path": str(stock_path),
+            "size": len(stock),
+            "sha256": stock_sha,
+        },
+        "stockStream": {
+            "size": len(stock_stream),
+            "sha256": sha256_bytes(stock_stream),
+        },
+        "patchedStream": {
+            "path": str(stream_out),
+            "size": len(patched_stream),
+            "sha256": validate_info["sha256"],
+            "changedBytes": stream_changed_bytes,
+            "spans": [list(span) for span in stream_spans],
+            "sectors": stream_sectors,
+        },
+        "fullImage": {
+            "path": str(full_out),
+            "size": len(full_image),
+            "sha256": sha256_bytes(full_image),
+            "changedBytes": len(full_diffs),
+            "sectors": full_sectors,
+        },
+        "manifest": manifest,
+        "manifestPath": str(paths["manifest"]),
+        "planPath": str(paths["flash_plan"]),
+        "plan": plan,
+        "roundtrip": roundtrip_ok,
+        "embeddedStreamSha256": sha256_bytes(embedded_stream),
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -108,85 +203,16 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"stock dump not found: {stock_path}")
 
     stock = stock_path.read_bytes()
-    if len(stock) != IMAGE_SIZE:
-        raise SystemExit(f"stock dump size {len(stock)} != {IMAGE_SIZE}")
     stock_sha = sha256_bytes(stock)
-
-    stock_stream = extract_stock_stream(stock)
-    sf = StreamFile(stock_stream)
-    patch = json.loads(patch_path.read_text())
-    applied = apply_patch(sf, patch)
-    validate_info = sf.validate()
-    patched_stream = bytes(sf.data)
-    stream_spans = sf.diff_bytes(stock_stream)
-    stream_changed_bytes = sum(b - a for a, b in stream_spans)
-
-    outdir.mkdir(parents=True, exist_ok=True)
-    stream_out = outdir / f"{args.name}_stream.bin"
-    full_out = outdir / f"{args.name}_full.bin"
-    sectors_dir = outdir / f"{args.name}_sectors"
-
-    stream_out.write_bytes(patched_stream)
-
-    # Clear stale sector artifacts for this prefix before regenerating them.
-    if sectors_dir.is_dir():
-        for old in sectors_dir.glob(f"{args.name}_*"):
-            if old.is_file():
-                old.unlink()
-
-    # Build the full patched image via tools/build_stream_patch.py.
     try:
-        sectors_outdir = str(sectors_dir.relative_to(ROOT))
-    except ValueError:
-        sectors_outdir = str(sectors_dir)
-    stream_out_arg = display_path(stream_out)
-    full_out_arg = display_path(full_out)
-    stock_arg = display_path(stock_path)
-    run_step(
-        [
-            sys.executable,
-            str(TOOLS_DIR / "build_stream_patch.py"),
-            "--stock",
-            stock_arg,
-            "--stream",
-            stream_out_arg,
-            "--out",
-            full_out_arg,
-        ]
-    )
-
-    full_image = full_out.read_bytes()
-    if len(full_image) != IMAGE_SIZE:
-        raise SystemExit(f"full image size {len(full_image)} != {IMAGE_SIZE}")
-
-    # Generate 4 KiB sector patches and the verified flash plan.
-    run_step(
-        [
-            sys.executable,
-            str(TOOLS_DIR / "build_sector_patch.py"),
-            "--stock",
-            stock_arg,
-            "--patched",
-            full_out_arg,
-            "--outdir",
-            sectors_outdir,
-            "--name",
-            args.name,
-        ]
-    )
-
-    embedded_stream = extract_embedded_stream(full_image)
-    roundtrip_ok = embedded_stream == patched_stream
-
-    full_diffs = [
-        i for i, (a, b) in enumerate(zip(stock, full_image)) if a != b
-    ]
-    full_sectors = sorted({i // SECTOR_SIZE for i in full_diffs})
-    stream_sectors = sorted(
-        {i // SECTOR_SIZE for i, (a, b) in enumerate(zip(stock_stream, patched_stream)) if a != b}
-    )
-    manifest_path = sectors_dir / f"{args.name}_manifest.json"
-    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else []
+        stock_stream = extract_stock_stream_bytes(stock)
+        sf = StreamFile(stock_stream)
+        patch = json.loads(patch_path.read_text())
+        applied = apply_patch(sf, patch)
+        patched_stream = bytes(sf.data)
+        report = build_tuning_artifacts(stock, stock_path, patched_stream, args.name, outdir)
+    except (ValueError, SystemExit) as error:
+        raise SystemExit(str(error)) from None
 
     # Confirm stock dump was not modified on disk.
     stock_after_sha = sha256_bytes(stock_path.read_bytes())
@@ -195,38 +221,38 @@ def main(argv: list[str] | None = None) -> int:
 
     print("=== tuning build validation report ===")
     print(f"patch          : {display_path(patch_path)} ({len(applied)} edits)")
-    print(f"name           : {args.name}")
-    print(f"stock dump     : {display_path(stock_path)} size={len(stock)} sha256={stock_sha}")
+    print(f"name           : {report['name']}")
+    print(f"stock dump     : {display_path(stock_path)} size={report['baseline']['size']} sha256={report['baseline']['sha256']}")
     print(
-        f"stock stream   : size={len(stock_stream)} sha256={sha256_bytes(stock_stream)}"
+        f"stock stream   : size={report['stockStream']['size']} sha256={report['stockStream']['sha256']}"
     )
     print(
-        f"patched stream : {display_path(stream_out)} size={len(patched_stream)} "
-        f"sha256={validate_info['sha256']}"
+        f"patched stream : {display_path(Path(report['patchedStream']['path']))} size={report['patchedStream']['size']} "
+        f"sha256={report['patchedStream']['sha256']}"
     )
     print(
-        f"  changed bytes: {stream_changed_bytes} in {len(stream_spans)} span(s); "
-        f"stream sectors: {len(stream_sectors)} {stream_sectors}"
+        f"  changed bytes: {report['patchedStream']['changedBytes']} in {len(report['patchedStream']['spans'])} span(s); "
+        f"stream sectors: {len(report['patchedStream']['sectors'])} {report['patchedStream']['sectors']}"
     )
     print(
-        f"full image     : {display_path(full_out)} size={len(full_image)} "
-        f"sha256={sha256_bytes(full_image)}"
+        f"full image     : {display_path(Path(report['fullImage']['path']))} size={report['fullImage']['size']} "
+        f"sha256={report['fullImage']['sha256']}"
     )
-    print(f"  changed bytes: {len(full_diffs)}")
+    print(f"  changed bytes: {report['fullImage']['changedBytes']}")
     print(
-        f"  changed sectors: {len(full_sectors)} "
-        + ", ".join(f"{s} (@{s * SECTOR_SIZE:#x})" for s in full_sectors)
+        f"  changed sectors: {len(report['fullImage']['sectors'])} "
+        + ", ".join(f"{s} (@{s * SECTOR_SIZE:#x})" for s in report['fullImage']['sectors'])
     )
     print(
-        f"  sector files : {display_path(sectors_dir)} "
-        f"({len(manifest)} files)"
+        f"  sector files : {display_path(Path(report['manifestPath']).parent)} "
+        f"({len(report['manifest'])} files)"
     )
-    print(f"  flash plan   : {display_path(sectors_dir / f'{args.name}_flash_plan.json')}")
+    print(f"  flash plan   : {display_path(Path(report['planPath']))}")
     print(
-        f"round-trip     : {'PASS' if roundtrip_ok else 'FAIL'} "
-        f"(embedded stream.bin sha256={sha256_bytes(embedded_stream)})"
+        f"round-trip     : {'PASS' if report['roundtrip'] else 'FAIL'} "
+        f"(embedded stream.bin sha256={report['embeddedStreamSha256']})"
     )
-    if not roundtrip_ok:
+    if not report["roundtrip"]:
         return 1
     return 0
 

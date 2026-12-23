@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "externalBin": [
+      "../../builds/sidecars/misp-worker",
+      "../../builds/sidecars/misp-hardware-helper"
+    ]
+  }
+}

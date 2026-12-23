@@ -1,0 +1,247 @@
+import { useMemo } from "react"
+import {
+  Link2Icon,
+  LockIcon,
+  RotateCcwIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react"
+
+import { BandInspector, BandSelector } from "@/components/band-inspector"
+import { VBassEditor } from "@/components/vbass-editor"
+import { EqGraph } from "@/components/eq-graph"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Separator } from "@/components/ui/separator"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useI18n } from "@/i18n"
+import { isSharedNode, type NodeDiff } from "@/lib/diff"
+import {
+  isNodeEditable,
+  nodeLabel,
+  nodeMetaFor,
+  resolveBaselineNodeConfig,
+  resolveNodeConfig,
+} from "@/lib/nodes"
+import { modeLabel } from "@/lib/types"
+import { cn } from "@/lib/utils"
+import { selectDisplayedBaseline, selectDisplayedDocument, useStudioStore } from "@/store/studio"
+import { HistoryViewGuard } from "@/components/viewing-history-banner"
+
+function ConfigRefRow({ label, configId }: { label: string; configId: string | undefined }) {
+  const { t } = useI18n()
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-md border border-border/70 bg-background/40 px-2.5 py-1.5">
+      <span className="text-[11px] text-muted-foreground">{label}</span>
+      <code className="truncate font-mono text-[10.5px] text-foreground/85">
+        {configId ?? t("eq.configRefMissing")}
+      </code>
+    </div>
+  )
+}
+
+export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
+  const { t } = useI18n()
+  const doc = useStudioStore(selectDisplayedDocument)
+  const baseline = useStudioStore(selectDisplayedBaseline)
+  const viewingSnapshot = useStudioStore((state) => state.viewingSnapshot)
+  const isViewingHistory = viewingSnapshot !== null
+  const workspaceBaselineKind = useStudioStore((state) => state.baselineKind)
+  const baselineKind = isViewingHistory ? "firmware" : workspaceBaselineKind
+  const ui = useStudioStore((state) => state.ui)
+  const resetNodeToInitial = useStudioStore((state) => state.resetNodeToInitial)
+  const selectNode = useStudioStore((state) => state.selectNode)
+
+  const activeNode = useMemo(() => {
+    if (!doc) return null
+    return (
+      doc.topology.nodes.find((node) => node.id === ui.selectedNodeId) ??
+      doc.topology.nodes[0] ??
+      null
+    )
+  }, [doc, ui.selectedNodeId])
+
+  const editableNodes = useMemo(() => {
+    if (!doc) return []
+    return doc.topology.nodes.filter((node) => isNodeEditable(doc, node, ui.mode))
+  }, [doc, ui.mode])
+
+  if (!doc || !activeNode) return null
+
+  const view = resolveNodeConfig(doc, activeNode, ui.mode)
+  const editable = view.config !== null
+  const eqConfigId = view.kind === "eq" ? view.configId : null
+  const vbassConfigId = view.kind === "vbass" ? view.configId : null
+  const eqConfig = view.kind === "eq" ? view.config : null
+  const baselineView = baseline
+    ? resolveBaselineNodeConfig(baseline, activeNode.id, ui.mode, view.configId)
+    : ({ kind: "none", configId: null, config: null } as const)
+  const baselineEq = baselineView.kind === "eq" ? baselineView.config : null
+  const baselineVBass = baselineView.kind === "vbass" ? baselineView.config : null
+  const vbassValue =
+    view.kind === "vbass" ? (ui.compare === "A" && !isViewingHistory ? (baselineVBass ?? view.config) : view.config) : null
+  const readOnly = ui.compare === "A" || isViewingHistory
+  const viewConfig = isViewingHistory ? eqConfig : eqConfig && readOnly && baselineEq ? baselineEq : eqConfig
+  const referenceConfig = isViewingHistory ? baselineEq : readOnly ? eqConfig : baselineEq
+  const meta = nodeMetaFor(activeNode)
+  const label = nodeLabel(activeNode)
+  const shared = isSharedNode(activeNode, doc.modes)
+  const nodeDiffs = diffs.filter((diff) => diff.nodeId === activeNode.id)
+  const changeRows = nodeDiffs.reduce((sum, diff) => sum + diff.rows.length, 0)
+  const hasBaseline = view.kind === "vbass" ? Boolean(baselineVBass) : Boolean(baselineEq)
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-background">
+      {/* Editor header */}
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/45 px-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <div
+            className={cn(
+              "flex size-7 shrink-0 items-center justify-center rounded-md border",
+              editable
+                ? "border-primary/25 bg-primary/10 text-primary"
+                : "border-border bg-muted text-muted-foreground"
+            )}
+          >
+            {editable ? (
+              <SlidersHorizontalIcon className="size-3.5" />
+            ) : (
+              <LockIcon className="size-3.5" />
+            )}
+          </div>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate text-[13px] font-semibold tracking-tight text-foreground" title={activeNode.id}>
+              {label}
+            </span>
+            <span className="hidden truncate text-[11px] text-muted-foreground md:inline">
+              {meta.role}
+            </span>
+          </div>
+          <Separator orientation="vertical" className="mx-0.5 h-4" />
+          {shared ? (
+            <Badge variant="amber" title={t("eq.sharedBadgeTitle")}>
+              <Link2Icon />
+              {t("eq.sharedBadge")}
+            </Badge>
+          ) : null}
+          {readOnly && !isViewingHistory ? <Badge variant="outline">{t("eq.baselineBadge")}</Badge> : null}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {editable ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={readOnly || !hasBaseline || changeRows === 0}
+                  onClick={() => resetNodeToInitial(activeNode.id)}
+                >
+                  <RotateCcwIcon data-icon="inline-start" />
+                  {t("eq.resetInitial")}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {baselineKind === "firmware"
+                  ? t("eq.resetInitialTooltip")
+                  : t("eq.resetInitialSnapshotTooltip")}
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Editor body */}
+      <HistoryViewGuard>
+      {view.kind === "vbass" ? (
+        vbassValue && vbassConfigId ? (
+          <VBassEditor configId={vbassConfigId} label={label} readOnly={readOnly} value={vbassValue} />
+        ) : (
+          <div className="eq-surface flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-5 studio-scroll">
+            <Empty className="max-w-lg border-border/80 bg-card/40">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <LockIcon />
+                </EmptyMedia>
+                <EmptyTitle>{label}</EmptyTitle>
+                <EmptyDescription>{t("eq.noVBassConfig")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </div>
+        )
+      ) : view.kind === "eq" && viewConfig && eqConfigId ? (
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <EqGraph
+              configId={eqConfigId}
+              config={viewConfig}
+              baselineConfig={referenceConfig}
+              selectedBandIndex={ui.selectedBandIndex}
+              readOnly={readOnly}
+              showReference={ui.showReference}
+            />
+            {viewConfig.bands.length ? (
+              <div data-band-selector="true" className="@container shrink-0 border-t border-border/70 bg-card/35 px-3 py-2">
+                <BandSelector config={viewConfig} baselineConfig={isViewingHistory ? baselineEq : readOnly ? viewConfig : baselineEq} selectedBandIndex={ui.selectedBandIndex} />
+              </div>
+            ) : null}
+          </div>
+          <BandInspector
+            configId={eqConfigId}
+            config={viewConfig}
+            baselineConfig={readOnly ? viewConfig : baselineEq}
+            selectedBandIndex={ui.selectedBandIndex}
+            readOnly={readOnly}
+          />
+        </div>
+      ) : (
+        <div className="eq-surface flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-5 studio-scroll">
+          <Empty className="max-w-lg border-border/80 bg-card/40">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <LockIcon />
+              </EmptyMedia>
+              <EmptyTitle>{label}</EmptyTitle>
+              <EmptyDescription>{t("eq.noEditableConfig")}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent className="max-w-lg gap-3">
+              <div className="flex w-full flex-col gap-1.5 text-left">
+                {doc.modes.map((mode) => (
+                  <ConfigRefRow
+                    key={mode}
+                    label={t("eq.modeConfigRef", { mode: modeLabel(mode) })}
+                    configId={activeNode.config[mode]}
+                  />
+                ))}
+              </div>
+              {editableNodes.length > 0 ? (
+                <div className="flex flex-col items-center gap-1.5 pt-1">
+                  <span className="text-[10px] tracking-wide text-muted-foreground">
+                    {t("eq.chooseEditableNode")}
+                  </span>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {editableNodes.map((node) => (
+                      <Button
+                        key={node.id}
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => selectNode(node.id)}
+                      >
+                        {nodeLabel(node)}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">{t("eq.noEditableNodes")}</p>
+              )}
+            </EmptyContent>
+          </Empty>
+        </div>
+      )}
+      </HistoryViewGuard>
+    </div>
+  )
+}

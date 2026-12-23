@@ -1,0 +1,761 @@
+import { create } from "zustand"
+import { produce, type Draft } from "immer"
+
+import { t, type LocalizedMessage } from "@/i18n"
+import { getBackend } from "@/lib/backend"
+import { createDemoProject } from "@/lib/demo"
+import {
+  emptyConnection,
+  routeProbeResult,
+  type HardwareConnection,
+} from "@/lib/hardware"
+import { canProbeConnection } from "@/lib/device-guard"
+import { computeLayout, mergePositions } from "@/lib/layout"
+import { resolveNodeConfig } from "@/lib/nodes"
+import type { SnapshotSummary } from "@/lib/snapshots"
+import type {
+  BaselineKind,
+  CompareMode,
+  EqConfig,
+  SoundFlashBuild,
+  HardwareDialogMode,
+  HardwareTask,
+  LastPreview,
+  Point,
+  PreviewPending,
+  StudioDocument,
+  UiState,
+  ViewedSnapshot,
+  UnsavedIntent,
+  VBassConfig,
+} from "@/lib/types"
+import { clamp } from "@/lib/utils"
+import { isValidVBassValue } from "@/lib/vbass"
+
+const HISTORY_LIMIT = 100
+const READY_TASK: LocalizedMessage = { key: "status.ready" }
+
+/** Structural equality for plain JSON values (config values / Documents). */
+export function jsonEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+    return a.every((item, index) => jsonEqual(item, b[index]))
+  }
+  const keysA = Object.keys(a as Record<string, unknown>)
+  const keysB = Object.keys(b as Record<string, unknown>)
+  if (keysA.length !== keysB.length) return false
+  for (const key of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(b, key)) return false
+    if (!jsonEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])) return false
+  }
+  return true
+}
+
+export interface LoadDocumentOptions {
+  baselineKind: BaselineKind
+  baseline?: StudioDocument
+  sourcePath?: string | null
+  projectPath?: string | null
+  baselinePath?: string | null
+}
+
+export interface StudioState {
+  document: StudioDocument | null
+  baseline: StudioDocument | null
+  saved: StudioDocument | null
+  baselineKind: BaselineKind | null
+  /** Path of the imported source firmware stream (needed for save_stream). */
+  sourcePath: string | null
+  /** Path of the matching 2 MiB full baseline image (needed for flashing). */
+  baselinePath: string | null
+  /** Path of the current user-selected .json project (Tauri only). */
+  projectPath: string | null
+  isDemo: boolean
+  past: StudioDocument[]
+  future: StudioDocument[]
+  pending: StudioDocument | null
+  ui: UiState
+  lastPreview: LastPreview | null
+  previewRunning: boolean
+  previewPending: PreviewPending | null
+  task: LocalizedMessage
+  error: string | null
+  unsavedIntent: UnsavedIntent | null
+  connection: HardwareConnection
+  hardwareTask: HardwareTask | null
+  soundFlashBuild: SoundFlashBuild | null
+  snapshots: SnapshotSummary[]
+  viewingSnapshot: ViewedSnapshot | null
+
+  loadDocument: (document: StudioDocument, options: LoadDocumentOptions) => void
+  loadDemo: () => void
+  closeProject: () => void
+
+  renameProject: (name: string) => void
+  undo: () => void
+  redo: () => void
+  beginEdit: () => void
+  liveUpdateConfig: (configId: string, updater: (config: Draft<EqConfig>) => void) => void
+  commitEdit: () => void
+  cancelEdit: () => void
+  applyConfigEdit: (configId: string, updater: (config: Draft<EqConfig>) => void) => void
+  resetNodeToInitial: (nodeId: string) => void
+  resetAllToBaseline: () => void
+  setVBassField: (configId: string, field: keyof VBassConfig, value: number) => void
+
+  setMode: (mode: string) => void
+  setCompare: (compare: CompareMode) => void
+  selectNode: (nodeId: string) => void
+  selectBand: (index: number) => void
+  setSplitRatio: (ratio: number) => void
+  updateNodePosition: (nodeId: string, position: Point) => void
+  resetLayout: () => void
+  setShowReference: (show: boolean) => void
+  setModSheetOpen: (open: boolean) => void
+  openHardwareDialog: (mode: Exclude<HardwareDialogMode, null>) => void
+  closeHardwareDialog: () => void
+  startPreview: (pending: PreviewPending) => void
+  finishPreview: (preview: LastPreview) => void
+  closePreviewNotice: () => void
+  openUnsaved: (intent: UnsavedIntent) => void
+  closeUnsaved: () => void
+
+  markSaved: (document: StudioDocument, projectPath?: string | null) => void
+  markExport: () => void
+  probeConnection: () => Promise<void>
+  setHardwareTask: (task: HardwareTask | null) => void
+  patchHardwareTask: (patch: Partial<HardwareTask>) => void
+  setSoundFlashBuild: (build: SoundFlashBuild | null) => void
+  setSnapshots: (items: SnapshotSummary[]) => void
+  setViewingSnapshot: (v: ViewedSnapshot | null) => void
+  clearViewingSnapshot: () => void
+  setSnapshotDrawerOpen: (open: boolean) => void
+  replaceWorkspaceWithLoaded: (loaded: {
+    document: StudioDocument
+    baselineDocument: StudioDocument | null
+    sourcePath: string
+    baselinePath: string
+  }) => void
+  setFirmwareBaseline: (baselinePath: string | null, sourcePath?: string | null) => void
+  setTask: (task: LocalizedMessage) => void
+  setError: (error: string | null) => void
+  clearError: () => void
+}
+
+const initialUi: UiState = {
+  selectedNodeId: null,
+  selectedBandIndex: 0,
+  mode: "standard",
+  compare: "B",
+  splitRatio: 0.65,
+  nodePositions: {},
+  showReference: true,
+  modSheetOpen: false,
+  snapshotDrawerOpen: false,
+  hardwareDialog: null,
+  previewNoticeOpen: false,
+}
+
+function pickInitialSelection(doc: StudioDocument, mode: string) {
+  const editable = doc.topology.nodes.filter(
+    (node) => resolveNodeConfig(doc, node, mode).config !== null
+  )
+  const eqFirst = editable.find((node) => resolveNodeConfig(doc, node, mode).kind === "eq")
+  return (eqFirst ?? editable[0] ?? doc.topology.nodes[0])?.id ?? null
+}
+
+function candidateModeSafe(doc: StudioDocument, mode: string) {
+  return doc.modes.includes(mode) ? mode : doc.modes[0]
+}
+
+function loadedState(document: StudioDocument, options: LoadDocumentOptions) {
+  const mode = candidateModeSafe(document, "standard")
+  const positions = computeLayout(document)
+  return {
+    document,
+    baseline: options.baseline ?? document,
+    saved: document,
+    baselineKind: options.baselineKind,
+    sourcePath: options.sourcePath ?? null,
+    baselinePath: options.baselinePath ?? null,
+    projectPath: options.projectPath ?? null,
+    isDemo: options.baselineKind === "demo",
+    past: [] as StudioDocument[],
+    future: [] as StudioDocument[],
+    pending: null as StudioDocument | null,
+    lastPreview: null as LastPreview | null,
+    previewRunning: false,
+    previewPending: null as PreviewPending | null,
+    task: READY_TASK,
+    error: null as string | null,
+    unsavedIntent: null as UnsavedIntent | null,
+    ui: {
+      ...initialUi,
+      mode,
+      selectedNodeId: pickInitialSelection(document, mode),
+      selectedBandIndex: 0,
+      nodePositions: positions,
+    },
+    hardwareTask: null as HardwareTask | null,
+    soundFlashBuild: null as SoundFlashBuild | null,
+    snapshots: [] as SnapshotSummary[],
+    viewingSnapshot: null as ViewedSnapshot | null,
+  }
+}
+
+export const useStudioStore = create<StudioState>()((set, get) => ({
+  document: null,
+  baseline: null,
+  saved: null,
+  baselineKind: null,
+  sourcePath: null,
+  baselinePath: null,
+  projectPath: null,
+  isDemo: false,
+  past: [],
+  future: [],
+  pending: null,
+  ui: { ...initialUi },
+  lastPreview: null,
+  previewRunning: false,
+  previewPending: null,
+  task: READY_TASK,
+  error: null,
+  unsavedIntent: null,
+  connection: emptyConnection(getBackend().runtime === "browser" ? "browser" : "idle"),
+  hardwareTask: null,
+  soundFlashBuild: null,
+  snapshots: [],
+  viewingSnapshot: null,
+
+  loadDocument: (document, options) => {
+    set({ ...loadedState(document, options), snapshots: get().snapshots })
+  },
+
+  loadDemo: () => {
+    const { document, baseline } = createDemoProject()
+    set({ ...loadedState(document, { baselineKind: "demo", baseline }), snapshots: get().snapshots })
+  },
+
+  closeProject: () => {
+    set({
+      document: null,
+      baseline: null,
+      saved: null,
+      baselineKind: null,
+      sourcePath: null,
+      baselinePath: null,
+      projectPath: null,
+      isDemo: false,
+      past: [],
+      future: [],
+      pending: null,
+      ui: { ...initialUi },
+      lastPreview: null,
+      previewRunning: false,
+      previewPending: null,
+      task: READY_TASK,
+      error: null,
+      unsavedIntent: null,
+      hardwareTask: null,
+      soundFlashBuild: null,
+      viewingSnapshot: null,
+    })
+  },
+
+  renameProject: (name) => {
+    const trimmed = name.trim()
+    const state = get()
+    if (!state.document || state.viewingSnapshot || !trimmed) return
+    const base = state.pending ?? state.document
+    const next = produce(base, (draft) => {
+      draft.name = trimmed
+    })
+    if (next === base) return
+    set({
+      document: next,
+      pending: null,
+      past: [...state.past, base].slice(-HISTORY_LIMIT),
+      future: [],
+    })
+  },
+
+  undo: () => {
+    const state = get()
+    if (!state.document || state.viewingSnapshot || state.pending || state.past.length === 0) return
+    const previous = state.past[state.past.length - 1]
+    set({
+      document: previous,
+      past: state.past.slice(0, -1),
+      future: [state.document, ...state.future].slice(0, HISTORY_LIMIT),
+    })
+  },
+
+  redo: () => {
+    const state = get()
+    if (!state.document || state.viewingSnapshot || state.pending || state.future.length === 0) return
+    const next = state.future[0]
+    set({
+      document: next,
+      past: [...state.past, state.document].slice(-HISTORY_LIMIT),
+      future: state.future.slice(1),
+    })
+  },
+
+  beginEdit: () => {
+    const state = get()
+    if (!state.document || state.viewingSnapshot || state.ui.compare === "A" || state.pending) return
+    set({ pending: state.document })
+  },
+
+  liveUpdateConfig: (configId, updater) => {
+    const state = get()
+    if (!state.document || state.viewingSnapshot || state.ui.compare === "A") return
+    if (!state.document.configs[configId]) return
+    const base = state.pending ?? state.document
+    const next = produce(base, (draft) => {
+      const entry = draft.configs[configId]
+      if (entry && entry.kind === "eq") updater(entry.value)
+    })
+    if (next === base) return
+    set({ document: next, pending: base })
+  },
+
+  commitEdit: () => {
+    const state = get()
+    if (!state.pending) return
+    if (state.document && state.document !== state.pending) {
+      set({
+        past: [...state.past, state.pending].slice(-HISTORY_LIMIT),
+        future: [],
+        pending: null,
+      })
+    } else {
+      set({ pending: null })
+    }
+  },
+
+  cancelEdit: () => {
+    const state = get()
+    if (!state.pending) return
+    set({ document: state.pending, pending: null })
+  },
+
+  applyConfigEdit: (configId, updater) => {
+    const state = get()
+    if (!state.document || state.viewingSnapshot || state.ui.compare === "A") return
+    if (!state.document.configs[configId]) return
+    const base = state.pending ?? state.document
+    const next = produce(base, (draft) => {
+      const entry = draft.configs[configId]
+      if (entry && entry.kind === "eq") updater(entry.value)
+    })
+    if (next === base) return
+    set({
+      document: next,
+      pending: null,
+      past: [...state.past, base].slice(-HISTORY_LIMIT),
+      future: [],
+    })
+  },
+
+  resetNodeToInitial: (nodeId) => {
+    const state = get()
+    const doc = state.document
+    const baseline = state.baseline
+    if (!doc || !baseline || state.viewingSnapshot || state.pending || state.ui.compare === "A") return
+    const node = doc.topology.nodes.find((item) => item.id === nodeId)
+    const baseNode = baseline.topology.nodes.find((item) => item.id === nodeId)
+    if (!node || !baseNode) {
+      state.setError(t("eq.resetInitialInvalid"))
+      return
+    }
+    const cids = [
+      ...new Set(
+        Object.values(node.config).filter((cid): cid is string => typeof cid === "string" && cid.length > 0)
+      ),
+    ]
+    if (cids.length === 0) return
+    // All-or-nothing precheck: never partially restore a node when any referenced config
+    // is missing or incompatible with the session baseline.
+    for (const cid of cids) {
+      const curEntry = doc.configs[cid]
+      const baseEntry = baseline.configs[cid]
+      const kindOk = curEntry && baseEntry && curEntry.kind === baseEntry.kind
+      const eqLenOk =
+        kindOk && curEntry.kind === "eq" && baseEntry?.kind === "eq"
+          ? curEntry.value.bands.length === baseEntry.value.bands.length
+          : true
+      if (!kindOk || !eqLenOk) {
+        state.setError(t("eq.resetInitialInvalid"))
+        return
+      }
+    }
+    const next = produce(doc, (draft) => {
+      for (const cid of cids) {
+        const target = draft.configs[cid]
+        const baseEntry = baseline.configs[cid]
+        if (!target || !baseEntry) continue
+        if (!jsonEqual(target.value, baseEntry.value)) {
+          target.value = JSON.parse(JSON.stringify(baseEntry.value)) as typeof target.value
+        }
+      }
+    })
+    if (next === doc) return
+    set({
+      document: next,
+      pending: null,
+      past: [...state.past, doc].slice(-HISTORY_LIMIT),
+      future: [],
+      error: null,
+    })
+  },
+
+  resetAllToBaseline: () => {
+    const state = get()
+    const doc = state.document
+    const baseline = state.baseline
+    if (!doc || !baseline || state.viewingSnapshot || state.pending || state.ui.compare === "A") return
+    const next = produce(doc, (draft) => {
+      for (const [cid, baseEntry] of Object.entries(baseline.configs)) {
+        const target = draft.configs[cid]
+        if (!target || target.kind !== baseEntry.kind) continue
+        target.value = JSON.parse(JSON.stringify(baseEntry.value)) as typeof target.value
+      }
+    })
+    if (next === doc) return
+    set({
+      document: next,
+      past: [...state.past, doc].slice(-HISTORY_LIMIT),
+      future: [],
+    })
+  },
+
+  setVBassField: (configId, field, value) => {
+    const state = get()
+    const doc = state.document
+    if (!doc || state.viewingSnapshot || state.pending || state.ui.compare === "A") return
+    const entry = doc.configs[configId]
+    if (!entry || entry.kind !== "vbass" || !isValidVBassValue(field, value)) return
+    if (entry.value[field] === value) return
+    const next = produce(doc, (draft) => {
+      const target = draft.configs[configId]
+      if (target && target.kind === "vbass") target.value[field] = value
+    })
+    set({ document: next, past: [...state.past, doc].slice(-HISTORY_LIMIT), future: [] })
+  },
+
+  setMode: (mode) => {
+    const state = get()
+    if (!state.document || !state.document.modes.includes(mode)) return
+    const last = state.lastPreview
+    set({
+      ui: { ...state.ui, mode },
+      lastPreview:
+        last && !last.stale
+          ? { ...last, stale: true, staleReason: null }
+          : last,
+    })
+  },
+
+  setCompare: (compare) => {
+    set((state) => ({ ui: { ...state.ui, compare } }))
+  },
+
+  selectNode: (nodeId) => {
+    const state = get()
+    if (!state.document) return
+    const node = state.document.topology.nodes.find((item) => item.id === nodeId)
+    if (!node) return
+    if (state.ui.selectedNodeId === nodeId) return
+    set({
+      ui: {
+        ...state.ui,
+        selectedNodeId: nodeId,
+        selectedBandIndex: 0,
+      },
+    })
+  },
+
+  selectBand: (index) => {
+    const state = get()
+    const doc = state.document
+    if (!doc || !state.ui.selectedNodeId) return
+    const node = doc.topology.nodes.find((item) => item.id === state.ui.selectedNodeId)
+    if (!node) return
+    const view = resolveNodeConfig(doc, node, state.ui.mode)
+    if (view.kind !== "eq" || !view.config) return
+    const clamped = clamp(Math.round(index), 0, Math.max(0, view.config.bands.length - 1))
+    set({ ui: { ...state.ui, selectedBandIndex: clamped } })
+  },
+
+  setSplitRatio: (ratio) => {
+    set((state) => ({
+      ui: { ...state.ui, splitRatio: clamp(ratio, 0.3, 0.8) },
+    }))
+  },
+
+  updateNodePosition: (nodeId, position) => {
+    const state = get()
+    if (!state.document) return
+    if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) return
+    set({
+      ui: {
+        ...state.ui,
+        nodePositions: {
+          ...state.ui.nodePositions,
+          [nodeId]: { x: Math.round(position.x), y: Math.round(position.y) },
+        },
+      },
+    })
+  },
+
+  resetLayout: () => {
+    const state = get()
+    if (!state.document) return
+    set({
+      ui: {
+        ...state.ui,
+        nodePositions: computeLayout(state.document),
+      },
+    })
+  },
+
+  setShowReference: (show) => {
+    set((state) => ({ ui: { ...state.ui, showReference: show } }))
+  },
+
+  setModSheetOpen: (open) => {
+    set((state) => ({ ui: { ...state.ui, modSheetOpen: open } }))
+  },
+
+  openHardwareDialog: (mode) => {
+    set((state) => ({ ui: { ...state.ui, hardwareDialog: mode } }))
+  },
+
+  closeHardwareDialog: () => {
+    set((state) => ({ ui: { ...state.ui, hardwareDialog: null } }))
+  },
+
+  startPreview: (pending) => {
+    const state = get()
+    set({
+      previewRunning: true,
+      previewPending: pending,
+      lastPreview: null,
+      ui: { ...state.ui, previewNoticeOpen: true },
+      task: { key: "preview.task.submitting" },
+    })
+  },
+
+  finishPreview: (preview) => {
+    const state = get()
+    const stale = state.ui.mode !== preview.mode
+    const task: LocalizedMessage =
+      preview.status === "applied"
+        ? { key: "preview.task.applied" }
+        : preview.status === "partial"
+          ? { key: "preview.task.partial" }
+          : preview.status === "noop"
+            ? { key: "preview.task.noop" }
+            : { key: "preview.task.failed" }
+    set({
+      previewRunning: false,
+      previewPending: null,
+      lastPreview: {
+        ...preview,
+        stale,
+        staleReason: null,
+      },
+      task,
+    })
+  },
+
+  closePreviewNotice: () => {
+    set((state) => ({ ui: { ...state.ui, previewNoticeOpen: false } }))
+  },
+
+  openUnsaved: (intent) => {
+    set({ unsavedIntent: intent })
+  },
+
+  closeUnsaved: () => {
+    set({ unsavedIntent: null })
+  },
+
+  markSaved: (document, projectPath) => {
+    set((state) => ({
+      saved: document,
+      projectPath: projectPath === undefined ? state.projectPath : projectPath,
+      task: { key: "store.savedJson" },
+      error: null,
+      unsavedIntent: null,
+    }))
+  },
+
+  markExport: () => {
+    const state = get()
+    if (!state.document) return
+    set({
+      saved: state.document,
+      task: { key: "store.exportedJson" },
+      error: null,
+    })
+  },
+
+  probeConnection: async () => {
+    const state = get()
+    if (
+      !canProbeConnection({
+        connectionPhase: state.connection.phase,
+        previewRunning: state.previewRunning,
+        hardwareTask: state.hardwareTask,
+      })
+    ) {
+      return
+    }
+    const backend = getBackend()
+    if (backend.runtime === "browser") {
+      set({ connection: emptyConnection("browser") })
+      return
+    }
+    set({ connection: emptyConnection("probing") })
+    const response = await backend.request<unknown>("probe_speaker", {})
+    if (!response.ok) {
+      set({
+        connection: {
+          phase: "error",
+          ports: [],
+          info: null,
+          error: response.error ?? t("store.error.probeFailed"),
+        },
+      })
+      return
+    }
+    set({ connection: routeProbeResult(response.data) })
+  },
+
+  setHardwareTask: (task) => {
+    set({ hardwareTask: task })
+  },
+
+  patchHardwareTask: (patch) => {
+    const current = get().hardwareTask
+    if (!current) return
+    set({ hardwareTask: { ...current, ...patch } })
+  },
+
+  setSoundFlashBuild: (build) => {
+    set({ soundFlashBuild: build })
+  },
+
+  setSnapshots: (items) => {
+    set({ snapshots: items })
+  },
+
+  setViewingSnapshot: (v) => {
+    set((state) => {
+      let selectedNodeId = state.ui.selectedNodeId
+      if (v) {
+        const exists = v.document.topology.nodes.some((n) => n.id === selectedNodeId)
+        if (!exists) selectedNodeId = pickInitialSelection(v.document, state.ui.mode)
+      }
+      return {
+        viewingSnapshot: v,
+        ui: selectedNodeId !== state.ui.selectedNodeId ? { ...state.ui, selectedNodeId } : state.ui,
+      }
+    })
+  },
+
+  clearViewingSnapshot: () => {
+    set({ viewingSnapshot: null })
+  },
+
+  setSnapshotDrawerOpen: (open) => {
+    set((state) => ({ ui: { ...state.ui, snapshotDrawerOpen: open } }))
+  },
+
+  replaceWorkspaceWithLoaded: (loaded) => {
+    const prev = get()
+    const prevDoc = prev.document
+    const base = loadedState(loaded.document, {
+      baselineKind: "firmware",
+      baseline: loaded.baselineDocument ?? loaded.document,
+      sourcePath: loaded.sourcePath,
+      baselinePath: loaded.baselinePath,
+      projectPath: null,
+    })
+    const selectedStillValid =
+      prev.ui.selectedNodeId &&
+      loaded.document.topology.nodes.some((n) => n.id === prev.ui.selectedNodeId)
+    set({
+      ...base,
+      saved: loaded.document,
+      snapshots: prev.snapshots,
+      viewingSnapshot: null,
+      // Keep previous workspace reachable via a single Ctrl+Z.
+      past: prevDoc ? [...prev.past, prevDoc].slice(-HISTORY_LIMIT) : prev.past,
+      future: [],
+      ui: {
+        ...base.ui,
+        mode: candidateModeSafe(loaded.document, prev.ui.mode),
+        selectedNodeId: selectedStillValid ? prev.ui.selectedNodeId : base.ui.selectedNodeId,
+        nodePositions: prev.ui.nodePositions,
+      },
+    })
+  },
+
+  setFirmwareBaseline: (baselinePath, sourcePath) => {
+    set((state) => ({
+      baselinePath,
+      sourcePath: sourcePath === undefined ? state.sourcePath : sourcePath,
+    }))
+  },
+
+  setTask: (task) => set({ task }),
+
+  setError: (error) => set({ error, task: error ? READY_TASK : get().task }),
+
+  clearError: () => {
+    if (get().error !== null) set({ error: null })
+  },
+}))
+
+/* ---------- Selectors (pure helpers used with useStudioStore) ---------- */
+
+let dirtyMemo: { doc: StudioDocument; saved: StudioDocument; value: boolean } | null = null
+
+export function selectIsDirty(state: StudioState) {
+  if (!state.document || !state.saved) return false
+  if (dirtyMemo && dirtyMemo.doc === state.document && dirtyMemo.saved === state.saved) {
+    return dirtyMemo.value
+  }
+  // Value semantics: restoring every config back to the saved values clears dirty
+  // even when Immer produced new object references.
+  const value = !jsonEqual(state.document, state.saved)
+  dirtyMemo = { doc: state.document, saved: state.saved, value }
+  return value
+}
+
+export function selectCanUndo(state: StudioState) {
+  return !state.viewingSnapshot && state.past.length > 0 && state.document !== null
+}
+
+export function selectCanRedo(state: StudioState) {
+  return !state.viewingSnapshot && state.future.length > 0 && state.document !== null
+}
+
+export function selectDisplayedDocument(state: StudioState): StudioDocument | null {
+  return state.viewingSnapshot ? state.viewingSnapshot.document : state.document
+}
+
+export function selectDisplayedBaseline(state: StudioState): StudioDocument | null {
+  return state.viewingSnapshot ? (state.viewingSnapshot.baselineDocument ?? state.baseline) : state.baseline
+}
+
+export function selectMergedPositions(state: StudioState): Record<string, Point> {
+  if (!state.document) return {}
+  return mergePositions(state.document, state.ui.nodePositions)
+}
