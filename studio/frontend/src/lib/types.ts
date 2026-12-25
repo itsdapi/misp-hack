@@ -260,6 +260,8 @@ export interface UiState {
   mode: string
   compare: CompareMode
   splitRatio: number
+  nodeRailWidth: number
+  nodeRailCollapsed: boolean
   nodePositions: Record<string, Point>
   showReference: boolean
   modSheetOpen: boolean

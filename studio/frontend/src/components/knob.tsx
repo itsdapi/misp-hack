@@ -217,14 +217,15 @@ export function Knob({
 
   const activeFrom = bipolar ? 0 : START_DEG
   const showActiveArc = Math.abs(angle - activeFrom) > 0.4
-  const ticks = [-135, -108, -81, -54, -27, 0, 27, 54, 81, 108, 135]
+  const accent = label === t("eq.global") ? "#f1c55a" : "#c77be0"
 
   return (
-    <div className={cn("flex min-w-0 flex-col items-center gap-0.5", disabled && "opacity-50")}>
+    <div className={cn("flex h-full w-[92px] min-w-[92px] flex-none flex-col items-center justify-center gap-0.5", disabled && "opacity-50")}>
       <Tooltip>
         <TooltipTrigger asChild>
           <div
             role="slider"
+            data-knob-dragging={dragging || undefined}
             tabIndex={disabled ? -1 : 0}
             aria-label={ariaLabel ?? label}
             aria-valuemin={min}
@@ -233,7 +234,7 @@ export function Knob({
             aria-valuetext={`${format(safeValue)}${unit ? ` ${unit}` : ""}`}
             aria-disabled={disabled || undefined}
             className={cn(
-              "relative touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/60",
+              "relative touch-none rounded-full outline-none select-none transition-[filter,box-shadow] duration-150 ease-out hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none",
               disabled ? "cursor-not-allowed" : dragging ? "cursor-grabbing" : "cursor-ns-resize"
             )}
             style={{ width: size, height: size }}
@@ -253,49 +254,27 @@ export function Knob({
               className="size-full overflow-visible"
               aria-hidden="true"
             >
-              {ticks.map((tickDeg) => {
-                const major = tickDeg === -135 || tickDeg === 0 || tickDeg === 135
-                const p0 = polar(36, 36, major ? 30.5 : 31.5, tickDeg)
-                const p1 = polar(36, 36, major ? 34 : 33.2, tickDeg)
-                return (
-                  <line
-                    key={tickDeg}
-                    x1={p0.x}
-                    y1={p0.y}
-                    x2={p1.x}
-                    y2={p1.y}
-                    stroke="var(--border)"
-                    strokeWidth={major ? 1.2 : 0.9}
-                    strokeLinecap="round"
-                  />
-                )
-              })}
               <path
                 d={arcPath(36, 36, 25, START_DEG, END_DEG)}
                 fill="none"
                 stroke="var(--border)"
-                strokeWidth={4}
-                strokeLinecap="round"
+                strokeWidth={1.6}
               />
               {showActiveArc && (
                 <path
                   d={arcPath(36, 36, 25, activeFrom, angle)}
                   fill="none"
-                  stroke="var(--primary)"
-                  strokeWidth={4}
-                  strokeLinecap="round"
+                  stroke={accent}
+                  strokeWidth={1.8}
                 />
               )}
-              <circle cx={36} cy={36} r={16.5} fill="var(--muted)" stroke="var(--border)" strokeWidth={1} />
-              <circle cx={36} cy={36} r={11.5} fill="none" stroke="var(--border)" strokeOpacity={0.55} strokeWidth={0.8} />
               <line
                 x1={polar(36, 36, 4, angle).x}
                 y1={polar(36, 36, 4, angle).y}
                 x2={polar(36, 36, 14.5, angle).x}
                 y2={polar(36, 36, 14.5, angle).y}
-                stroke={disabled ? "var(--muted-foreground)" : "var(--primary)"}
-                strokeWidth={2.2}
-                strokeLinecap="round"
+                stroke={disabled ? "var(--muted-foreground)" : accent}
+                strokeWidth={1.2}
               />
             </svg>
           </div>
@@ -335,7 +314,7 @@ export function Knob({
             disabled={disabled}
             title={t("knob.doubleClickEdit")}
             className={cn(
-              "inline-flex h-5 items-center gap-1 rounded-sm px-1.5 text-[11px] font-semibold tabular-nums transition-colors outline-none",
+              "inline-flex h-5 items-center gap-1 border border-border bg-[#151716] px-1.5 text-[10px] font-medium tabular-nums transition-[color,background-color,border-color,opacity] duration-150 ease-out hover:bg-accent active:brightness-110 outline-none motion-reduce:transition-none",
               "text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
               disabled && "pointer-events-none"
             )}
@@ -351,7 +330,7 @@ export function Knob({
         )}
       </div>
 
-      <div className="flex items-center gap-1 text-[10px] leading-none font-medium tracking-wide text-muted-foreground">
+      <div className="flex items-center gap-1 text-[9px] leading-none font-medium tracking-wide text-muted-foreground">
         <span>{label}</span>
         {modified ? (
           <span className="size-1.5 rounded-full bg-primary" aria-label={t("knob.modifiedAria")} />

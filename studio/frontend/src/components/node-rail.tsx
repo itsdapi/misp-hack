@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChevronRightIcon, LockIcon, SlidersHorizontalIcon } from "lucide-react"
+import { ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon, LockIcon } from "lucide-react"
 
 import { useI18n } from "@/i18n"
 import { isSharedNode, type NodeDiff } from "@/lib/diff"
 import { modeLabel } from "@/lib/types"
-import { isNodeEditable, nodeLabel, nodeMetaFor } from "@/lib/nodes"
+import { isNodeEditable, nodeLabel, nodeMetaFor, resolveNodeConfig } from "@/lib/nodes"
 import { cn } from "@/lib/utils"
 import { useStudioStore, selectDisplayedDocument } from "@/store/studio"
 import type { TopologyNode } from "@/lib/types"
@@ -15,10 +15,12 @@ interface RailItemProps {
   shared: boolean
   selected: boolean
   modifiedRows: number
+  collapsed: boolean
+  kind: "eq" | "vbass" | "readonly"
   onSelect: () => void
 }
 
-function RailItem({ node, editable, shared, selected, modifiedRows, onSelect }: RailItemProps) {
+function RailItem({ node, editable, shared, selected, modifiedRows, collapsed, kind, onSelect }: RailItemProps) {
   const { t } = useI18n()
   const meta = nodeMetaFor(node)
   return (
@@ -28,29 +30,27 @@ function RailItem({ node, editable, shared, selected, modifiedRows, onSelect }: 
       title={node.protocolName || node.id}
       onClick={onSelect}
       className={cn(
-        "group flex w-full items-start gap-2 rounded-md border px-1.5 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "group relative flex h-[42px] w-full items-center gap-2 border-l-2 px-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         selected
-          ? "border-primary/30 bg-primary/10"
-          : "border-transparent hover:border-border/70 hover:bg-accent/55"
+          ? "border-l-primary bg-[#1b1d1d]"
+          : "border-l-transparent hover:bg-accent/55"
       )}
     >
       <span
         className={cn(
-          "mt-px flex size-6 shrink-0 items-center justify-center rounded",
+          "flex size-[23px] shrink-0 items-center justify-center",
           selected
-            ? "bg-primary/15 text-primary"
-            : editable
-              ? "bg-secondary text-foreground/75"
-              : "bg-muted text-muted-foreground/70"
+            ? "text-primary"
+            : editable ? "text-foreground/75" : "text-muted-foreground/70"
         )}
       >
-        {editable ? (
-          <SlidersHorizontalIcon className="size-3" />
-        ) : (
+        {kind === "readonly" ? (
           <LockIcon className="size-3" />
+        ) : (
+          <span className="font-mono text-[8px] font-semibold">{kind === "vbass" ? "VB" : "EQ"}</span>
         )}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {!collapsed ? <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-1.5">
           <span
             className={cn(
@@ -60,12 +60,6 @@ function RailItem({ node, editable, shared, selected, modifiedRows, onSelect }: 
           >
             {nodeLabel(node)}
           </span>
-          {modifiedRows > 0 ? (
-            <span
-              className="size-1.5 shrink-0 rounded-full bg-primary"
-              title={t("rail.modifiedRowsTitle", { count: modifiedRows })}
-            />
-          ) : null}
         </span>
         <span className="flex w-full items-center gap-1 text-[9.5px] leading-tight text-muted-foreground">
           <span className="truncate">{meta.role}</span>
@@ -82,7 +76,8 @@ function RailItem({ node, editable, shared, selected, modifiedRows, onSelect }: 
             </span>
           ) : null}
         </span>
-      </span>
+      </span> : null}
+      {modifiedRows > 0 ? <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" title={t("rail.modifiedRowsTitle", { count: modifiedRows })} aria-label={t("rail.modifiedRowsTitle", { count: modifiedRows })} /> : null}
     </button>
   )
 }
@@ -93,6 +88,9 @@ export function NodeRail({ diffs }: { diffs: NodeDiff[] }) {
   const ui = useStudioStore((state) => state.ui)
   const selectNode = useStudioStore((state) => state.selectNode)
   const [readOnlyOpen, setReadOnlyOpen] = useState(false)
+  const collapsed = useStudioStore((state) => state.ui.nodeRailCollapsed)
+  const setCollapsed = useStudioStore((state) => state.setNodeRailCollapsed)
+  const railWidth = useStudioStore((state) => state.ui.nodeRailWidth)
 
   const groups = useMemo(() => {
     if (!doc) return { editable: [] as TopologyNode[], readOnly: [] as TopologyNode[] }
@@ -122,14 +120,14 @@ export function NodeRail({ diffs }: { diffs: NodeDiff[] }) {
     diffs.reduce((sum, diff) => (diff.nodeId === nodeId ? sum + diff.rows.length : sum), 0)
 
   return (
-    <aside className="flex w-[188px] shrink-0 flex-col border-r border-border bg-card/45">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-border/70 px-2.5">
-        <span className="text-[10px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
-          {t("rail.nodes")}
-        </span>
+    <aside style={{ width: collapsed ? 46 : railWidth }} className="flex shrink-0 flex-col border-r border-border bg-[#0e1010]">
+      <div className="flex h-[42px] shrink-0 items-center justify-between border-b border-border/70 px-2">
+        {!collapsed ? <span className="text-[9px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">{t("rail.nodes")}</span> : null}
+        <button type="button" aria-label={collapsed ? `${t("rail.nodes")} — 展开` : `${t("rail.nodes")} — 折叠`} title={collapsed ? "展开处理链" : "折叠处理链"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} className="ml-auto rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground">{collapsed ? <ChevronsRightIcon className="size-3.5" /> : <ChevronsLeftIcon className="size-3.5" />}</button>
       </div>
 
-      <div className="studio-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5">
+      <div className={cn("studio-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto", collapsed ? "p-1" : "p-1.5")}>
+        {!collapsed ? <>
         <div className="px-1 pt-0.5 pb-1 text-[9.5px] tracking-wide text-muted-foreground/75">
           {modeLabel(ui.mode)}
         </div>
@@ -146,12 +144,16 @@ export function NodeRail({ diffs }: { diffs: NodeDiff[] }) {
               shared={isSharedNode(node, doc.modes)}
               selected={node.id === ui.selectedNodeId}
               modifiedRows={rowsFor(node.id)}
+              collapsed={collapsed}
+              kind={resolveNodeConfig(doc, node, ui.mode).kind}
               onSelect={() => selectNode(node.id)}
             />
           ))
         )}
 
-        {groups.readOnly.length > 0 ? (
+        </> : groups.editable.map((node) => <RailItem key={node.id} node={node} editable shared={isSharedNode(node, doc.modes)} selected={node.id === ui.selectedNodeId} modifiedRows={rowsFor(node.id)} collapsed kind={resolveNodeConfig(doc, node, ui.mode).kind} onSelect={() => selectNode(node.id)} />)}
+        {collapsed && groups.readOnly.length > 0 ? <div className="mt-1 border-t border-border pt-1"><button type="button" aria-label={t("rail.readOnlyNodes", { count: groups.readOnly.length })} title={t("rail.readOnlyNodes", { count: groups.readOnly.length })} aria-expanded={readOnlyOpen} onClick={() => setReadOnlyOpen((open) => !open)} className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent"><LockIcon className="size-3.5" /></button>{readOnlyOpen && groups.readOnly.map((node) => <RailItem key={node.id} node={node} editable={false} shared={false} selected={node.id === ui.selectedNodeId} modifiedRows={rowsFor(node.id)} collapsed kind="readonly" onSelect={() => selectNode(node.id)} />)}</div> : null}
+        {!collapsed && groups.readOnly.length > 0 ? (
           <div className="mt-2 border-t border-border/60 pt-1.5">
             <button
               type="button"
@@ -174,6 +176,8 @@ export function NodeRail({ diffs }: { diffs: NodeDiff[] }) {
                     shared={false}
                     selected={node.id === ui.selectedNodeId}
                     modifiedRows={rowsFor(node.id)}
+                    collapsed={collapsed}
+                    kind="readonly"
                     onSelect={() => selectNode(node.id)}
                   />
                 ))}

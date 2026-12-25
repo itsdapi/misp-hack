@@ -300,6 +300,27 @@ These are decoded and can be edited, but in stock they are bypassed:
 - `VBassMedia`: `is_bypass = 1`, ratio 35, boost 0, fc 50 Hz, keep low freq 1.
 - `MDRC1Media` / `MDRC2Media`: `is_bypass = 1`, 2-way crossover 100 Hz / 1000 Hz, order 2.
 
+## Measured EQ filter semantics
+
+Acoustic sweep measurements (ECM8000; two-run averaged; baseline/test differential response) confirmed the runtime EQ behavior at **44.1 kHz**:
+
+| `iir_type` | Confirmed behavior |
+|---:|---|
+| 0 | RBJ high-pass; `q` is a true Q; `gain` is ignored |
+| 1 | RBJ low-pass; `q` is a true Q; `gain` is ignored |
+| 2 | RBJ peaking/bell; `q` is a true Q |
+| 3 | RBJ high shelf; the `q` field stores shelf slope **S**, not Q |
+| 4 | RBJ low shelf; the `q` field stores shelf slope **S**, not Q |
+| 5 | RBJ high shelf; `q` is a true Q |
+| 6 | RBJ low shelf; `q` is a true Q |
+| 7 | Advanced high-pass; `gain` stores filter order (0 = disabled), not dB |
+| 8 | Advanced low-pass; `gain` stores filter order (0 = disabled), not dB |
+
+- Sample rate was identified with a 15 kHz, -18 dB, Q8 bell on `EQ75Media`: RMS 0.13 dB at 44.1 kHz vs 0.66 dB at 48 kHz.
+- Types 0–6 matched RBJ models within about 0.1–0.6 dB across cut, boost (-24…+24 dB), and Q/S boundary tests (Q 0.1–20, S 0.1–2).
+- Types 7/8 are not plotted by Studio because their `gain` semantics differ and some order values behave non-standardly.
+- Live EQ writes beyond band 9 are unsafe: the online overlay allocates 10 segments (`default_section = 10`), so writing bands 10/11 can corrupt memory. Also, when a live overlay is first created, explicitly set `is_bypass` and `global_gain` (stock: `EQ77Media` +17.7 dB, `EQ75Media` +7.0 dB) before measuring.
+
 ## Tone path
 
 The tone-normal pipeline also has MDRC3 and MDRC4 active, with real threshold curves. Startup / shutdown tones are stored separately in the `tone_en` resource directory; see [custom-tones.md](custom-tones.md).

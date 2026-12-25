@@ -22,6 +22,7 @@ export const en: Record<MessageKey, string> = {
   "toolbar.startPage": "Start page · No project open",
   "toolbar.brandTitle": "MISP Studio · Back to start page",
   "toolbar.fileMenu": "File",
+  "toolbar.settings": "Settings",
   "toolbar.openGroup": "Open",
   "toolbar.extractFirmware": "Extract firmware from speaker",
   "toolbar.requiresHardware": "Needs hardware",
@@ -155,8 +156,9 @@ export const en: Record<MessageKey, string> = {
 
   // Band inspector / selector
   "eq.bandSelectorAria": "EQ bands",
+  "eq.bandControlsAria": "Selected band controls",
   "eq.bandAria": "Band {index}, {freq} Hz, {gain} dB",
-  "eq.bandTitle": "{type} · {freq} Hz · {gain} dB · Q {q}{unplotted}",
+  "eq.bandTitle": "{type} · {freq} Hz · {gain} dB · {qLabel} {q}{unplotted}",
   "eq.unplottedSuffix": " (not plotted)",
   "eq.global": "Global",
   "eq.globalGainAria": "Global gain",
@@ -167,18 +169,22 @@ export const en: Record<MessageKey, string> = {
   "eq.gain": "Gain",
   "eq.gainAria": "Band gain",
   "eq.gainTitle": "Gain · drag up/down",
+  "eq.gainDisabledTitle": "This filter type ignores the gain field",
   "eq.qLabel": "Q",
   "eq.qAria": "Band Q",
   "eq.qTitle": "Q · drag up/down",
+  "eq.slopeLabel": "S",
+  "eq.slopeAria": "Shelf slope S",
+  "eq.slopeTitle": "Shelf slope S · drag up/down",
   "eq.qDisabledTitle": "This filter type has no adjustable Q",
   "eq.filterType": "Filter type",
   "eq.unplottedNotice":
-    "Response is not plotted for this type until its algorithm and sample rate are confirmed; values remain editable and saved to the Document.",
+    "Advanced HP/LP store filter order in the gain field, so their response is not plotted; values remain editable and saved to the Document.",
   "eq.selectBandPrompt": "Select a band to edit frequency, gain, and Q.",
 
   // EQ graph
   "eq.graphAria": "EQ magnitude response, log frequency axis 20 Hz to 20 kHz, vertical axis ±24 dB",
-  "eq.graphBandTitle": "Band {index} · {freq} Hz · {gain} dB · Q {q}",
+  "eq.graphBandTitle": "Band {index} · {freq} Hz · {gain} dB · {qLabel} {q}",
   "eq.graphReadOnlyNotice": "Baseline A · read-only view",
   "eq.graphResponseBaselineA": "Baseline A response",
   "eq.graphResponseCurrent": "Current response",
@@ -194,6 +200,12 @@ export const en: Record<MessageKey, string> = {
 
   // VBass
   "vbass.title": "Virtual bass",
+  "vbass.effectSketch": "Effect sketch · low frequency input and generated harmonics (not a measured response)",
+  "vbass.controlsAria": "VBass controls",
+  "vbass.sketch.low": "LOW",
+  "vbass.sketch.high": "HIGH",
+  "vbass.sketch.off": "Bypassed",
+  "vbass.sketch.bypass": "Bypass",
   "vbass.on": "On",
   "vbass.off": "Off",
   "vbass.fields.fc.label": "Cutoff frequency",
@@ -413,6 +425,7 @@ export const en: Record<MessageKey, string> = {
   // Workspace
   "workspace.editorAria": "EQ editor",
   "workspace.splitterAria": "Resize EQ editor and signal flow panes",
+  "workspace.railSplitterAria": "Resize processing chain sidebar",
   "workspace.flowAria": "Signal flow topology",
 
   // Error boundary

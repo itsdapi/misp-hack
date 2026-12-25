@@ -3,7 +3,6 @@ import {
   Link2Icon,
   LockIcon,
   RotateCcwIcon,
-  SlidersHorizontalIcon,
 } from "lucide-react"
 
 import { BandInspector, BandSelector } from "@/components/band-inspector"
@@ -93,18 +92,18 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       {/* Editor header */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/45 px-3">
+      <div className="flex h-[42px] shrink-0 items-center justify-between gap-3 border-b border-border bg-[#0a0b0b] px-3">
         <div className="flex min-w-0 items-center gap-2">
           <div
             className={cn(
-              "flex size-7 shrink-0 items-center justify-center rounded-md border",
+              "flex size-7 shrink-0 items-center justify-center border",
               editable
-                ? "border-primary/25 bg-primary/10 text-primary"
+                ? "border-[#684579] bg-transparent text-primary"
                 : "border-border bg-muted text-muted-foreground"
             )}
           >
             {editable ? (
-              <SlidersHorizontalIcon className="size-3.5" />
+              <span className="font-mono text-[9px] font-semibold">{view.kind === "vbass" ? "VB" : "EQ"}</span>
             ) : (
               <LockIcon className="size-3.5" />
             )}
@@ -113,8 +112,8 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
             <span className="truncate text-[13px] font-semibold tracking-tight text-foreground" title={activeNode.id}>
               {label}
             </span>
-            <span className="hidden truncate text-[11px] text-muted-foreground md:inline">
-              {meta.role}
+            <span className="hidden truncate text-[9px] text-muted-foreground md:inline">
+              {meta.role} · {modeLabel(ui.mode)}
             </span>
           </div>
           <Separator orientation="vertical" className="mx-0.5 h-4" />
@@ -171,8 +170,8 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
           </div>
         )
       ) : view.kind === "eq" && viewConfig && eqConfigId ? (
-        <div className="flex min-h-0 flex-1">
-          <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <EqGraph
               configId={eqConfigId}
               config={viewConfig}
@@ -182,7 +181,7 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
               showReference={ui.showReference}
             />
             {viewConfig.bands.length ? (
-              <div data-band-selector="true" className="@container shrink-0 border-t border-border/70 bg-card/35 px-3 py-2">
+              <div data-band-selector="true" className="shrink-0 border-t border-border/70 bg-[#101212] px-0 py-0">
                 <BandSelector config={viewConfig} baselineConfig={isViewingHistory ? baselineEq : readOnly ? viewConfig : baselineEq} selectedBandIndex={ui.selectedBandIndex} />
               </div>
             ) : null}

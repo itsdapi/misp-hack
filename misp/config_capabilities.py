@@ -95,6 +95,11 @@ def build_merge_payload(records: list[bytes], chunk_size: int = 60) -> list[byte
 def _expand_eq(wire_name: str, node: dict[str, Any], config_id: str, value: dict[str, Any]) -> dict[str, Any]:
     node_id = node["id"]
     bands = value["bands"]
+    # The firmware online EQ cache defaults to 10 segments. Writing indices
+    # >= 10 without a safe resize can corrupt memory and reset/mute the speaker,
+    # so live Preview only sends bands 0..9; the remaining bands stay editable
+    # in the Document and are written by the offline/flash path.
+    live_bands = bands[:DEFAULT_ONLINE_EQ_SEGMENTS]
     records: list[dict[str, Any]] = [
         {
             "node": node_id,
@@ -112,12 +117,12 @@ def _expand_eq(wire_name: str, node: dict[str, Any], config_id: str, value: dict
             "nodeType": node["type"],
             "configId": config_id,
             "fields": ["seg_num"],
-            "payload": make_eq_seg_num_payload(wire_name, len(bands)),
+            "payload": make_eq_seg_num_payload(wire_name, len(live_bands)),
             "mergeable": False,
             "cardinality": 1,
         },
     ]
-    for index, band in enumerate(bands):
+    for index, band in enumerate(live_bands):
         records.append({
             "node": node_id,
             "nodeName": wire_name,
@@ -129,10 +134,21 @@ def _expand_eq(wire_name: str, node: dict[str, Any], config_id: str, value: dict
             "cardinality": 1,
         })
     warnings: list[str] = []
+    skipped: list[dict[str, Any]] = []
     if len(bands) > DEFAULT_ONLINE_EQ_SEGMENTS:
+        skipped_bands = [f"bands[{i}]" for i in range(DEFAULT_ONLINE_EQ_SEGMENTS, len(bands))]
+        skipped.append({
+            "node": wire_name,
+            "type": node["type"],
+            "fields": skipped_bands,
+            "reason": (
+                f"在线 EQ 缓存仅支持前 {DEFAULT_ONLINE_EQ_SEGMENTS} 段（bands 0–9）；"
+                "bands 10–11 不参与实时 Preview，仍可编辑并保存/刷入。"
+            ),
+        })
         warnings.append(
-            f"{wire_name}：在线 EQ 段数调整为 {len(bands)} 段（默认 {DEFAULT_ONLINE_EQ_SEGMENTS} 段）；"
-            "超出默认段数的实时路径尚未在真机验证，请以实际听感为准。"
+            f"{wire_name}：在线 EQ 仅支持前 {DEFAULT_ONLINE_EQ_SEGMENTS} 段；"
+            "bands 10–11 已跳过实时 Preview（仍可编辑并刷入）。"
         )
     return {
         "records": records,
@@ -141,10 +157,10 @@ def _expand_eq(wire_name: str, node: dict[str, Any], config_id: str, value: dict
             "name": wire_name,
             "type": node["type"],
             "configId": config_id,
-            "fields": ["global_gain", "seg_num", f"bands[0..{len(bands) - 1}]"],
+            "fields": ["global_gain", "seg_num", f"bands[0..{len(live_bands) - 1}]"],
         },
         "warnings": warnings,
-        "skipped": [],
+        "skipped": skipped,
     }
 
 

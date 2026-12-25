@@ -1,19 +1,15 @@
 import { useEffect, useMemo, useState } from "react"
 import {
-  ArchiveIcon,
   AudioWaveformIcon,
-  ChevronDownIcon,
   DownloadIcon,
   FileJsonIcon,
   FileOutputIcon,
   FileUpIcon,
-  FolderOpenIcon,
   HardDriveDownloadIcon,
   LoaderCircleIcon,
   PlayIcon,
   Redo2Icon,
   SaveIcon,
-  SlidersHorizontalIcon,
   SparklesIcon,
   Undo2Icon,
   UsbIcon,
@@ -21,15 +17,16 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { SettingsMenu } from "@/components/language-switcher"
+import { ToolbarMenuTrigger } from "@/components/toolbar-menu-trigger"
+import { ToolbarMenuContent } from "@/components/toolbar-menu-content"
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
@@ -45,7 +42,6 @@ import { cn } from "@/lib/utils"
 import {
   selectCanRedo,
   selectCanUndo,
-  selectIsDirty,
   useStudioStore,
 } from "@/store/studio"
 
@@ -58,7 +54,6 @@ export function Toolbar() {
   const sourcePath = useStudioStore((state) => state.sourcePath)
   const projectPath = useStudioStore((state) => state.projectPath)
   const ui = useStudioStore((state) => state.ui)
-  const isDirty = useStudioStore(selectIsDirty)
   const canUndo = useStudioStore(selectCanUndo)
   const canRedo = useStudioStore(selectCanRedo)
   const undo = useStudioStore((state) => state.undo)
@@ -102,51 +97,46 @@ export function Toolbar() {
 
   if (!doc) {
     return (
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card/75 px-3 backdrop-blur-sm">
+      <header className="flex h-[55px] shrink-0 items-center gap-3 border-b border-border bg-[#0e1010] px-4">
         <div className="flex items-center gap-2">
-          <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
+          <div className="flex size-7 items-center justify-center bg-primary text-primary-foreground">
             <AudioWaveformIcon className="size-4" />
           </div>
           <span className="text-[13px] font-semibold tracking-tight text-foreground">
             MISP Studio
           </span>
         </div>
-        <Separator orientation="vertical" className="mx-1 h-5" />
+        <Separator orientation="vertical" className="mx-1 h-full self-stretch" />
         <span className="text-xs text-muted-foreground">{t("toolbar.startPage")}</span>
         <div className="flex-1" />
+        <SettingsMenu labelText={t("toolbar.settings")} />
       </header>
     )
   }
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-card/75 px-3 backdrop-blur-sm">
+    <header className="flex h-[55px] shrink-0 items-center gap-2 overflow-x-auto border-b border-border bg-[#0e1010] px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {/* Brand */}
       <button
         type="button"
         onClick={requestClose}
         title={t("toolbar.brandTitle")}
-        className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="flex shrink-0 items-center gap-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
+        <span className="flex size-7 items-center justify-center bg-transparent text-success">
           <AudioWaveformIcon className="size-4" />
         </span>
-        <span className="hidden text-[13px] font-semibold tracking-tight text-foreground xl:inline">
+        <span className="text-[13px] font-semibold tracking-[0.06em] text-foreground">
           MISP Studio
         </span>
       </button>
 
-      <Separator orientation="vertical" className="mx-0.5 h-5" />
+      <Separator orientation="vertical" className="mx-1 h-full self-stretch" />
 
       {/* File menu */}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="text-foreground">
-            <FolderOpenIcon data-icon="inline-start" />
-            {t("toolbar.fileMenu")}
-            <ChevronDownIcon data-icon="inline-end" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64">
+        <ToolbarMenuTrigger>{t("toolbar.fileMenu")}</ToolbarMenuTrigger>
+        <ToolbarMenuContent>
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t("toolbar.openGroup")}</DropdownMenuLabel>
             <DropdownMenuItem onSelect={() => openHardwareDialog("extract")}>
@@ -206,21 +196,15 @@ export function Toolbar() {
               {t("toolbar.closeProject")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
-        </DropdownMenuContent>
+        </ToolbarMenuContent>
       </DropdownMenu>
 
-      <Separator orientation="vertical" className="mx-0.5 h-5" />
+      <SettingsMenu labelText={t("toolbar.settings")} />
+
+      <Separator orientation="vertical" className="mx-1 h-full self-stretch" />
 
       {/* Project name */}
-      <div className="flex min-w-0 items-center gap-1.5">
-        <span
-          className={cn(
-            "size-1.5 shrink-0 rounded-full transition-colors",
-            isDirty ? "bg-primary" : "bg-muted-foreground/35"
-          )}
-          title={isDirty ? t("toolbar.hasUnsavedChanges") : t("toolbar.matchesSaved")}
-          aria-label={isDirty ? t("toolbar.hasUnsavedChanges") : t("toolbar.saved")}
-        />
+      <div className="flex min-w-0 shrink items-center gap-1.5">
         <Input
           value={draftName}
           onChange={(event) => setDraftName(event.target.value)}
@@ -239,11 +223,11 @@ export function Toolbar() {
           title={t("toolbar.projectNameTitle", {
             path: projectPath ?? t("toolbar.notSavedToFile"),
           })}
-          className="h-7 w-[118px] border-transparent bg-transparent px-1.5 text-xs font-medium shadow-none hover:border-border xl:w-[168px]"
+          className="h-8 w-[118px] border-transparent bg-transparent px-1.5 text-xs font-medium shadow-none hover:border-border xl:w-[168px]"
         />
       </div>
 
-      <div className="mx-0.5 flex shrink-0 items-center">
+      <div className="flex h-full shrink-0 items-center self-stretch border-l border-border pl-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -276,11 +260,41 @@ export function Toolbar() {
         </Tooltip>
       </div>
 
+      <div className="min-w-4 flex-1" />
+
+      {/* Snapshots drawer (pure local list; never flashes from drawer) */}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="shrink-0"
+        onClick={() => setSnapshotDrawerOpen(true)}
+        title={t("toolbar.snapshotsTitle")}
+      >
+        <span>{t("toolbar.snapshots")}</span>
+      </Button>
+
+      {/* Modifications drawer */}
+      <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setModSheetOpen(true)} title={t("toolbar.modificationsTitle")}>
+        <span>{t("toolbar.modifications")}</span>
+        <span
+          className={cn(
+            "border-l border-border pl-1.5 text-[9.5px] font-medium tabular-nums",
+            changeCount > 0
+              ? "bg-primary/15 text-primary"
+              : "bg-muted text-muted-foreground"
+          )}
+        >
+          {changeCount > 99 ? "99+" : changeCount}
+        </span>
+      </Button>
+
       {/* Mode */}
       <ToggleGroup
         type="single"
         variant="default"
         size="sm"
+        className="shrink-0 translate-y-0.5 border-b border-[#323835] rounded-none"
         value={ui.mode}
         aria-label={t("toolbar.modeAria")}
         onValueChange={(value) => {
@@ -303,6 +317,7 @@ export function Toolbar() {
         type="single"
         variant="default"
         size="sm"
+        className="shrink-0 translate-y-0.5 border-b border-[#323835] rounded-none"
         value={ui.compare}
         aria-label={t("toolbar.compareAria")}
         onValueChange={(value) => {
@@ -317,44 +332,6 @@ export function Toolbar() {
         </ToggleGroupItem>
       </ToggleGroup>
 
-      <div className="min-w-0 flex-1" />
-
-      {/* Modifications drawer */}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="shrink-0"
-        onClick={() => setModSheetOpen(true)}
-        title={t("toolbar.modificationsTitle")}
-      >
-        <SlidersHorizontalIcon data-icon="inline-start" />
-        <span className="hidden xl:inline">{t("toolbar.modifications")}</span>
-        <span
-          className={cn(
-            "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9.5px] font-semibold tabular-nums",
-            changeCount > 0
-              ? "bg-primary/15 text-primary"
-              : "bg-muted text-muted-foreground"
-          )}
-        >
-          {changeCount > 99 ? "99+" : changeCount}
-        </span>
-      </Button>
-
-      {/* Snapshots drawer (pure local list; never flashes from drawer) */}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="shrink-0"
-        onClick={() => setSnapshotDrawerOpen(true)}
-        title={t("toolbar.snapshotsTitle")}
-      >
-        <ArchiveIcon data-icon="inline-start" />
-        <span className="hidden xl:inline">{t("toolbar.snapshots")}</span>
-      </Button>
-
       {/* Save JSON */}
       <Tooltip>
         <TooltipTrigger asChild>
@@ -362,7 +339,7 @@ export function Toolbar() {
             type="button"
             variant="outline"
             size="sm"
-            className="shrink-0"
+            className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#79bd87] bg-transparent px-3 text-[#b4e7be] hover:bg-accent"
             onClick={() => void actions.saveProject()}
             aria-label={t("toolbar.saveJsonAria")}
           >
@@ -375,6 +352,18 @@ export function Toolbar() {
         </TooltipContent>
       </Tooltip>
 
+      {/* Flash */}
+      <Button
+        type="button"
+        size="sm"
+        className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#7a612a] bg-transparent px-3 text-[#f1c55a] hover:bg-accent"
+        disabled={previewRunning || hardwareBusy}
+        onClick={() => void hardware.prepareFlash()}
+        title={previewRunning || hardwareBusy ? t("hw.error.deviceBusyDesc") : t("toolbar.flashTitle")}
+      >
+        <HardDriveDownloadIcon data-icon="inline-start" />
+        {t("toolbar.flash")}
+      </Button>
       {/* Preview */}
       <Tooltip>
         <TooltipTrigger asChild>
@@ -382,7 +371,7 @@ export function Toolbar() {
             type="button"
             variant="outline"
             size="sm"
-            className="shrink-0"
+            className="h-8 shrink-0 rounded-none border-[#547a5b] bg-[#91d7a0] px-3 font-semibold text-[#111711] hover:bg-[#a9e6b4]"
             disabled={previewRunning || hardwareBusy}
             onClick={() => void actions.preview()}
             aria-label={t("toolbar.previewAria")}
@@ -417,18 +406,6 @@ export function Toolbar() {
         </TooltipContent>
       </Tooltip>
 
-      {/* Flash */}
-      <Button
-        type="button"
-        size="sm"
-        className="shrink-0"
-        disabled={previewRunning || hardwareBusy}
-        onClick={() => void hardware.prepareFlash()}
-        title={previewRunning || hardwareBusy ? t("hw.error.deviceBusyDesc") : t("toolbar.flashTitle")}
-      >
-        <HardDriveDownloadIcon data-icon="inline-start" />
-        {t("toolbar.flash")}
-      </Button>
     </header>
   )
 }

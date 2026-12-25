@@ -11,6 +11,7 @@ This directory splits the technical findings into topic-focused documents:
 | [stream-format.md](stream-format.md) | stock artifacts, `stream.bin` container, pipeline list, CRC, sparse EQ table |
 | [media-dsp-chain.md](media-dsp-chain.md) | decoded Media signal chain, EQ / Dynamic EQ / Gain / EffectDev blocks, tone and other paths |
 | [media-nodes.md](media-nodes.md) | machine-readable cheat sheet of decoded node-level parameter blocks |
+| [media-adjustable-nodes.md](media-adjustable-nodes.md) | per-node parameter layouts and offline / live adjustment recipes (Gain, VBass, Harmonic, StereoWide, NoiseGate, Dynamic EQ, EQ, MDRC, EffectDev, Volume, EnergyDete) |
 | [custom-tones.md](custom-tones.md) | extract WTS from `tone_en`, decode to WAV, encode custom tones, package and flash |
 | [live-tuning.md](live-tuning.md) | USB CDC live tuning framing, commands, merge updates, readback, mode behavior, audible checks |
 | [topology-and-recovery.md](topology-and-recovery.md) | flash layout, recovery model, topology editability |

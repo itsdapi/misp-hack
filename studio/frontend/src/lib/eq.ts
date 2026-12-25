@@ -2,7 +2,7 @@ import { t } from "@/i18n"
 import { clamp } from "@/lib/utils"
 import type { Band, EqConfig } from "@/lib/types"
 
-export const SAMPLE_RATE = 48000
+export const SAMPLE_RATE = 44100
 export const GRAPH_F_MIN = 20
 export const GRAPH_F_MAX = 20000
 export const GRAPH_DB_MIN = -24
@@ -48,22 +48,27 @@ export interface FilterTypeInfo {
   value: number
   label: string
   short: string
-  /** Q is an editable parameter for these types. */
+  /** Q (or shelf slope S for types 3/4) is an editable parameter. */
   usesQ: boolean
+  /** Gain is an editable/effective parameter (HP/LP ignore the gain field). */
+  usesGain: boolean
+  /** The Q field carries a shelf slope S rather than a Q value (types 3/4). */
+  qIsSlope: boolean
   /** Algorithm and sample rate are confirmed, so the response can be plotted. */
   computed: boolean
 }
 
 export const FILTER_TYPES: FilterTypeInfo[] = [
-  { value: 0, get label() { return t("filter.hp") }, short: "HP", usesQ: false, computed: false },
-  { value: 1, get label() { return t("filter.lp") }, short: "LP", usesQ: false, computed: false },
-  { value: 2, get label() { return t("filter.bell") }, short: "Bell", usesQ: true, computed: true },
-  { value: 3, get label() { return t("filter.highShelf") }, short: "HS", usesQ: true, computed: false },
-  { value: 4, get label() { return t("filter.lowShelf") }, short: "LS", usesQ: true, computed: true },
-  { value: 5, get label() { return t("filter.highShelfQ") }, short: "HS-Q", usesQ: true, computed: false },
-  { value: 6, get label() { return t("filter.lowShelfQ") }, short: "LS-Q", usesQ: true, computed: false },
-  { value: 7, get label() { return t("filter.advHp") }, short: "Adv HP", usesQ: false, computed: false },
-  { value: 8, get label() { return t("filter.advLp") }, short: "Adv LP", usesQ: false, computed: false },
+  { value: 0, get label() { return t("filter.hp") }, short: "HP", usesQ: true, usesGain: false, qIsSlope: false, computed: true },
+  { value: 1, get label() { return t("filter.lp") }, short: "LP", usesQ: true, usesGain: false, qIsSlope: false, computed: true },
+  { value: 2, get label() { return t("filter.bell") }, short: "Bell", usesQ: true, usesGain: true, qIsSlope: false, computed: true },
+  { value: 3, get label() { return t("filter.highShelf") }, short: "HS", usesQ: true, usesGain: true, qIsSlope: true, computed: true },
+  { value: 4, get label() { return t("filter.lowShelf") }, short: "LS", usesQ: true, usesGain: true, qIsSlope: true, computed: true },
+  { value: 5, get label() { return t("filter.highShelfQ") }, short: "HS-Q", usesQ: true, usesGain: true, qIsSlope: false, computed: true },
+  { value: 6, get label() { return t("filter.lowShelfQ") }, short: "LS-Q", usesQ: true, usesGain: true, qIsSlope: false, computed: true },
+  // Unconfirmed types stay fully editable even though they are not plotted.
+  { value: 7, get label() { return t("filter.advHp") }, short: "Adv HP", usesQ: true, usesGain: true, qIsSlope: false, computed: false },
+  { value: 8, get label() { return t("filter.advLp") }, short: "Adv LP", usesQ: true, usesGain: true, qIsSlope: false, computed: false },
 ]
 
 export function filterTypeInfo(type: number) {
@@ -71,20 +76,26 @@ export function filterTypeInfo(type: number) {
 }
 
 export function isComputedBand(band: Band) {
-  return band.iir_type === 2 || band.iir_type === 4
+  return FILTER_TYPES.find((item) => item.value === band.iir_type)?.computed ?? false
 }
 
 /**
- * Only RBJ peaking (type 2) and low-shelf (type 4) responses are treated as
- * confirmed; all other IIR types stay unplotted on purpose.
+ * Confirmed firmware responses at 44.1 kHz:
+ *   0 HP / 1 LP   RBJ high-pass / low-pass, Q direct
+ *   2 Bell        RBJ peaking, Q direct
+ *   3 HS / 4 LS   RBJ shelf with shelf slope S stored in the Q field
+ *   5 HS-Q / 6 LS-Q  RBJ shelf with Q direct
+ * Types 7/8 store filter order in the gain field and stay unplotted.
  */
 export function biquadCoeffs(band: Band, fs = SAMPLE_RATE) {
   if (!isComputedBand(band)) return null
+  const type = band.iir_type
   const f = clamp(Number(band.freq) || 1000, 10, fs * 0.49)
   const w0 = (2 * Math.PI * f) / fs
   const cosw = Math.cos(w0)
   const sinw = Math.sin(w0)
-  const A = Math.pow(10, (Number(band.gain_db) || 0) / 40)
+  const gainDb = Number(band.gain_db) || 0
+  const A = Math.pow(10, gainDb / 40)
   const rawQ = Number(band.q)
   const q = !Number.isFinite(rawQ) || rawQ <= 0.001 ? Math.SQRT1_2 : Math.max(rawQ, 0.01)
 
@@ -95,7 +106,22 @@ export function biquadCoeffs(band: Band, fs = SAMPLE_RATE) {
   let a1 = 0
   let a2 = 0
 
-  if (band.iir_type === 2) {
+  if (type === 0 || type === 1) {
+    // HP/LP use Q directly; the gain field is ignored by the firmware.
+    const alpha = sinw / (2 * q)
+    if (type === 0) {
+      b0 = (1 + cosw) / 2
+      b1 = -(1 + cosw)
+      b2 = (1 + cosw) / 2
+    } else {
+      b0 = (1 - cosw) / 2
+      b1 = 1 - cosw
+      b2 = (1 - cosw) / 2
+    }
+    a0 = 1 + alpha
+    a1 = -2 * cosw
+    a2 = 1 - alpha
+  } else if (type === 2) {
     const alpha = sinw / (2 * q)
     b0 = 1 + alpha * A
     b1 = -2 * cosw
@@ -103,16 +129,30 @@ export function biquadCoeffs(band: Band, fs = SAMPLE_RATE) {
     a0 = 1 + alpha / A
     a1 = -2 * cosw
     a2 = 1 - alpha / A
-  } else {
-    // Low shelf (type 4) with shelf slope S = 1 / sqrt(2).
-    const alpha = sinw / (2 * Math.SQRT1_2)
+  } else if (type >= 3 && type <= 6) {
+    let alpha = sinw / (2 * q)
+    if (type === 3 || type === 4) {
+      // Types 3/4 carry RBJ shelf slope S in the Q field.
+      const S = Math.max(q, 0.01)
+      const radicand = (A + 1 / A) * (1 / S - 1) + 2
+      alpha = (sinw / 2) * Math.sqrt(Math.max(radicand, 1e-6))
+    }
     const k = 2 * Math.sqrt(A) * alpha
-    b0 = A * (A + 1 - (A - 1) * cosw + k)
-    b1 = 2 * A * (A - 1 - (A + 1) * cosw)
-    b2 = A * (A + 1 - (A - 1) * cosw - k)
-    a0 = A + 1 + (A - 1) * cosw + k
-    a1 = -2 * (A - 1 + (A + 1) * cosw)
-    a2 = A + 1 + (A - 1) * cosw - k
+    if (type === 3 || type === 5) {
+      b0 = A * ((A + 1) + (A - 1) * cosw + k)
+      b1 = -2 * A * ((A - 1) + (A + 1) * cosw)
+      b2 = A * ((A + 1) + (A - 1) * cosw - k)
+      a0 = (A + 1) - (A - 1) * cosw + k
+      a1 = 2 * ((A - 1) - (A + 1) * cosw)
+      a2 = (A + 1) - (A - 1) * cosw - k
+    } else {
+      b0 = A * ((A + 1) - (A - 1) * cosw + k)
+      b1 = 2 * A * ((A - 1) - (A + 1) * cosw)
+      b2 = A * ((A + 1) - (A - 1) * cosw - k)
+      a0 = (A + 1) + (A - 1) * cosw + k
+      a1 = -2 * ((A - 1) + (A + 1) * cosw)
+      a2 = (A + 1) + (A - 1) * cosw - k
+    }
   }
 
   return {
@@ -152,24 +192,29 @@ export function logFrequencies(count = 420) {
   return freqs
 }
 
-export function bandResponseDb(band: Band, freqs: number[]) {
-  const coeffs = biquadCoeffs(band)
+export function bandResponseDb(band: Band, freqs: number[], fs = SAMPLE_RATE) {
+  const coeffs = biquadCoeffs(band, fs)
   if (!coeffs) return freqs.map(() => 0)
-  if (Math.abs(band.gain_db) < 1e-9) return freqs.map(() => 0)
-  return freqs.map((f) => biquadMagnitudeDb(coeffs, f))
+  // HP/LP still shape the response at 0 dB; shelves and Bell are flat there.
+  if (band.iir_type !== 0 && band.iir_type !== 1 && Math.abs(Number(band.gain_db) || 0) < 1e-9) {
+    return freqs.map(() => 0)
+  }
+  return freqs.map((f) => biquadMagnitudeDb(coeffs, f, fs))
 }
 
 export function compositeResponseDb(
   config: Pick<EqConfig, "global_gain" | "bands">,
-  freqs: number[]
+  freqs: number[],
+  fs = SAMPLE_RATE
 ) {
   const out = new Array<number>(freqs.length).fill(Number(config.global_gain) || 0)
   for (const band of config.bands) {
-    if (!isComputedBand(band) || Math.abs(band.gain_db) < 1e-9) continue
-    const coeffs = biquadCoeffs(band)
+    if (!isComputedBand(band)) continue
+    if (band.iir_type !== 0 && band.iir_type !== 1 && Math.abs(Number(band.gain_db) || 0) < 1e-9) continue
+    const coeffs = biquadCoeffs(band, fs)
     if (!coeffs) continue
     for (let i = 0; i < freqs.length; i++) {
-      out[i] += biquadMagnitudeDb(coeffs, freqs[i])
+      out[i] += biquadMagnitudeDb(coeffs, freqs[i], fs)
     }
   }
   return out

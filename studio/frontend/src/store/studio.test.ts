@@ -145,6 +145,33 @@ test("shared EQ and VBass configs restore entire value including real is_bypass"
   assert.deepEqual(vbValueOf("vb-sh"), makeVBass(1, 35), "real is_bypass and ratio restored to initial firmware values")
 })
 
+test("VBass live knob drag can return to baseline without leaving an edit", () => {
+  loadFirmwareDoc(makeDoc())
+  const store = useStudioStore.getState()
+  store.beginEdit()
+  store.liveUpdateVBassField("vb-sh", "fc", 120)
+  assert.equal(vbValueOf("vb-sh").fc, 120)
+  store.liveUpdateVBassField("vb-sh", "fc", 50)
+  assert.equal(vbValueOf("vb-sh").fc, 50)
+  assert.equal(useStudioStore.getState().pending, null)
+  assert.equal(selectCanUndo(useStudioStore.getState()), false)
+  assert.equal(selectIsDirty(useStudioStore.getState()), false)
+})
+
+test("VBass live updates commit as one undo and reject invalid bounds", () => {
+  loadFirmwareDoc(makeDoc())
+  const store = useStudioStore.getState()
+  store.beginEdit()
+  store.liveUpdateVBassField("vb-sh", "fc", 70)
+  store.liveUpdateVBassField("vb-sh", "fc", 110)
+  store.liveUpdateVBassField("vb-sh", "fc", 301)
+  assert.equal(vbValueOf("vb-sh").fc, 110)
+  useStudioStore.getState().commitEdit()
+  assert.equal(selectCanUndo(useStudioStore.getState()), true)
+  useStudioStore.getState().undo()
+  assert.equal(vbValueOf("vb-sh").fc, 50)
+})
+
 test("no-op reset keeps same reference, keeps redo stack and keeps isDirty clean", () => {
   const base = makeDoc()
   loadFirmwareDoc(base)

@@ -146,8 +146,8 @@ class PreviewSnapshotTests(unittest.TestCase):
 
         result = preview.build_preview_records(doc, "standard")
         self.assertEqual(result["mode"], "standard")
-        # 6 Media EQ nodes × (global gain + seg_num + 12 bands) + 1 VBass = 85 records.
-        self.assertEqual(len(result["records"]), 85)
+        # 6 Media EQ nodes × (global gain + seg_num + 10 live bands) + 1 VBass = 73 records.
+        self.assertEqual(len(result["records"]), 73)
         expected_names = ["Eq0Media", "EQ74Media", "EQ75Media", "EQ76Media", "EQ77Media", "EQ80Media", "VBassMedia"]
         self.assertEqual([n["name"] for n in result["nodes"]], expected_names)
         for scope in result["nodes"]:
@@ -155,19 +155,20 @@ class PreviewSnapshotTests(unittest.TestCase):
             self.assertEqual(scope["id"], nodes[scope["name"]]["id"])
             expected_cid = nodes[scope["name"]]["config"]["standard"]
             self.assertEqual(scope["configId"], expected_cid)
-        self.assertEqual(result["skipped"], [])
+        self.assertEqual(len(result["skipped"]), 6)
+        self.assertEqual(result["skipped"][0]["fields"], ["bands[10]", "bands[11]"])
         self.assertEqual(result["readonlyNodeCount"], len(doc["topology"]["nodes"]) - 7)
-        self.assertEqual(sum("12 段" in w for w in result["warnings"]), 6)
+        self.assertEqual(sum("bands 10" in w for w in result["warnings"]), 6)
 
         eq75 = [r for r in result["records"] if r["nodeName"] == "EQ75Media"]
         self.assertEqual([r["fields"] for r in eq75[:2]], [["global_gain"], ["seg_num"]])
-        self.assertEqual(len(eq75), 14)
+        self.assertEqual(len(eq75), 12)
         seg = eq75[1]["payload"]
         self.assertEqual(struct.unpack_from("<I", seg, 0)[0], cfg.EFF_ADJ_CMD)
         self.assertEqual(struct.unpack_from("<HH", seg, 4), (cfg.NODE_UUID_EQ, 0))
         self.assertEqual(seg[8:24].split(b"\0")[0].decode(), "EQ75Media")
         self.assertEqual(struct.unpack_from("<I", seg, 24)[0], caps.EQ_SEG_NUM_CMD)
-        self.assertEqual(struct.unpack_from("<i", seg, 28)[0], 12)
+        self.assertEqual(struct.unpack_from("<i", seg, 28)[0], 10)
 
         band0 = next(r for r in eq75 if r["fields"] == ["bands[0]"])
         idx, typ, freq, gain, q = struct.unpack_from("<HHiff", band0["payload"], 28)
@@ -239,10 +240,10 @@ class PreviewSnapshotTests(unittest.TestCase):
             snapshot["records"], merge_supported=True, max_buffer_size=4118
         )
         # 6 EQ × (global gain + seg_num) = 12 singles + 1 VBass single = 13 singles;
-        # 72 EQ bands -> merge frames of 60 and 12 = 2 merges.
-        self.assertEqual([b["kind"] for b in batches], ["single"] * 13 + ["merge", "merge"])
-        self.assertEqual([len(b["records"]) for b in batches], [1] * 13 + [60, 12])
-        for merge in batches[-2:]:
+        # 60 live EQ bands -> one merge frame of 60 records.
+        self.assertEqual([b["kind"] for b in batches], ["single"] * 13 + ["merge"])
+        self.assertEqual([len(b["records"]) for b in batches], [1] * 13 + [60])
+        for merge in batches[-1:]:
             self.assertEqual(struct.unpack_from("<IHH", merge["payload"], 0), (cfg.EFF_ADJ_CMD, 0, 1))
 
     def test_invalid_document_or_mode_rejected(self):
@@ -270,11 +271,11 @@ class FakeDevicePreviewTests(unittest.TestCase):
             result = preview.run_preview(doc, "standard", reply_timeout=0.05, probe_timeout=0.05)
         self.assertEqual(result["status"], "applied", result)
         self.assertIsNone(result["error"])
-        self.assertEqual(result["batches"], {"total": 15, "attempted": 15, "applied": 15})
-        self.assertEqual(result["recordCount"], 85)
-        self.assertEqual(result["skipped"], [])
+        self.assertEqual(result["batches"], {"total": 14, "attempted": 14, "applied": 14})
+        self.assertEqual(result["recordCount"], 73)
+        self.assertEqual(len(result["skipped"]), 6)
         self.assertTrue(dev.closed)
-        self.assertEqual(len(dev.requests), 1 + 15)
+        self.assertEqual(len(dev.requests), 1 + 14)
 
         vbass_value = config_value(doc, nodes["VBassMedia"])
         vbass_reqs = [
@@ -293,7 +294,7 @@ class FakeDevicePreviewTests(unittest.TestCase):
         self.assertIn(struct.pack("<HHiff", 9, 4, 1000, -24.0, 0.707), merged_blob)
         for index in (10, 11):
             b = config_value(doc, nodes["EQ77Media"])["bands"][index]
-            self.assertIn(
+            self.assertNotIn(
                 struct.pack("<HHiff", index, b["iir_type"], int(round(b["freq"])), b["gain_db"], b["q"]),
                 merged_blob,
             )
@@ -324,14 +325,14 @@ class FakeDevicePreviewTests(unittest.TestCase):
         with p_open, p_ports:
             result = preview.run_preview(doc, "standard", reply_timeout=0.05, probe_timeout=0.05)
         self.assertEqual(result["status"], "applied", result)
-        self.assertEqual(result["batches"], {"total": 85, "attempted": 85, "applied": 85})
-        self.assertEqual(len(dev.requests), 1 + 85)
+        self.assertEqual(result["batches"], {"total": 73, "attempted": 73, "applied": 73})
+        self.assertEqual(len(dev.requests), 1 + 73)
         for _sq, payload in dev.requests[1:]:
             self.assertEqual(struct.unpack_from("<I", payload, 0)[0], cfg.EFF_ADJ_CMD)
         self.assertTrue(any(payload[8:24].split(b"\0")[0] == b"VBassMedia" for _sq, payload in dev.requests[1:]))
         for name in ("Eq0Media", "EQ74Media", "EQ75Media", "EQ76Media", "EQ80Media", "EQ77Media"):
             matching = [p for _sq, p in dev.requests[1:] if p[8:24].split(b"\0")[0].decode() == name]
-            self.assertEqual(len(matching), 14)
+            self.assertEqual(len(matching), 12)
 
     def test_no_reply_at_batch_marks_partial(self):
         doc = stock_document()
@@ -340,7 +341,7 @@ class FakeDevicePreviewTests(unittest.TestCase):
         with p_open, p_ports:
             result = preview.run_preview(doc, "standard", reply_timeout=0.01, probe_timeout=0.05)
         self.assertEqual(result["status"], "failed", result)
-        self.assertEqual(result["batches"], {"total": 15, "attempted": 1, "applied": 0})
+        self.assertEqual(result["batches"], {"total": 14, "attempted": 1, "applied": 0})
         self.assertIn("无设备应答", result["error"])
         self.assertIn("部分参数", result["error"])
         self.assertTrue(dev.closed)

@@ -22,14 +22,14 @@ function HeroVisual() {
   const horizontals = [25, 47, 69, 91, 113]
   return (
     <div
-      className="relative hidden h-[176px] w-[360px] shrink-0 overflow-hidden rounded-xl border border-border/80 bg-card/70 shadow-2xl lg:block"
+      className="relative hidden h-[164px] w-[340px] shrink-0 overflow-hidden border border-border bg-card/70 lg:block"
       aria-hidden="true"
     >
       <div className="flex h-8 items-center justify-between border-b border-border/70 px-3">
         <div className="flex items-center gap-1.5">
           <span className="size-1.5 rounded-full bg-primary" />
           <span className="text-[10px] font-medium tracking-wide text-foreground/85">
-            EQ · 48 kHz
+            EQ · 44.1 kHz
           </span>
         </div>
         <span className="font-mono text-[9px] text-muted-foreground">±24 dB · LOG</span>
@@ -106,7 +106,7 @@ function EntryCard({ icon: Icon, title, recommended, onClick }: EntryCardProps) 
       type="button"
       onClick={onClick}
       className={cn(
-        "group welcome-card flex min-h-[148px] w-full flex-col items-start gap-2.5 rounded-lg border bg-card p-4 text-left transition-colors outline-none",
+        "group welcome-card flex min-h-[148px] w-full flex-col items-start gap-2.5 border bg-[#111313] p-4 text-left transition-colors outline-none",
         "hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/60",
         recommended
           ? "border-primary/35 hover:border-primary/60"
@@ -116,7 +116,7 @@ function EntryCard({ icon: Icon, title, recommended, onClick }: EntryCardProps) 
       <div className="flex w-full items-start justify-between">
         <span
           className={cn(
-            "flex size-9 items-center justify-center rounded-lg border",
+            "flex size-9 items-center justify-center border",
             recommended
               ? "border-primary/30 bg-primary/12 text-primary"
               : "border-border bg-secondary text-foreground/85 group-hover:text-primary"
@@ -148,12 +148,12 @@ export function Welcome() {
 
   return (
     <div className="welcome-surface studio-scroll relative min-h-0 flex-1 overflow-y-auto">
-      <div className="welcome-shell relative mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center gap-7 px-6 py-8 lg:px-8">
-        <div className="flex items-center justify-between gap-6">
+      <div className="welcome-shell relative mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center gap-5 px-6 py-6 lg:px-8">
+        <div className="flex items-center justify-between gap-6 border-b border-border pb-5">
           <div className="flex max-w-xl min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2 text-[10px] font-medium tracking-[0.18em] text-muted-foreground uppercase">
               <span className="inline-flex items-center gap-1.5 text-primary">
-                <span className="size-1.5 rounded-full bg-primary" />
+                <span className="size-1.5 bg-primary" />
                 {t("welcome.localWorkbench")}
               </span>
               <span className="text-border">/</span>
@@ -169,7 +169,7 @@ export function Welcome() {
         </div>
 
         {/* Four entry points */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
           <EntryCard
             icon={UsbIcon}
             title={t("welcome.extractFirmware")}

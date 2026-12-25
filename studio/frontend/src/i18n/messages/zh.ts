@@ -20,6 +20,7 @@ export const zh = {
   "toolbar.startPage": "起始页 · 未打开工程",
   "toolbar.brandTitle": "MISP Studio · 返回起始页",
   "toolbar.fileMenu": "文件",
+  "toolbar.settings": "设置",
   "toolbar.openGroup": "打开",
   "toolbar.extractFirmware": "从音箱提取固件",
   "toolbar.requiresHardware": "需硬件",
@@ -143,8 +144,9 @@ export const zh = {
 
   // Band inspector / selector
   "eq.bandSelectorAria": "EQ 频段条",
+  "eq.bandControlsAria": "当前频段控制",
   "eq.bandAria": "频段 {index}，{freq} Hz，{gain} dB",
-  "eq.bandTitle": "{type} · {freq} Hz · {gain} dB · Q {q}{unplotted}",
+  "eq.bandTitle": "{type} · {freq} Hz · {gain} dB · {qLabel} {q}{unplotted}",
   "eq.unplottedSuffix": "（响应未绘制）",
   "eq.global": "全局",
   "eq.globalGainAria": "全局增益",
@@ -155,17 +157,21 @@ export const zh = {
   "eq.gain": "增益",
   "eq.gainAria": "频段增益",
   "eq.gainTitle": "增益 · 上下拖动",
+  "eq.gainDisabledTitle": "此滤波类型不使用增益字段",
   "eq.qLabel": "Q 值",
   "eq.qAria": "频段 Q 值",
   "eq.qTitle": "Q 值 · 上下拖动",
+  "eq.slopeLabel": "斜率 S",
+  "eq.slopeAria": "搁架斜率 S",
+  "eq.slopeTitle": "搁架斜率 S · 上下拖动调节",
   "eq.qDisabledTitle": "此滤波类型不使用可调 Q",
   "eq.filterType": "滤波类型",
-  "eq.unplottedNotice": "算法与采样率尚未确认，此类型不绘制计算响应；仍可精确编辑并保存到 Document。",
+  "eq.unplottedNotice": "高级高通/低通的增益字段实际存储滤波器阶数，因此不绘制计算响应；仍可精确编辑并保存到 Document。",
   "eq.selectBandPrompt": "选择一个频段以编辑频率、增益与 Q。",
 
   // EQ graph
   "eq.graphAria": "EQ 幅频响应曲线，对数频率轴 20 Hz 至 20 kHz，纵轴 ±24 dB",
-  "eq.graphBandTitle": "频段 {index} · {freq} Hz · {gain} dB · Q {q}",
+  "eq.graphBandTitle": "频段 {index} · {freq} Hz · {gain} dB · {qLabel} {q}",
   "eq.graphReadOnlyNotice": "基准 A · 只读视图",
   "eq.graphResponseBaselineA": "基准 A 响应",
   "eq.graphResponseCurrent": "当前响应",
@@ -181,6 +187,12 @@ export const zh = {
 
   // VBass
   "vbass.title": "虚拟低音",
+  "vbass.effectSketch": "效果示意 · 低频输入与生成谐波（非精确传函）",
+  "vbass.controlsAria": "VBass 参数控制",
+  "vbass.sketch.low": "低频",
+  "vbass.sketch.high": "高频",
+  "vbass.sketch.off": "已旁路",
+  "vbass.sketch.bypass": "旁路",
   "vbass.on": "开启",
   "vbass.off": "关闭",
   "vbass.fields.fc.label": "截止频率",
@@ -389,6 +401,7 @@ export const zh = {
   // Workspace
   "workspace.editorAria": "EQ 编辑器",
   "workspace.splitterAria": "调整 EQ 编辑器与信号流区域高度",
+  "workspace.railSplitterAria": "调整处理链侧栏宽度",
   "workspace.flowAria": "信号流拓扑",
 
   // Error boundary

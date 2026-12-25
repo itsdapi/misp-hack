@@ -290,6 +290,7 @@ Get-FileHash builds/tuning/eq77_low_cut_stream.bin, builds/tuning/eq77_readback.
 | `docs/tooling-and-build.md` | Editor, offline build path, EQ playground, proof-of-concept artifacts |
 | `docs/flash-and-validation.md` | Flash environment, hardware validation, verification status, safety notes |
 | `docs/media-nodes.md` | Machine-readable cheat sheet of every decoded parameter block |
+| `docs/media-adjustable-nodes.md` | Per-node parameter layouts and offline / live adjustment recipes |
 | `docs/custom-tones.md` | Extract/decode WTS tones, prepare custom audio, package and flash `tone_en` |
 | `docs/usb-dac-plan.md` | USB DAC (UAC) implementation plan, RAM feasibility check, board-support requirements, safety gates |
 | `jl-uboot-tool/docs/how-to-enter-uboot.md` | How to enter the chip's USB download (UBOOT) mode |

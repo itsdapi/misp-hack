@@ -10,6 +10,7 @@ import {
   bandResponseDb,
   compositeResponseDb,
   dbToNorm,
+  filterTypeInfo,
   freqToNorm,
   isComputedBand,
   logFrequencies,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/eq"
 import { useI18n } from "@/i18n"
 import { formatFreqShort, formatSigned } from "@/lib/format"
-import type { EqConfig } from "@/lib/types"
+import type { Band, EqConfig } from "@/lib/types"
 import { clamp, cn } from "@/lib/utils"
 import { useElementSize } from "@/hooks/use-element-size"
 import { useStudioStore } from "@/store/studio"
@@ -38,9 +39,17 @@ interface DragState {
   startY: number
   startFreq: number
   startGain: number
+  /** 0 = gain ignored (HP/LP), 1 = Bell, 2 = shelf (handle sits at half gain). */
+  gainDragScale: number
   plotW: number
   plotH: number
   moved: boolean
+}
+
+function bandHandleDb(band: Band) {
+  if (!isComputedBand(band)) return band.gain_db
+  const [db] = bandResponseDb(band, [band.freq])
+  return Number.isFinite(db) ? db : band.gain_db
 }
 
 export interface EqGraphProps {
@@ -74,10 +83,10 @@ export function EqGraph({
   const wheelTimer = useRef<number | null>(null)
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "")
 
-  const width = Math.max(320, Math.floor(size.width || 800))
-  const height = Math.max(180, Math.floor(size.height || 360))
-  const plotW = Math.max(100, width - MARGIN.left - MARGIN.right)
-  const plotH = Math.max(80, height - MARGIN.top - MARGIN.bottom)
+  const width = Math.max(1, Math.floor(size.width || 800))
+  const height = Math.max(1, Math.floor(size.height || 240))
+  const plotW = Math.max(48, width - MARGIN.left - MARGIN.right)
+  const plotH = Math.max(48, height - MARGIN.top - MARGIN.bottom)
 
   const freqs = useMemo(() => logFrequencies(420), [])
   const xForFreq = (freq: number) => MARGIN.left + freqToNorm(freq) * plotW
@@ -186,6 +195,11 @@ export function EqGraph({
       startY: event.clientY,
       startFreq: band.freq,
       startGain: band.gain_db,
+      gainDragScale: !filterTypeInfo(band.iir_type).usesGain
+        ? 0
+        : band.iir_type >= 3 && band.iir_type <= 6
+          ? 2
+          : 1,
       plotW,
       plotH,
       moved: false,
@@ -205,13 +219,15 @@ export function EqGraph({
       clamp(drag.startFreq * Math.exp(dxNorm * freqSpan), UI_RANGES.freqMin, UI_RANGES.freqMax)
     )
     const dyNorm = ((event.clientY - drag.startY) / drag.plotH) * fine
-    const nextGain = quantizeGain(
-      clamp(
-        drag.startGain - dyNorm * (GRAPH_DB_MAX - GRAPH_DB_MIN),
-        UI_RANGES.gainMin,
-        UI_RANGES.gainMax
-      )
-    )
+    const nextGain = drag.gainDragScale === 0
+      ? drag.startGain
+      : quantizeGain(
+          clamp(
+            drag.startGain - dyNorm * (GRAPH_DB_MAX - GRAPH_DB_MIN) * drag.gainDragScale,
+            UI_RANGES.gainMin,
+            UI_RANGES.gainMax
+          )
+        )
     const store = useStudioStore.getState()
     const currentEntry = store.document?.configs[configId]
     const currentBand = currentEntry?.kind === "eq" ? currentEntry.value.bands[drag.bandIndex] : undefined
@@ -268,6 +284,7 @@ export function EqGraph({
       <svg
         className="absolute inset-0 size-full select-none"
         viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
         width={width}
         height={height}
         role="img"
@@ -437,7 +454,7 @@ export function EqGraph({
           <path
             d={currentLine}
             fill="none"
-            stroke={`url(#stroke-${uid})`}
+            stroke="#c77be0"
             strokeWidth="2.4"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -449,7 +466,7 @@ export function EqGraph({
         <g>
           {computedBands.map(({ band, index }) => {
             const x = xForFreq(band.freq)
-            const y = yForDb(band.gain_db)
+            const y = yForDb(bandHandleDb(band))
             const selected = index === selectedBandIndex
             return (
               <g
@@ -470,6 +487,7 @@ export function EqGraph({
                     index: index + 1,
                     freq: formatFreqShort(band.freq),
                     gain: formatSigned(band.gain_db),
+                    qLabel: filterTypeInfo(band.iir_type).qIsSlope ? t("eq.slopeLabel") : t("eq.qLabel"),
                     q: band.q,
                   })}
                 </title>
@@ -519,7 +537,7 @@ export function EqGraph({
           {selectedBand && isComputedBand(selectedBand) ? (
             (() => {
               const x = xForFreq(selectedBand.freq)
-              const y = yForDb(selectedBand.gain_db)
+              const y = yForDb(bandHandleDb(selectedBand))
               const label = `${formatFreqShort(selectedBand.freq)} Hz · ${formatSigned(selectedBand.gain_db)} dB`
               const pillW = 114
               const pillH = 19
@@ -533,7 +551,6 @@ export function EqGraph({
                     y={py}
                     width={pillW}
                     height={pillH}
-                    rx={5}
                     fill="var(--primary)"
                   />
                   <text
@@ -555,18 +572,18 @@ export function EqGraph({
       </svg>
 
       {/* Legend / status overlays */}
-      <div className="pointer-events-none absolute top-3 left-[54px] flex max-w-[calc(100%-130px)] flex-wrap items-center gap-1.5">
+      <div className="pointer-events-none absolute top-2 left-[52px] right-[150px] z-10 flex flex-wrap items-center gap-1">
         {readOnly ? (
-          <span className="rounded-md border border-border bg-background/85 px-2 py-1 text-[10px] font-medium text-foreground backdrop-blur-sm">
+          <span className="border border-border bg-[#0a0b0b]/90 px-2 py-1 text-[9px] font-medium text-foreground">
             {t("eq.graphReadOnlyNotice")}
           </span>
         ) : null}
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur-sm">
+        <span className="inline-flex items-center gap-1.5 border border-border/70 bg-[#0a0b0b]/90 px-2 py-1 text-[9px] text-muted-foreground">
           <span className="h-0.5 w-4 rounded-full bg-primary" />
           {readOnly ? t("eq.graphResponseBaselineA") : t("eq.graphResponseCurrent")}
         </span>
         {baselineConfig && showReference ? (
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur-sm">
+          <span className="inline-flex items-center gap-1.5 border border-border/70 bg-[#0a0b0b]/90 px-2 py-1 text-[9px] text-muted-foreground">
             <span className="h-0 w-4 border-t border-dashed border-muted-foreground" />
             {readOnly ? t("eq.graphReferenceCurrentB") : t("eq.graphReferenceBaseline")}
           </span>
@@ -578,7 +595,7 @@ export function EqGraph({
           type="button"
           variant="secondary"
           size="xs"
-          className="absolute top-2.5 right-3 bg-background/80 backdrop-blur-sm"
+          className="absolute top-2 right-2 z-10 h-7 rounded-none border border-border bg-[#111313] px-2 text-[9px]"
           aria-pressed={showReference}
           onClick={() => useStudioStore.getState().setShowReference(!showReference)}
         >

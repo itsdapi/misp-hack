@@ -16,22 +16,9 @@ import {
   type NodeTypes,
 } from "@xyflow/react"
 import {
-  ActivityIcon,
-  AudioLinesIcon,
-  BluetoothIcon,
-  BoxIcon,
-  CrosshairIcon,
-  GitBranchIcon,
-  LayersIcon,
-  GitMergeIcon,
-  LayoutGridIcon,
   Maximize2Icon,
   MinusIcon,
   PlusIcon,
-  SlidersHorizontalIcon,
-  SparklesIcon,
-  SpeakerIcon,
-  Volume2Icon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -40,7 +27,7 @@ import { t, useI18n } from "@/i18n"
 import { diffByNode, isSharedNode, type NodeDiff } from "@/lib/diff"
 import { formatSigned } from "@/lib/format"
 import { computeTopologyLayout, mediaPipelineNodeIds, mergePositions, type PipelineBandLayout } from "@/lib/layout"
-import { branchEdgeColor, nodeLabel, nodeMetaFor, resolveNodeConfig, type Branch, type NodeCategory } from "@/lib/nodes"
+import { branchEdgeColor, nodeLabel, nodeMetaFor, resolveNodeConfig, type Branch } from "@/lib/nodes"
 import type { StudioDocument, UiState } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { selectDisplayedBaseline, selectDisplayedDocument, useStudioStore } from "@/store/studio"
@@ -49,7 +36,6 @@ type SignalNodeData = {
   label: string
   subtitle: string
   branch: Branch
-  category: NodeCategory
   editable: boolean
   modified: boolean
   selected: boolean
@@ -61,57 +47,17 @@ type SignalFlowNode = Node<SignalNodeData, "signal">
 type LaneLabelFlowNode = Node<{ title: string }, "laneLabel">
 type CanvasFlowNode = SignalFlowNode | LaneLabelFlowNode
 
-function iconForCategory(category: NodeCategory) {
-  switch (category) {
-    case "source":
-      return BluetoothIcon
-    case "mixer":
-      return AudioLinesIcon
-    case "eq":
-      return SlidersHorizontalIcon
-    case "split":
-      return GitBranchIcon
-    case "merge":
-      return GitMergeIcon
-    case "gain":
-      return Volume2Icon
-    case "dynamic":
-      return ActivityIcon
-    case "effect":
-      return SparklesIcon
-    case "output":
-      return SpeakerIcon
-    default:
-      return BoxIcon
-  }
-}
-
-function branchChipClass(branch: Branch, editable: boolean) {
-  if (branch === "high") {
-    return editable
-      ? "border-primary/30 bg-primary/10 text-primary"
-      : "border-primary/20 bg-primary/5 text-primary/80"
-  }
-  if (branch === "low") {
-    return editable
-      ? "border-chart-3/35 bg-chart-3/10 text-chart-3"
-      : "border-chart-3/20 bg-chart-3/5 text-chart-3/80"
-  }
-  return "border-border bg-muted text-muted-foreground"
-}
-
 function SignalNodeView({ data }: NodeProps<SignalFlowNode>) {
   const { t } = useI18n()
-  const Icon = iconForCategory(data.category)
   return (
     <div
       title={data.fullTitle}
       data-selected={data.selected || undefined}
       data-editable={data.editable || undefined}
       className={cn(
-        "group relative flex h-[46px] w-[148px] items-center gap-2 rounded-md border bg-card px-2 transition-colors",
+        "group relative flex h-[46px] w-[148px] items-center gap-2 border bg-card px-2 transition-colors",
         data.selected
-          ? "border-primary ring-1 ring-primary/30"
+          ? "border-primary bg-primary text-primary-foreground ring-1 ring-primary/30"
           : "border-border/85 hover:border-muted-foreground/45"
       )}
     >
@@ -121,30 +67,22 @@ function SignalNodeView({ data }: NodeProps<SignalFlowNode>) {
         isConnectable={false}
         className="!left-[-4px] !size-[7px] !border-background !bg-muted-foreground/70"
       />
-      <div
-        className={cn(
-          "flex size-5 shrink-0 items-center justify-center rounded border",
-          branchChipClass(data.branch, data.editable)
-        )}
-      >
-        <Icon className="size-3" />
-      </div>
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
         <div className="flex items-center gap-1">
           <span
             className={cn(
               "truncate text-[10.5px] leading-none font-semibold tracking-tight",
-              data.selected ? "text-primary" : "text-foreground/95",
+              data.selected ? "text-primary-foreground" : "text-foreground/95",
               !data.editable && !data.selected && "text-foreground/75"
             )}
           >
             {data.label}
           </span>
           {data.modified ? (
-            <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label={t("signal.modifiedAria")} />
+            <span className={cn("size-1.5 shrink-0 rounded-full", data.selected ? "bg-primary-foreground" : "bg-primary")} aria-label={t("signal.modifiedAria")} />
           ) : null}
         </div>
-        <span className="truncate text-[8.5px] leading-none text-muted-foreground">
+        <span className={cn("truncate text-[8.5px] leading-none", data.selected ? "text-primary-foreground/80" : "text-muted-foreground")}>
           {data.subtitle}
         </span>
       </div>
@@ -235,7 +173,6 @@ function buildNodes(
         label: nodeLabel(node),
         subtitle,
         branch: meta.branch,
-        category: meta.category,
         editable,
         modified: changeRows > 0,
         selected: node.id === ui.selectedNodeId,
@@ -417,13 +354,12 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#0b0e12]">
-      <div className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-card/45 px-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <GitBranchIcon className="size-3.5 text-primary" />
-          <span className="text-xs font-semibold tracking-tight text-foreground">{t("signal.title")}</span>
+    <div className="flex min-h-0 flex-1 flex-col bg-[#0d0f0e]">
+      <div className="flex h-[37px] shrink-0 items-center gap-2 border-b border-border bg-[#101212] px-3">
+        <div className="flex min-w-[90px] shrink-0 items-center gap-2">
+          <span className="whitespace-nowrap text-[10px] font-semibold tracking-tight text-foreground">{t("signal.title")}</span>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex min-w-0 shrink items-center justify-end gap-1 overflow-hidden">
           {hiddenCount > 0 ? (
             <span
               className="hidden text-[10px] text-muted-foreground lg:inline"
@@ -432,7 +368,7 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
               {t("signal.hiddenEdges", { count: hiddenCount })}
             </span>
           ) : null}
-          <span className="text-[11px] text-muted-foreground tabular-nums">
+          <span className="hidden truncate text-[9px] text-muted-foreground tabular-nums 2xl:inline">
             {showAllNodes || visibleNodeCount === doc.topology.nodes.length
               ? t("signal.nodeCountSummary", { nodes: visibleNodeCount, edges: edges.length })
               : t("signal.mediaNodeCountSummary", {
@@ -441,11 +377,10 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
                   total: doc.topology.nodes.length,
                 })}
           </span>
-          <Button type="button" variant="ghost" size="xs" onClick={() => focusSelectedNode(200)} title={t("signal.focusSelectedTitle")}>
-            <CrosshairIcon data-icon="inline-start" />
+          <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={() => focusSelectedNode(200)} title={t("signal.focusSelectedTitle")}>
             {t("signal.focusSelected")}
           </Button>
-          <Button type="button" variant="ghost" size="xs" onClick={() => fitOverview(260)} title={t("signal.fitAllTitle")}>
+          <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={() => fitOverview(260)} title={t("signal.fitAllTitle")}>
             {t("signal.fitAll")}
           </Button>
           {doc.topology.nodes.length > visibleNodeCount ? (
@@ -453,10 +388,10 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
               type="button"
               variant="ghost"
               size="xs"
+              className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]"
               onClick={() => setShowAllNodes(true)}
               title={t("signal.showAllTitle")}
             >
-              <LayersIcon data-icon="inline-start" />
               {t("signal.showAll")}
             </Button>
           ) : (
@@ -464,15 +399,14 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
               type="button"
               variant="ghost"
               size="xs"
+              className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]"
               onClick={() => setShowAllNodes(false)}
               title={t("signal.mediaOnlyTitle")}
             >
-              <CrosshairIcon data-icon="inline-start" />
               {t("signal.mediaOnly")}
             </Button>
           )}
-          <Button type="button" variant="ghost" size="xs" onClick={handleResetLayout}>
-            <LayoutGridIcon data-icon="inline-start" />
+          <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={handleResetLayout}>
             {t("signal.resetLayout")}
           </Button>
         </div>

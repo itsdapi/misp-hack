@@ -1,7 +1,6 @@
 import { useMemo } from "react"
 
 import { HardwareConnectionControl } from "@/components/hardware-connection"
-import { LanguageSwitcher } from "@/components/language-switcher"
 import { useI18n } from "@/i18n"
 import { diffDocuments, totalChangeRows } from "@/lib/diff"
 import { modeLabel } from "@/lib/types"
@@ -30,10 +29,9 @@ export function StatusBar() {
 
   if (!doc) {
     return (
-      <footer className="flex h-7 shrink-0 items-center border-t border-border bg-card/50 px-3 text-[10px] text-muted-foreground">
+      <footer className="flex h-[27px] shrink-0 items-center border-t border-border bg-[#101212] px-3 text-[9px] text-muted-foreground">
         <div className="flex-1" />
         <HardwareConnectionControl />
-        <LanguageSwitcher compact />
       </footer>
     )
   }
@@ -46,10 +44,10 @@ export function StatusBar() {
   const fileTitle =
     projectPath ??
     (sourcePath ? t("status.sourceFirmwareTitle", { path: sourcePath }) : t("status.unsavedFile"))
-  const taskText = task && task.key !== "status.ready" ? t(task.key, task.params) : null
+  const taskText = task && task.key !== "status.ready" && task.key !== "preview.task.failed" ? t(task.key, task.params) : null
 
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-2 border-t border-border bg-card/50 px-3 text-[10px] text-muted-foreground">
+    <footer className="flex h-[27px] shrink-0 items-center gap-2 border-t border-border bg-[#101212] px-3 text-[9px] text-muted-foreground">
       <span className="min-w-0 max-w-[150px] truncate" title={doc.device.model}>{doc.device.model}</span>
       <span className="hidden min-w-0 max-w-[180px] truncate border-l border-border pl-2 sm:inline" title={fileTitle}>
         {fileLabel}
@@ -96,9 +94,7 @@ export function StatusBar() {
           {lastPreview.stale ? t("status.previewStaleSuffix") : ""}
         </span>
       ) : null}
-      <span className={`shrink-0 border-l border-border pl-2 ${isDirty ? "text-primary" : ""}`}>
-        {isDirty ? t("status.unsaved") : t("status.saved")}
-      </span>
+      {projectPath ? <span className={`shrink-0 border-l border-border pl-2 ${isDirty ? "text-primary" : ""}`}>{isDirty ? t("status.unsaved") : t("status.saved")}</span> : isDirty ? <span className="shrink-0 border-l border-border pl-2 text-primary">{t("status.unsaved")}</span> : null}
       {error ? (
         <span
           className="min-w-0 flex-1 truncate border-l border-border pl-2 text-destructive"
@@ -116,7 +112,6 @@ export function StatusBar() {
         </span>
       ) : null}
       <HardwareConnectionControl />
-      <LanguageSwitcher compact />
     </footer>
   )
 }

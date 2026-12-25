@@ -104,12 +104,15 @@ export interface StudioState {
   resetNodeToInitial: (nodeId: string) => void
   resetAllToBaseline: () => void
   setVBassField: (configId: string, field: keyof VBassConfig, value: number) => void
+  liveUpdateVBassField: (configId: string, field: keyof VBassConfig, value: number) => void
 
   setMode: (mode: string) => void
   setCompare: (compare: CompareMode) => void
   selectNode: (nodeId: string) => void
   selectBand: (index: number) => void
-  setSplitRatio: (ratio: number) => void
+  setSplitRatio: (ratio: number, immediate?: boolean) => void
+  setNodeRailWidth: (width: number, immediate?: boolean) => void
+  setNodeRailCollapsed: (collapsed: boolean) => void
   updateNodePosition: (nodeId: string, position: Point) => void
   resetLayout: () => void
   setShowReference: (show: boolean) => void
@@ -144,12 +147,58 @@ export interface StudioState {
   clearError: () => void
 }
 
+export const NODE_RAIL_MIN_WIDTH = 140
+export const NODE_RAIL_DEFAULT_WIDTH = 164
+export const NODE_RAIL_MAX_WIDTH = 260
+const UI_LAYOUT_KEY = "misp-studio.ui-layout"
+const DEFAULT_LAYOUT = { splitRatio: 0.65, nodeRailWidth: NODE_RAIL_DEFAULT_WIDTH, nodeRailCollapsed: false }
+function readUiLayout() {
+  try {
+    if (typeof window === "undefined") return DEFAULT_LAYOUT
+    const raw = window.localStorage.getItem(UI_LAYOUT_KEY)
+    if (!raw) return DEFAULT_LAYOUT
+    const value = JSON.parse(raw) as Record<string, unknown>
+    return {
+      splitRatio: typeof value.splitRatio === "number" && Number.isFinite(value.splitRatio) ? clamp(value.splitRatio, 0.3, 0.8) : DEFAULT_LAYOUT.splitRatio,
+      nodeRailWidth: typeof value.nodeRailWidth === "number" && Number.isFinite(value.nodeRailWidth) ? clamp(value.nodeRailWidth, NODE_RAIL_MIN_WIDTH, NODE_RAIL_MAX_WIDTH) : DEFAULT_LAYOUT.nodeRailWidth,
+      nodeRailCollapsed: typeof value.nodeRailCollapsed === "boolean" ? value.nodeRailCollapsed : DEFAULT_LAYOUT.nodeRailCollapsed,
+    }
+  } catch { return DEFAULT_LAYOUT }
+}
+let layoutWriteTimer: ReturnType<typeof setTimeout> | null = null
+let queuedLayout: Pick<UiState, "splitRatio" | "nodeRailWidth" | "nodeRailCollapsed"> | null = null
+function persistUiLayout(ui: UiState) {
+  if (typeof window === "undefined") return
+  if (layoutWriteTimer) clearTimeout(layoutWriteTimer)
+  queuedLayout = { splitRatio: ui.splitRatio, nodeRailWidth: ui.nodeRailWidth, nodeRailCollapsed: ui.nodeRailCollapsed }
+  layoutWriteTimer = setTimeout(() => {
+    layoutWriteTimer = null
+    try {
+      if (queuedLayout) window.localStorage.setItem(UI_LAYOUT_KEY, JSON.stringify(queuedLayout))
+      queuedLayout = null
+    } catch { /* storage may be unavailable in restricted environments */ }
+  }, 180)
+}
+function persistUiLayoutNow(ui: UiState) {
+  if (layoutWriteTimer) clearTimeout(layoutWriteTimer)
+  layoutWriteTimer = null
+  queuedLayout = { splitRatio: ui.splitRatio, nodeRailWidth: ui.nodeRailWidth, nodeRailCollapsed: ui.nodeRailCollapsed }
+  try { if (typeof window !== "undefined") window.localStorage.setItem(UI_LAYOUT_KEY, JSON.stringify(queuedLayout)) } catch { /* storage may be unavailable */ }
+  queuedLayout = null
+}
+if (typeof window !== "undefined") window.addEventListener("pagehide", () => {
+  if (layoutWriteTimer) clearTimeout(layoutWriteTimer)
+  layoutWriteTimer = null
+  try { if (queuedLayout) window.localStorage.setItem(UI_LAYOUT_KEY, JSON.stringify(queuedLayout)) } catch { /* storage may be unavailable */ }
+  queuedLayout = null
+})
+
 const initialUi: UiState = {
   selectedNodeId: null,
   selectedBandIndex: 0,
   mode: "standard",
   compare: "B",
-  splitRatio: 0.65,
+  ...readUiLayout(),
   nodePositions: {},
   showReference: true,
   modSheetOpen: false,
@@ -447,6 +496,21 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     set({ document: next, past: [...state.past, doc].slice(-HISTORY_LIMIT), future: [] })
   },
 
+  liveUpdateVBassField: (configId, field, value) => {
+    const state = get()
+    if (!state.document || state.viewingSnapshot || state.ui.compare === "A" || !isValidVBassValue(field, value)) return
+    const currentEntry = state.document.configs[configId]
+    if (!currentEntry || currentEntry.kind !== "vbass" || currentEntry.value[field] === value) return
+    const base = state.pending ?? state.document
+    const entry = base.configs[configId]
+    if (!entry || entry.kind !== "vbass") return
+    const next = produce(base, (draft) => {
+      const target = draft.configs[configId]
+      if (target?.kind === "vbass") target.value[field] = value
+    })
+    set(next === base ? { document: base, pending: null } : { document: next, pending: base })
+  },
+
   setMode: (mode) => {
     const state = get()
     if (!state.document || !state.document.modes.includes(mode)) return
@@ -491,11 +555,25 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     set({ ui: { ...state.ui, selectedBandIndex: clamped } })
   },
 
-  setSplitRatio: (ratio) => {
-    set((state) => ({
-      ui: { ...state.ui, splitRatio: clamp(ratio, 0.3, 0.8) },
-    }))
+  setSplitRatio: (ratio, immediate = false) => {
+    set((state) => {
+      const ui = { ...state.ui, splitRatio: clamp(ratio, 0.3, 0.8) }
+      if (immediate) persistUiLayoutNow(ui); else persistUiLayout(ui)
+      return { ui }
+    })
   },
+
+  setNodeRailWidth: (width, immediate = false) => set((state) => {
+    const ui = { ...state.ui, nodeRailWidth: clamp(width, NODE_RAIL_MIN_WIDTH, NODE_RAIL_MAX_WIDTH) }
+    if (immediate) persistUiLayoutNow(ui); else persistUiLayout(ui)
+    return { ui }
+  }),
+
+  setNodeRailCollapsed: (collapsed) => set((state) => {
+    const ui = { ...state.ui, nodeRailCollapsed: collapsed }
+    persistUiLayoutNow(ui)
+    return { ui }
+  }),
 
   updateNodePosition: (nodeId, position) => {
     const state = get()
