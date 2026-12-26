@@ -8,6 +8,9 @@ export const zh = {
   // Language switcher
   "language.label": "语言",
   "settings.autoUsbRefresh": "自动刷新设备状态",
+  "settings.testErrorCopy": "测试错误复制",
+  "settings.testErrorTitle": "测试错误",
+  "settings.testErrorDescription": "这是一条用于验证剪贴板的测试消息。",
   "language.switch": "切换语言",
 
   // Mode / baseline labels
@@ -66,6 +69,11 @@ export const zh = {
   "toolbar.previewTooltip": "试听当前模式（仅 RAM）{suffix}",
   "toolbar.previewTooltipASuffix": " · A 基准",
   "toolbar.flash": "刷入",
+  "toolbar.flashPrepare": "准备刷入",
+  "toolbar.flashPrepareDesc": "先构建并验证刷入产物，再确认写入设备。",
+  "toast.copyError": "复制错误",
+  "toast.errorCopied": "已复制错误",
+  "toast.copyFailed": "无法复制错误",
   "toolbar.flashTitle": "构建并验证刷入产物，确认后才请求管理员权限写入音箱；当前只刷入变化的资源扇区，其他扇区暂不支持刷入",
 
   // Welcome

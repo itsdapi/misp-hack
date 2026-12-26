@@ -2,6 +2,7 @@ import { LanguagesIcon } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
+  DropdownMenuItem,
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
@@ -11,6 +12,7 @@ import {
 import { LOCALES, useI18n } from "@/i18n"
 import { ToolbarMenuTrigger } from "@/components/toolbar-menu-trigger"
 import { ToolbarMenuContent } from "@/components/toolbar-menu-content"
+import { copyError } from "@/lib/toast-error"
 import { useStudioStore } from "@/store/studio"
 
 export function SettingsMenu({ labelText }: { labelText: string }) {
@@ -33,6 +35,11 @@ export function SettingsMenu({ labelText }: { labelText: string }) {
         <DropdownMenuCheckboxItem checked={autoUsbRefresh} onCheckedChange={setAutoUsbRefresh}>
           {t("settings.autoUsbRefresh")}
         </DropdownMenuCheckboxItem>
+        <DropdownMenuItem
+          onSelect={() => void copyError(t("settings.testErrorTitle"), t("settings.testErrorDescription"))}
+        >
+          {t("settings.testErrorCopy")}
+        </DropdownMenuItem>
       </ToolbarMenuContent>
     </DropdownMenu>
   )

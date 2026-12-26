@@ -1,6 +1,8 @@
 import { useMemo } from "react"
 import { toast } from "sonner"
 
+import { toastError } from "@/lib/toast-error"
+
 import { t } from "@/i18n"
 import { FIRMWARE_FILTER, getBackend } from "@/lib/backend"
 import { WORKSPACE_ROW_ID, type SnapshotSummary } from "@/lib/snapshots"
@@ -45,7 +47,7 @@ export async function ensureWorkspaceBaseline2MiB(): Promise<string | null> {
   })
   if (picked.cancelled) return null
   if ("error" in picked) {
-    toast.error(t("hw.error.chooseBackup"), { description: picked.error, duration: 8000 })
+    toastError(t("hw.error.chooseBackup"), { description: picked.error, duration: 8000 })
     return null
   }
   const loaded = await backend.request<{
@@ -55,15 +57,15 @@ export async function ensureWorkspaceBaseline2MiB(): Promise<string | null> {
     streamPath: string
   }>("load_firmware", { path: picked.path })
   if (!loaded.ok || !loaded.data) {
-    toast.error(t("hw.error.readBackup"), { description: loaded.error, duration: 9000 })
+    toastError(t("hw.error.readBackup"), { description: loaded.error, duration: 9000 })
     return null
   }
   if (loaded.data.source.kind !== "image" || !loaded.data.baseline) {
-    toast.error(t("hw.error.needFullBackup"), { description: t("hw.error.needFullBackupDesc"), duration: 9000 })
+    toastError(t("hw.error.needFullBackup"), { description: t("hw.error.needFullBackupDesc"), duration: 9000 })
     return null
   }
   if (loaded.data.document.device.sourceSha256 !== doc.device.sourceSha256) {
-    toast.error(t("hw.error.backupMismatch"), { description: t("hw.error.backupMismatchDesc"), duration: 9000 })
+    toastError(t("hw.error.backupMismatch"), { description: t("hw.error.backupMismatchDesc"), duration: 9000 })
     return null
   }
   useStudioStore.getState().setFirmwareBaseline(loaded.data.baseline.path, loaded.data.streamPath)
@@ -111,7 +113,7 @@ export function useSnapshotActions() {
         useStudioStore.getState().setViewingSnapshot(loaded)
         return true
       } catch (error) {
-        toast.error(t("snap.actionFailed"), { description: messageOf(error), duration: 8000 })
+        toastError(t("snap.actionFailed"), { description: messageOf(error), duration: 8000 })
         return false
       }
     }
@@ -136,7 +138,7 @@ export function useSnapshotActions() {
         toast.success(t("snap.replacedToast"), { description: t("snap.replacedDesc") })
         return true
       } catch (error) {
-        toast.error(t("snap.actionFailed"), { description: messageOf(error), duration: 8000 })
+        toastError(t("snap.actionFailed"), { description: messageOf(error), duration: 8000 })
         return false
       }
     }
@@ -153,7 +155,7 @@ export function useSnapshotActions() {
       if (!baselinePath) return false
       const check = validateDocument(useStudioStore.getState().document ?? doc)
       if (!check.ok) {
-        toast.error(t("snap.actionFailed"), { description: check.error, duration: 8000 })
+        toastError(t("snap.actionFailed"), { description: check.error, duration: 8000 })
         return false
       }
       const res = await getBackend().request<SnapshotSummary>("save_workspace_snapshot", {
@@ -162,7 +164,7 @@ export function useSnapshotActions() {
         note: "",
       })
       if (!res.ok || !res.data) {
-        toast.error(t("snap.actionFailed"), { description: res.error, duration: 8000 })
+        toastError(t("snap.actionFailed"), { description: res.error, duration: 8000 })
         return false
       }
       // Changes are now saved as a snapshot — workspace no longer counts as unsaved.
@@ -186,7 +188,7 @@ export function useSnapshotActions() {
         .filter((p): p is string => Boolean(p))
       const res = await getBackend().request("delete_snapshot", { snapshotId, protectedPaths })
       if (!res.ok) {
-        toast.error(t("snap.actionFailed"), { description: res.error, duration: 8000 })
+        toastError(t("snap.actionFailed"), { description: res.error, duration: 8000 })
         return
       }
       if (useStudioStore.getState().viewingSnapshot?.meta.id === snapshotId) {

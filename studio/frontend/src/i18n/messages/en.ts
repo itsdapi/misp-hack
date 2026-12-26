@@ -10,6 +10,9 @@ export const en: Record<MessageKey, string> = {
   // Language switcher
   "language.label": "Language",
   "settings.autoUsbRefresh": "Automatically refresh device status",
+  "settings.testErrorCopy": "Test error copying",
+  "settings.testErrorTitle": "Test error",
+  "settings.testErrorDescription": "This is a test message for verifying the clipboard.",
   "language.switch": "Switch language",
 
   // Mode / baseline labels
@@ -69,6 +72,11 @@ export const en: Record<MessageKey, string> = {
   "toolbar.previewTooltip": "Preview current mode (RAM only){suffix}",
   "toolbar.previewTooltipASuffix": " · A baseline",
   "toolbar.flash": "Flash",
+  "toolbar.flashPrepare": "Prepare flash",
+  "toolbar.flashPrepareDesc": "Build and verify the flash artifact, then confirm before writing to the device.",
+  "toast.copyError": "Copy error",
+  "toast.errorCopied": "Error copied",
+  "toast.copyFailed": "Could not copy error",
   "toolbar.flashTitle":
     "Build and verify flash artifacts; writes only changed resource sectors (other sectors unsupported) after admin confirmation",
 

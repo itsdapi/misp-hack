@@ -1,6 +1,8 @@
 import { useMemo } from "react"
 import { toast } from "sonner"
 
+import { toastError } from "@/lib/toast-error"
+
 import { t } from "@/i18n"
 import { getBackend } from "@/lib/backend"
 import { releaseDeviceFlow, tryAcquireDeviceFlow } from "@/lib/device-guard"
@@ -59,7 +61,7 @@ function failTask(message: string, title = t("hw.error.generic")) {
   store.setHardwareTask(task)
   store.setError(message)
   store.setTask({ key: "status.ready" })
-  toast.error(title, { description: message, duration: 9000 })
+  toastError(title, { description: message, duration: 9000 })
 }
 
 async function finishProgress(jobPath: string, onLines: (lines: string[]) => void) {
@@ -109,7 +111,7 @@ export function useHardwareActions() {
         connectionPhase: store.connection.phase,
       })
       if (busy) {
-        toast.error(t("hw.error.deviceBusy"), {
+        toastError(t("hw.error.deviceBusy"), {
           description: t("hw.error.deviceBusyDesc"),
           duration: 8000,
         })
@@ -118,7 +120,7 @@ export function useHardwareActions() {
       try {
         const backend = getBackend()
         if (backend.runtime !== "tauri") {
-          toast.error(t("hw.error.extractDesktop"), {
+          toastError(t("hw.error.extractDesktop"), {
             description: t("hw.error.desktopDescBrowser"),
             duration: 8000,
           })
@@ -127,7 +129,7 @@ export function useHardwareActions() {
         const picked = await backend.pickDirectory({ title: t("hw.dialog.extractDirTitle") })
         if (picked.cancelled) return
         if ("error" in picked) {
-          toast.error(t("hw.error.chooseSaveLocation"), { description: picked.error, duration: 8000 })
+          toastError(t("hw.error.chooseSaveLocation"), { description: picked.error, duration: 8000 })
           return
         }
         useStudioStore.getState().setHardwareTask({
@@ -217,7 +219,7 @@ export function useHardwareActions() {
         connectionPhase: store.connection.phase,
       })
       if (busy) {
-        toast.error(t("hw.error.deviceBusy"), {
+        toastError(t("hw.error.deviceBusy"), {
           description: t("hw.error.deviceBusyDesc"),
           duration: 8000,
         })
@@ -244,7 +246,7 @@ export function useHardwareActions() {
       if (!store.document) return
       const backend = getBackend()
       if (backend.runtime !== "tauri") {
-        toast.error(t("hw.error.flashDesktop"), {
+        toastError(t("hw.error.flashDesktop"), {
           description: t("hw.error.desktopDescBrowser"),
           duration: 8000,
         })
@@ -255,7 +257,7 @@ export function useHardwareActions() {
       if (store.viewingSnapshot) {
         const v = store.viewingSnapshot
         if (!v.meta.valid) {
-          toast.error(t("snap.actionFailed"), { description: t("snap.invalidBadge") })
+          toastError(t("snap.actionFailed"), { description: t("snap.invalidBadge") })
           return
         }
         const name = v.meta.note.trim() || new Date(v.meta.createdAt).toLocaleString()
@@ -279,7 +281,7 @@ export function useHardwareActions() {
 
       // Viewing current workspace -> build full target offline from current Document.
       if (store.isDemo) {
-        toast.error(t("hw.error.demoCannotFlash"), {
+        toastError(t("hw.error.demoCannotFlash"), {
           description: t("hw.error.demoCannotFlashDesc"),
           duration: 9000,
         })
@@ -288,7 +290,7 @@ export function useHardwareActions() {
       const doc = store.document
       const baselinePath = await ensureWorkspaceBaseline2MiB()
       if (!baselinePath) {
-        toast.error(t("hw.error.missingBaseline"), {
+        toastError(t("hw.error.missingBaseline"), {
           description: t("hw.error.missingBaselineDesc"),
           duration: 8000,
         })
@@ -296,7 +298,7 @@ export function useHardwareActions() {
       }
       const validation = validateDocument(doc)
       if (!validation.ok) {
-        toast.error(t("hw.error.cannotBuildFlash"), { description: validation.error, duration: 8000 })
+        toastError(t("hw.error.cannotBuildFlash"), { description: validation.error, duration: 8000 })
         return
       }
       useStudioStore.getState().setTask({ key: "hw.task.buildingFlash" })
@@ -306,14 +308,14 @@ export function useHardwareActions() {
       })
       if (!response.ok || !response.data) {
         useStudioStore.getState().setTask({ key: "status.ready" })
-        toast.error(t("hw.error.cannotBuildFlash"), {
+        toastError(t("hw.error.cannotBuildFlash"), {
           description: response.error ?? t("project.error.unknownCore"),
           duration: 9000,
         })
         return
       }
       if (useStudioStore.getState().document !== doc) {
-        toast.error(t("hw.dialog.buildStale"), { duration: 8000 })
+        toastError(t("hw.dialog.buildStale"), { duration: 8000 })
         useStudioStore.getState().setTask({ key: "status.ready" })
         return
       }
@@ -345,7 +347,7 @@ export function useHardwareActions() {
         connectionPhase: store.connection.phase,
       })
       if (busy) {
-        toast.error(t("hw.error.deviceBusy"), {
+        toastError(t("hw.error.deviceBusy"), {
           description: t("hw.error.deviceBusyDesc"),
           duration: 8000,
         })

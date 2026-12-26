@@ -1,6 +1,8 @@
 import { useMemo } from "react"
 import { toast } from "sonner"
 
+import { toastError } from "@/lib/toast-error"
+
 import { t } from "@/i18n"
 import { FIRMWARE_FILTER, JSON_FILTER, getBackend } from "@/lib/backend"
 import { releaseDeviceFlow, tryAcquireDeviceFlow } from "@/lib/device-guard"
@@ -45,7 +47,7 @@ async function closeNativeWindow() {
     allowNativeClose = false
     const message = error instanceof Error ? error.message : String(error)
     useStudioStore.getState().setError(message)
-    toast.error(t("project.error.closeWindow"), { description: message, duration: 8000 })
+    toastError(t("project.error.closeWindow"), { description: message, duration: 8000 })
   }
 }
 
@@ -53,7 +55,7 @@ function reportError(title: string, description: string) {
   const store = useStudioStore.getState()
   store.setError(description)
   store.setTask({ key: "status.ready" })
-  toast.error(title, { description, duration: 9000 })
+  toastError(title, { description, duration: 9000 })
 }
 
 function extOf(path: string) {
@@ -171,7 +173,7 @@ export function useProjectActions() {
     }
 
     const unsupportedFileToast = () => {
-      toast.error(t("project.error.unsupportedFile"), {
+      toastError(t("project.error.unsupportedFile"), {
         description: t("project.unsupportedFileDesc"),
       })
     }
@@ -187,7 +189,7 @@ export function useProjectActions() {
         return
       }
       if (ext === "bin" || ext === "img" || ext === "fw") {
-        toast.error(t("project.error.importFirmwareDesktop"), {
+        toastError(t("project.error.importFirmwareDesktop"), {
           description: t("project.importFirmwareBrowserDescDrop"),
           duration: 8000,
         })
@@ -250,7 +252,7 @@ export function useProjectActions() {
 
     const importFirmware = async () => {
       if (!isTauriRuntime()) {
-        toast.error(t("project.error.importFirmwareDesktop"), {
+        toastError(t("project.error.importFirmwareDesktop"), {
           description: t("project.importFirmwareBrowserDesc"),
           duration: 8000,
         })
@@ -357,13 +359,13 @@ export function useProjectActions() {
       const doc = state.document
       if (!doc) return
       if (!isTauriRuntime()) {
-        toast.error(t("project.error.buildFirmwareDesktop"), {
+        toastError(t("project.error.buildFirmwareDesktop"), {
           description: t("project.buildFirmwareBrowserDesc"),
         })
         return
       }
       if (!state.sourcePath) {
-        toast.error(t("project.error.missingSource"), {
+        toastError(t("project.error.missingSource"), {
           description: t("project.missingSourceDesc"),
         })
         return
@@ -411,7 +413,7 @@ export function useProjectActions() {
         connectionPhase: state.connection.phase,
       })
       if (busy) {
-        toast.error(t("project.error.hardwareBusy"), {
+        toastError(t("project.error.hardwareBusy"), {
           description: t("project.hardwareBusyDesc"),
           duration: 8000,
         })

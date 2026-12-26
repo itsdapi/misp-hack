@@ -428,6 +428,103 @@ fn read_job_progress(job_path: String) -> Value {
     })
 }
 
+#[tauri::command]
+fn write_clipboard_text(window: tauri::WebviewWindow, text: String) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::Foundation::{GlobalFree, ERROR_ACCESS_DENIED};
+        use windows_sys::Win32::System::DataExchange::{
+            CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
+        };
+        use windows_sys::Win32::System::Memory::{
+            GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
+        };
+        use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
+
+        let hwnd = window.hwnd().map_err(|error| error.to_string())?;
+        let open = || {
+            for attempt in 0..8 {
+                if unsafe { OpenClipboard(hwnd.0.cast()) } != 0 {
+                    return Ok(());
+                }
+                let error = std::io::Error::last_os_error();
+                if error.raw_os_error() != Some(ERROR_ACCESS_DENIED as i32) || attempt == 7 {
+                    return Err(format!("OpenClipboard: {error}"));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+            unreachable!()
+        };
+        let utf16: Vec<u16> = text
+            .replace("\r\n", "\n")
+            .replace('\n', "\r\n")
+            .replace('\0', "\u{fffd}")
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+
+        // The clipboard takes ownership of the allocation only after SetClipboardData succeeds.
+        unsafe {
+            let memory = GlobalAlloc(GMEM_MOVEABLE, utf16.len() * size_of::<u16>());
+            if memory.is_null() {
+                return Err(std::io::Error::last_os_error().to_string());
+            }
+            let result = (|| {
+                let target = GlobalLock(memory).cast::<u16>();
+                if target.is_null() {
+                    return Err(std::io::Error::last_os_error().to_string());
+                }
+                std::ptr::copy_nonoverlapping(utf16.as_ptr(), target, utf16.len());
+                GlobalUnlock(memory);
+
+                open()?;
+                let result = if EmptyClipboard() == 0 {
+                    Err(format!("EmptyClipboard: {}", std::io::Error::last_os_error()))
+                } else if SetClipboardData(u32::from(CF_UNICODETEXT), memory).is_null() {
+                    Err(format!("SetClipboardData: {}", std::io::Error::last_os_error()))
+                } else {
+                    Ok(())
+                };
+                CloseClipboard();
+                result
+            })();
+            if result.is_err() {
+                GlobalFree(memory);
+            }
+            result?;
+
+            // Reopen the clipboard so this checks the same data a paste target can read.
+            open().map_err(|error| format!("Verify: {error}"))?;
+            let verified = (|| {
+                let data = GetClipboardData(u32::from(CF_UNICODETEXT));
+                if data.is_null() {
+                    return Err(format!("GetClipboardData: {}", std::io::Error::last_os_error()));
+                }
+                if GlobalSize(data) < utf16.len() * size_of::<u16>() {
+                    return Err("Clipboard text changed before verification".into());
+                }
+                let source = GlobalLock(data).cast::<u16>();
+                if source.is_null() {
+                    return Err(format!("GlobalLock (verify): {}", std::io::Error::last_os_error()));
+                }
+                let matches = std::slice::from_raw_parts(source, utf16.len()) == utf16;
+                GlobalUnlock(data);
+                if !matches {
+                    return Err("Clipboard text changed before verification".into());
+                }
+                Ok(true)
+            })();
+            CloseClipboard();
+            verified
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (window, text);
+        Ok(false)
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -438,7 +535,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             studio_request,
             run_hardware_job,
-            read_job_progress
+            read_job_progress,
+            write_clipboard_text
         ])
         .run(tauri::generate_context!())
         .expect("failed to run MISP Studio");

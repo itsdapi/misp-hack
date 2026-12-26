@@ -71,6 +71,7 @@ export function Toolbar() {
   const lastPreview = useStudioStore((state) => state.lastPreview)
   const previewSide = ui.compare === "A" ? "A" : "B"
   const previewPanel = useRef<HTMLDivElement>(null)
+  const flashPanel = useRef<HTMLDivElement>(null)
 
   const [draftName, setDraftName] = useState(doc?.name ?? "")
   useEffect(() => {
@@ -352,17 +353,51 @@ export function Toolbar() {
       </Tooltip>
 
       {/* Flash */}
-      <Button
-        type="button"
-        size="sm"
-        className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#7a612a] bg-transparent px-3 text-[#f1c55a] hover:bg-accent"
-        disabled={previewRunning || hardwareBusy}
-        onClick={() => void hardware.prepareFlash()}
-        title={previewRunning || hardwareBusy ? t("hw.error.deviceBusyDesc") : t("toolbar.flashTitle")}
-      >
-        <HardDriveDownloadIcon data-icon="inline-start" />
-        {t("toolbar.flash")}
-      </Button>
+      <Popover.Root>
+        <Popover.Trigger asChild>
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#7a612a] bg-transparent px-3 text-[#f1c55a] hover:bg-accent"
+            disabled={previewRunning || hardwareBusy}
+            title={previewRunning || hardwareBusy ? t("hw.error.deviceBusyDesc") : t("toolbar.flashTitle")}
+          >
+            <HardDriveDownloadIcon data-icon="inline-start" />
+            {t("toolbar.flash")}
+          </Button>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            ref={flashPanel}
+            side="bottom"
+            align="end"
+            sideOffset={8}
+            collisionPadding={12}
+            aria-label={t("toolbar.flash")}
+            tabIndex={-1}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault()
+              flashPanel.current?.focus()
+            }}
+            className="z-50 w-72 max-w-[calc(100vw-24px)] space-y-2.5 rounded-md border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg"
+          >
+            <p className="font-semibold">{t("toolbar.flash")}</p>
+            <p className="text-muted-foreground">{t("toolbar.flashPrepareDesc")}</p>
+            <div className="flex justify-end">
+              <Popover.Close asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={previewRunning || hardwareBusy}
+                  onClick={() => void hardware.prepareFlash()}
+                >
+                  {t("toolbar.flashPrepare")}
+                </Button>
+              </Popover.Close>
+            </div>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
       {/* Preview */}
       <Popover.Root>
         <Popover.Trigger asChild>
