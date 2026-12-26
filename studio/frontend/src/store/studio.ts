@@ -8,6 +8,7 @@ import {
   emptyConnection,
   routeProbeResult,
   type HardwareConnection,
+  type UsbDeviceCheck,
 } from "@/lib/hardware"
 import { canProbeConnection } from "@/lib/device-guard"
 import { computeLayout, mergePositions } from "@/lib/layout"
@@ -34,6 +35,15 @@ import { isValidVBassValue } from "@/lib/vbass"
 
 const HISTORY_LIMIT = 100
 const READY_TASK: LocalizedMessage = { key: "status.ready" }
+const AUTO_USB_REFRESH_KEY = "misp-studio.auto-usb-refresh"
+
+function readAutoUsbRefresh() {
+  try {
+    return typeof window === "undefined" || window.localStorage.getItem(AUTO_USB_REFRESH_KEY) !== "false"
+  } catch {
+    return true
+  }
+}
 
 /** Structural equality for plain JSON values (config values / Documents). */
 export function jsonEqual(a: unknown, b: unknown): boolean {
@@ -59,6 +69,7 @@ export interface LoadDocumentOptions {
   sourcePath?: string | null
   projectPath?: string | null
   baselinePath?: string | null
+  completedExtraction?: HardwareTask & { kind: "extract"; stage: "done" }
 }
 
 export interface StudioState {
@@ -84,6 +95,9 @@ export interface StudioState {
   error: string | null
   unsavedIntent: UnsavedIntent | null
   connection: HardwareConnection
+  usbDeviceCheck: UsbDeviceCheck | null
+  usbCheckMode: "foreground" | "background" | null
+  autoUsbRefresh: boolean
   hardwareTask: HardwareTask | null
   soundFlashBuild: SoundFlashBuild | null
   snapshots: SnapshotSummary[]
@@ -121,13 +135,14 @@ export interface StudioState {
   closeHardwareDialog: () => void
   startPreview: (pending: PreviewPending) => void
   finishPreview: (preview: LastPreview) => void
-  closePreviewNotice: () => void
   openUnsaved: (intent: UnsavedIntent) => void
   closeUnsaved: () => void
 
   markSaved: (document: StudioDocument, projectPath?: string | null) => void
   markExport: () => void
   probeConnection: () => Promise<void>
+  checkUsbDevice: (background?: boolean) => Promise<UsbDeviceCheck | null>
+  setAutoUsbRefresh: (enabled: boolean) => void
   setHardwareTask: (task: HardwareTask | null) => void
   patchHardwareTask: (patch: Partial<HardwareTask>) => void
   setSoundFlashBuild: (build: SoundFlashBuild | null) => void
@@ -204,7 +219,6 @@ const initialUi: UiState = {
   modSheetOpen: false,
   snapshotDrawerOpen: false,
   hardwareDialog: null,
-  previewNoticeOpen: false,
 }
 
 function pickInitialSelection(doc: StudioDocument, mode: string) {
@@ -246,8 +260,9 @@ function loadedState(document: StudioDocument, options: LoadDocumentOptions) {
       selectedNodeId: pickInitialSelection(document, mode),
       selectedBandIndex: 0,
       nodePositions: positions,
+      hardwareDialog: options.completedExtraction ? "extract" as const : null,
     },
-    hardwareTask: null as HardwareTask | null,
+    hardwareTask: options.completedExtraction ?? null,
     soundFlashBuild: null as SoundFlashBuild | null,
     snapshots: [] as SnapshotSummary[],
     viewingSnapshot: null as ViewedSnapshot | null,
@@ -274,6 +289,9 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   error: null,
   unsavedIntent: null,
   connection: emptyConnection(getBackend().runtime === "browser" ? "browser" : "idle"),
+  usbDeviceCheck: null,
+  usbCheckMode: null,
+  autoUsbRefresh: readAutoUsbRefresh(),
   hardwareTask: null,
   soundFlashBuild: null,
   snapshots: [],
@@ -618,12 +636,10 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   },
 
   startPreview: (pending) => {
-    const state = get()
     set({
       previewRunning: true,
       previewPending: pending,
       lastPreview: null,
-      ui: { ...state.ui, previewNoticeOpen: true },
       task: { key: "preview.task.submitting" },
     })
   },
@@ -651,9 +667,6 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     })
   },
 
-  closePreviewNotice: () => {
-    set((state) => ({ ui: { ...state.ui, previewNoticeOpen: false } }))
-  },
 
   openUnsaved: (intent) => {
     set({ unsavedIntent: intent })
@@ -713,6 +726,39 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       return
     }
     set({ connection: routeProbeResult(response.data) })
+  },
+
+  checkUsbDevice: async (background = false) => {
+    const backend = getBackend()
+    const canCheck = (state: StudioState) => canProbeConnection({
+      connectionPhase: state.connection.phase,
+      previewRunning: state.previewRunning,
+      hardwareTask: state.hardwareTask,
+    })
+    const state = get()
+    if (backend.runtime !== "tauri" || state.usbCheckMode || !canCheck(state)) return null
+
+    set({ usbCheckMode: background ? "background" : "foreground" })
+    try {
+      const response = await backend.request<UsbDeviceCheck>("check_device", { background })
+      if (!canCheck(get())) return null
+      const result: UsbDeviceCheck = response.ok && response.data
+        ? response.data
+        : { state: "error", error: response.error ?? t("store.error.probeFailed") }
+      set({ usbDeviceCheck: result })
+      return result
+    } finally {
+      set({ usbCheckMode: null })
+    }
+  },
+
+  setAutoUsbRefresh: (enabled) => {
+    set({ autoUsbRefresh: enabled })
+    try {
+      if (typeof window !== "undefined") window.localStorage.setItem(AUTO_USB_REFRESH_KEY, String(enabled))
+    } catch {
+      // The setting still applies in this session if storage is unavailable.
+    }
   },
 
   setHardwareTask: (task) => {

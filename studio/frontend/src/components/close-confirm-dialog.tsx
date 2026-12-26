@@ -9,7 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { useProjectActions } from "@/hooks/use-project-actions"
 import { useI18n } from "@/i18n"
 import { useStudioStore } from "@/store/studio"
@@ -72,10 +72,12 @@ export function CloseConfirmDialog() {
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel asChild>
-            <Button type="button" variant="outline" size="sm" disabled={saving}>
-              {t("closeDialog.continueEditing")}
-            </Button>
+          <AlertDialogCancel
+            type="button"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+            disabled={saving}
+          >
+            {t("closeDialog.continueEditing")}
           </AlertDialogCancel>
           <Button
             type="button"

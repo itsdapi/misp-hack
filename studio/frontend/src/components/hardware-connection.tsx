@@ -3,10 +3,12 @@ import { LoaderCircleIcon, RefreshCwIcon, UsbIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n"
+import { getBackend } from "@/lib/backend"
 import {
   connectionBadgeVariant,
   connectionHint,
   connectionLabel,
+  usbDeviceCheckDetail,
   type HardwareConnection,
 } from "@/lib/hardware"
 import { cn } from "@/lib/utils"
@@ -31,30 +33,34 @@ function dotClass(connection: HardwareConnection) {
 
 export function HardwareConnectionControl() {
   const { t } = useI18n()
-  const connection = useStudioStore((state) => state.connection)
-  const probeConnection = useStudioStore((state) => state.probeConnection)
-  const isProbing = connection.phase === "probing"
-  const isBrowser = connection.phase === "browser"
-  const label = connectionLabel(connection.phase)
-  const hint = connectionHint(connection)
+  const check = useStudioStore((state) => state.checkUsbDevice)
+  const result = useStudioStore((state) => state.usbDeviceCheck)
+  const checkMode = useStudioStore((state) => state.usbCheckMode)
+  const isProbing = checkMode === "foreground"
+  const isBrowser = getBackend().runtime === "browser"
+  const phase = isBrowser ? "browser"
+    : result?.state === "error" ? "error"
+    : result ? "ready"
+    : isProbing ? "probing" : "idle"
+  const label = phase === "error" ? t("hw.check.failed") : connectionLabel(phase)
+  const hint = isBrowser ? t("hw.connHint.browser") : usbDeviceCheckDetail(result)
 
   return (
     <div className="flex shrink-0 items-center gap-1">
       <Badge
-        variant={connectionBadgeVariant(connection.phase)}
+        variant={connectionBadgeVariant(phase)}
         className="gap-1.5 border-transparent bg-transparent px-2 py-1 text-[10.5px] font-normal"
         title={hint}
       >
-        <span className={cn("size-1.5 rounded-full", dotClass(connection))} />
-        <UsbIcon className="size-3" />
         <span>{label}</span>
       </Badge>
       <Button
         type="button"
         variant="ghost"
         size="xs"
-        disabled={isProbing || isBrowser}
-        onClick={() => void probeConnection()}
+        className={cn("w-[84px]", checkMode === "background" && "disabled:opacity-100")}
+        disabled={checkMode !== null || isBrowser}
+        onClick={() => void check()}
         title={isBrowser ? t("hw.connection.browserTitle") : t("hw.connection.probeTitle")}
         aria-label={isProbing ? t("hw.connection.probingAria") : t("hw.connection.detectAria")}
       >
@@ -66,7 +72,7 @@ export function HardwareConnectionControl() {
         <span>
           {isProbing
             ? t("hw.connection.probingAction")
-            : connection.phase === "idle"
+            : phase === "idle"
               ? t("hw.connection.detectAction")
               : t("hw.connection.retryAction")}
         </span>

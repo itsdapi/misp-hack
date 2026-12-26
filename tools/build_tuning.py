@@ -23,18 +23,10 @@ DEFAULT_STOCK = ROOT / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
 DEFAULT_OUTDIR = ROOT / "builds" / "tuning"
 SECTOR_SIZE = 4096
 IMAGE_SIZE = 2097152
-
 sys.path.insert(0, str(TOOLS_DIR))
 from stream_tool import StreamFile, apply_patch  # noqa: E402
 import build_tone_patch  # noqa: E402  (also sets up jltech import paths)
-from build_tone_patch import (  # noqa: E402
-    APP_BASE,
-    CHIPKEY,
-    RES_OLD_END,
-    RES_START,
-    parse_outer_entries,
-)
-from jltech.cipher import jl_sfc_cipher  # noqa: E402
+from firmware_layout import detect_image_layout  # noqa: E402
 from build_stream_patch import build_full_image  # noqa: E402
 from build_sector_patch import build_sector_artifacts  # noqa: E402
 
@@ -51,28 +43,22 @@ def display_path(path: Path) -> str:
 
 
 def extract_stock_stream(stock: bytes) -> bytes:
-    scratch = bytearray(stock)
-    jl_sfc_cipher(scratch, RES_START, RES_OLD_END - RES_START, APP_BASE, CHIPKEY)
-    entries = parse_outer_entries(scratch, RES_START, RES_OLD_END)
-    if [e["name"] for e in entries] != [
-        "tone_en",
-        "cfg_tool.bin",
-        "p11_code.bin",
-        "stream.bin",
-    ]:
-        raise SystemExit(
-            f"unexpected stock resource entries: {[e['name'] for e in entries]}"
+    """Return stream.bin from either supported stock layout."""
+    return detect_image_layout(stock).stream
+
+
+def _extract_stream_for_layout(image: bytes, start: int, end: int) -> bytes:
+    """Legacy helper retained for callers that pass explicit resource bounds."""
+    info = detect_image_layout(image)
+    if (info.layout.resource_start, info.layout.resource_end) != (start, end):
+        raise ValueError(
+            f"explicit resource bounds {start:#x}..{end:#x} do not match detected layout"
         )
-    return bytes(entries[-1]["data"])
+    return info.stream
 
 
 def extract_embedded_stream(image: bytes) -> bytes:
-    check = bytearray(image)
-    jl_sfc_cipher(check, RES_START, RES_OLD_END - RES_START, APP_BASE, CHIPKEY)
-    entries = parse_outer_entries(check, RES_START, RES_OLD_END)
-    if not entries or entries[-1]["name"] != "stream.bin":
-        raise SystemExit("round-trip failed: stream.bin entry missing from image")
-    return bytes(entries[-1]["data"])
+    return detect_image_layout(image).stream
 
 
 def extract_stock_stream_bytes(stock: bytes) -> bytes:
@@ -80,9 +66,14 @@ def extract_stock_stream_bytes(stock: bytes) -> bytes:
     if len(stock) != IMAGE_SIZE:
         raise ValueError(f"stock dump size {len(stock)} != {IMAGE_SIZE}")
     try:
-        return extract_stock_stream(stock)
+        return detect_image_layout(stock).stream
     except (SystemExit, KeyError, ValueError) as error:
         raise ValueError(str(error) or "unable to extract stream.bin from stock image") from None
+
+
+def extract_import_stream_bytes(image: bytes) -> bytes:
+    """Read stream.bin from either supported layout for import and snapshots."""
+    return extract_stock_stream_bytes(image)
 
 
 def build_tuning_artifacts(
@@ -102,12 +93,17 @@ def build_tuning_artifacts(
     if not name or any(ch in name for ch in '/\\:*?"<>|') or name in (".", ".."):
         raise ValueError("invalid output name")
     stock_sha = sha256_bytes(stock)
-    stock_stream = extract_stock_stream_bytes(stock)
+    stock_info = detect_image_layout(stock)
+    layout = stock_info.layout
+    stock_stream = stock_info.stream
     sf = StreamFile(bytes(patched_stream))
     validate_info = sf.validate()
     patched_stream = bytes(sf.data)
-    if len(patched_stream) != 19689:
-        raise ValueError(f"patched stream.bin size {len(patched_stream)} != 19689")
+    if len(patched_stream) != layout.stream_size:
+        raise ValueError(
+            f"patched stream.bin size {len(patched_stream)} != {layout.stream_size} "
+            f"for {layout.name} layout"
+        )
     stream_spans = sf.diff_bytes(stock_stream)
     stream_changed_bytes = sum(b - a for a, b in stream_spans)
     stream_sectors = sorted(
@@ -141,8 +137,9 @@ def build_tuning_artifacts(
     except ValueError as error:
         raise ValueError(str(error)) from None
 
-    embedded_stream = extract_stock_stream_bytes(full_image)
-    roundtrip_ok = embedded_stream == patched_stream
+    full_info = detect_image_layout(full_image)
+    embedded_stream = full_info.stream
+    roundtrip_ok = full_info.layout == layout and embedded_stream == patched_stream
 
     full_diffs = [i for i, (a, b) in enumerate(zip(stock, full_image)) if a != b]
     full_sectors = sorted({i // SECTOR_SIZE for i in full_diffs})
@@ -150,6 +147,16 @@ def build_tuning_artifacts(
     return {
         "name": name,
         "outdir": str(outdir),
+        "layout": {
+            "name": layout.name,
+            "resourceStart": layout.resource_start,
+            "resourceEnd": layout.resource_end,
+            "streamEntryStart": layout.stream_entry_start,
+            "streamEntryEnd": layout.stream_entry_end,
+            "allowedChangeStart": layout.change_start,
+            "allowedChangeEnd": layout.change_end,
+            "streamSize": layout.stream_size,
+        },
         "baseline": {
             "path": str(stock_path),
             "size": len(stock),
@@ -222,6 +229,11 @@ def main(argv: list[str] | None = None) -> int:
     print("=== tuning build validation report ===")
     print(f"patch          : {display_path(patch_path)} ({len(applied)} edits)")
     print(f"name           : {report['name']}")
+    layout = report["layout"]
+    print(
+        f"layout         : {layout['name']} resource=[{layout['resourceStart']:#x}, {layout['resourceEnd']:#x}) "
+        f"change-scope=[{layout['allowedChangeStart']:#x}, {layout['allowedChangeEnd']:#x})"
+    )
     print(f"stock dump     : {display_path(stock_path)} size={report['baseline']['size']} sha256={report['baseline']['sha256']}")
     print(
         f"stock stream   : size={report['stockStream']['size']} sha256={report['stockStream']['sha256']}"

@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import type { EqConfig, StudioDocument, VBassConfig } from "@/lib/types"
+import { tauriBackend } from "@/lib/backend/tauri"
 import { validateDocument } from "@/lib/validate"
 import {
   selectCanUndo,
@@ -245,6 +246,63 @@ test("incompatible baseline rejects the entire node reset without partial writes
   assert.equal(after.document, beforeDoc, "no partial write to eq-s either")
   assert.equal(after.past.length, pastLen)
   assert.notEqual(after.error, null, "explains failure via store error")
+})
+
+test("shared USB status coalesces overlapping checks and skips active extraction", async (context) => {
+  const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window")
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { __TAURI_INTERNALS__: {} } })
+  const initial = useStudioStore.getState()
+  context.after(() => {
+    if (windowDescriptor) Object.defineProperty(globalThis, "window", windowDescriptor)
+    else Reflect.deleteProperty(globalThis, "window")
+    useStudioStore.setState(initial)
+  })
+  const response = { ok: true, data: { state: "normal-shared", busid: "2-8" } }
+  const request = context.mock.method(tauriBackend, "request", async () => response)
+
+  const first = initial.checkUsbDevice(true)
+  assert.equal(await initial.checkUsbDevice(), null)
+  assert.deepEqual(await first, response.data)
+  assert.deepEqual(useStudioStore.getState().usbDeviceCheck, response.data)
+  assert.equal(request.mock.callCount(), 1)
+
+  initial.setHardwareTask({
+    kind: "extract",
+    stage: "running",
+    jobPath: "job.json",
+    lines: [],
+    message: "",
+    error: null,
+    warnings: [],
+  })
+  assert.equal(await initial.checkUsbDevice(true), null)
+  assert.equal(request.mock.callCount(), 1)
+  assert.deepEqual(useStudioStore.getState().usbDeviceCheck, response.data)
+})
+
+test("loading an extracted firmware keeps its completed task and log visible", () => {
+  const doc = makeDoc()
+  const store = useStudioStore.getState()
+  const completedExtraction = {
+    kind: "extract",
+    stage: "done",
+    jobPath: "job.json",
+    lines: ["Reading flash (1/2)", "Reading flash (2/2)", "Flash reads match."],
+    message: "Firmware saved",
+    error: null,
+    warnings: [],
+  } as const
+
+  store.loadDocument(doc, {
+    baselineKind: "firmware",
+    completedExtraction: { ...completedExtraction, lines: [...completedExtraction.lines], warnings: [] },
+  })
+  assert.equal(useStudioStore.getState().ui.hardwareDialog, "extract")
+  assert.deepEqual(useStudioStore.getState().hardwareTask, completedExtraction)
+
+  store.loadDocument(doc, { baselineKind: "firmware" })
+  assert.equal(useStudioStore.getState().ui.hardwareDialog, null)
+  assert.equal(useStudioStore.getState().hardwareTask, null)
 })
 
 test("baseline follows current session: F1 -> F2 or F1 -> JSON never leaks F1 initial values", () => {

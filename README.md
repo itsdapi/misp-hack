@@ -92,7 +92,7 @@ Ignored working directories: `builds/`, `decoded_tones/`, `tests/`. Root files i
 - Tested with Windows 11 x64, Python 3.14.2 and [usbipd-win 5.3](https://github.com/dorssel/usbipd-win/releases). The local usbipd-win service handles the switch to UBOOT. Windows then reads and writes the flash through its native storage driver.
 - From the repository root, run `python -m pip install pyserial PyYAML pycryptodomex tqdm`. `pyserial` is used for live tuning and reading the running configuration.
 - Use an **administrator PowerShell** for backup and flash operations. Run `usbipd list` and find the single line for `3654:4655`. If it says `Not shared`, run `usbipd bind --busid <BUSID>` using that line’s bus ID. The workflow expects the device to show as `Shared`. Keep the Windows serial and storage drivers installed.
-- For a hardware write, use a fresh **2 MiB backup of the same speaker** as the build baseline and keep both matching backup files. Use a compatible tuning JSON from this repository’s tools or examples. The flash input is the generated `*_flash_plan.json`, together with its original baseline and target images. Keep those files at the paths recorded in the plan. The tool checks the live baseline of every target sector before erasing any sector.
+- For a hardware write, keep a fresh, verified **2 MiB backup of the same speaker** as the build baseline. Use a compatible tuning JSON from this repository’s tools or examples. The flash input is the generated `*_flash_plan.json`, together with its original baseline and target images. Keep those files at the paths recorded in the plan. The tool checks the live baseline of every target sector before erasing any sector.
 
 ---
 
@@ -111,10 +111,10 @@ Ignored working directories: `builds/`, `decoded_tones/`, `tests/`. Root files i
 Meet the [Windows hardware prerequisites](#windows-hardware-prerequisites), then use a new output directory:
 
 ```powershell
-python tools/windows_uboot.py dump --switch builds/my-speaker-backup
+python tools/windows_uboot.py dump --switch builds/my-speaker-backup.bin
 ```
 
-The command switches to UBOOT (`4c4a:3442`), checks the device identity through Windows SCSI, reads the full flash twice and compares the files byte-for-byte. It saves `backup1.bin` and `backup2.bin` and reports their SHA-256. Continue once both 2 MiB files match and the speaker has returned to `3654:4655`. Keep both files for recovery. The images in `dumps/` serve as references for offline work.
+The command switches to UBOOT (`4c4a:3442`), checks the device identity through Windows SCSI and compares two full reads in memory. If they match, it saves one 2 MiB image and reports its SHA-256. Pass a new directory instead of a `.bin` path to have the tool name the image with a timestamp and ID. Continue once the speaker has returned to `3654:4655`. Keep the verified image for recovery. The images in `dumps/` serve as references for offline work.
 
 ---
 
@@ -196,10 +196,10 @@ An `OK` reply confirms the live update. Switching modes or rebooting reloads the
 
 ## Step 3 — Build the tuning files
 
-Use one of the two matching backups from Step 1 as the input. This example applies a 1 kHz, −24 dB low shelf to `EQ77Media` band 8.
+Use the verified backup from Step 1 as the input. This example applies a 1 kHz, −24 dB low shelf to `EQ77Media` band 8.
 
 ```powershell
-python tools/build_tuning.py examples/eq77_low_cut.json --name eq77_low_cut --stock builds/my-speaker-backup/backup1.bin
+python tools/build_tuning.py examples/eq77_low_cut.json --name eq77_low_cut --stock builds/my-speaker-backup.bin
 python tools/stream_tool.py verify builds/tuning/eq77_low_cut_stream.bin
 ```
 
@@ -255,7 +255,7 @@ Get-FileHash builds/tuning/eq77_low_cut_stream.bin, builds/tuning/eq77_readback.
   to ordinary USB mode.
 - **Do not run `erasechip` or write a full 2 MB image.** The hardware
   `0x16EF` USB_KEY recovery path is still untested.
-- Keep the original matching backups. To restore resource changes, create a reverse
+- Keep the original verified backup. To restore resource changes, create a reverse
   plan with `build_sector_patch.py` from a fresh dump of the current device to
   the desired resource image. Both images must preserve the same bytes outside
   the resource region.
@@ -275,7 +275,7 @@ Get-FileHash builds/tuning/eq77_low_cut_stream.bin, builds/tuning/eq77_readback.
 | `tools/build_tone_patch.py` | Replace tone files inside the `tone_en` resource directory |
 | `tools/eq_playground.html` | Interactive Ableton EQ Eight–style tuning UI (EQ nodes) |
 | `tools/vbass_playground.html` | Interactive virtual bass generator tuning UI |
-| `tools/windows_uboot.py` | Native Windows UBOOT discovery, double backup, verified write and reset |
+| `tools/windows_uboot.py` | Native Windows UBOOT discovery, double-read backup verification, verified write and reset |
 | `tools/cfg_tool_probe.py` | Discover the serial port, probe the running firmware, read configuration files and apply live EQ |
 
 ## Reference docs

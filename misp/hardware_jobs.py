@@ -1,6 +1,6 @@
 """Hardware job preparation and result verification for MISP Studio.
 
-The actual USB/SCSI access lives in the unchanged ``tools/windows_uboot.py``
+The actual USB/SCSI access lives in the ``tools/windows_uboot.py``
 CLI. This module creates restricted job files, runs read-only preflight checks
 and verifies artifacts afterwards. No code here opens a device.
 """
@@ -10,6 +10,7 @@ import json
 import os
 import secrets
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,8 @@ from misp.firmware import (
     validate_plan_files,
 )
 from misp.worker import load_stream, validate
-from tools.build_tuning import extract_stock_stream_bytes
+from misp.hardware_helper import EXTRACT_JOB_FOLDER, JobError, extract_output
+from tools.build_tuning import extract_import_stream_bytes
 
 JOB_VERSION = 1
 MAX_JOB_BYTES = 256 * 1024
@@ -91,10 +93,11 @@ def _preflight_device() -> dict[str, Any]:
             ) from None
         if "connect" in message.lower() or "refused" in message.lower() or "timed out" in message.lower():
             raise ValueError(
-                "无法连接本机 usbipd-win 服务（127.0.0.1:3240）。请确认已安装 usbipd-win 并已完成一次 bind。"
+                "无法访问本机 usbipd-win 服务（127.0.0.1:3240）。请检查 usbipd 服务是否运行。\n"
+                f"{type(error).__name__}: {message}"
             ) from None
         raise ValueError(f"设备连接预检失败：{message}") from None
-    return {"ok": True, "state": "normal-shared", "busid": busid}
+    return {"ok": True, "state": "normal-shared", "busid": busid.rstrip(b"\0").decode("ascii")}
 
 
 def check_device() -> dict[str, Any]:
@@ -104,10 +107,20 @@ def check_device() -> dict[str, Any]:
 
 def extract_prepare(output_dir: Any) -> dict[str, Any]:
     """Validate the destination and create a job for elevated extraction."""
-    parent = _absolute_dir(output_dir, "output")
+    parent = _absolute_dir(output_dir, "output").resolve()
     _preflight_device()
+    jobs = parent / EXTRACT_JOB_FOLDER
+    jobs.mkdir(exist_ok=True)
+    if jobs.resolve() != jobs:
+        raise ValueError("提取任务目录不能指向其他位置")
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     for _ in range(8):
-        job_dir = parent / f"misp-extract-{secrets.token_hex(4)}"
+        job_id = secrets.token_hex(4)
+        name = f"misp-firmware-{timestamp}-{job_id}"
+        job_dir = jobs / name
+        firmware = parent / f"{name}.bin"
+        if firmware.exists():
+            continue
         try:
             job_dir.mkdir(parents=False, exist_ok=False)
             break
@@ -115,13 +128,12 @@ def extract_prepare(output_dir: Any) -> dict[str, Any]:
             continue
     else:
         raise ValueError("无法创建提取任务目录")
-    backup_dir = job_dir / "backup"
     job = {
         "version": JOB_VERSION,
         "op": "extract",
-        "id": secrets.token_hex(8),
+        "id": job_id,
         "createdAt": _now_ms(),
-        "backupDir": str(backup_dir),
+        "firmwarePath": str(firmware),
     }
     _write_json_atomic(job_dir / "job.json", job)
     (job_dir / "progress.log").write_text("", encoding="utf-8")
@@ -129,7 +141,7 @@ def extract_prepare(output_dir: Any) -> dict[str, Any]:
         "op": "extract",
         "jobPath": str(job_dir / "job.json"),
         "jobDir": str(job_dir),
-        "backupDir": str(backup_dir),
+        "firmwarePath": str(firmware),
         "progressPath": str(job_dir / "progress.log"),
         "resultPath": str(job_dir / "result.json"),
     }
@@ -147,47 +159,54 @@ def extract_finish(job_path: Any) -> dict[str, Any]:
         detail = result.get("error") or _tail(progress_text) or "固件提取失败"
         raise ValueError(str(detail))
 
-    backup_dir = Path(str(job.get("backupDir", "")))
-    if not backup_dir.is_absolute():
-        raise ValueError("extraction job has an invalid backup directory")
-    if backup_dir.resolve().parent != raw.parent.resolve():
-        raise ValueError("extraction backup directory is outside the job directory")
-    first = backup_dir / "backup1.bin"
-    second = backup_dir / "backup2.bin"
-    if not first.is_file() or not second.is_file():
-        raise ValueError("提取结果缺少 backup1.bin / backup2.bin")
-    data1 = first.read_bytes()
-    data2 = second.read_bytes()
-    if len(data1) != IMAGE_SIZE or len(data2) != IMAGE_SIZE:
-        raise ValueError("提取的固件镜像大小不是 2 MiB")
-    if data1 != data2:
-        raise ValueError("两次提取的固件镜像不一致，拒绝继续")
-    digest = _sha256(data1)
     try:
-        stream = extract_stock_stream_bytes(data1)
-    except ValueError as error:
-        raise ValueError(f"提取的镜像无法解析 stream.bin：{error}") from None
-    stream_path = backup_dir / "stream.bin"
-    stream_path.write_bytes(stream)
-    document = load_stream(str(stream_path))
-    validate(document)
+        firmware = extract_output(raw.parent.resolve(), job)
+    except JobError as error:
+        raise ValueError(str(error)) from None
+    expected_sha = result.get("firmwareSha256")
+    if "firmwarePath" not in job and expected_sha is None:
+        # Read completed jobs from older releases without modifying their files.
+        firmware = firmware.with_name("backup1.bin")
+        second = firmware.with_name("backup2.bin")
+        if not second.is_file() or second.stat().st_size != IMAGE_SIZE:
+            raise ValueError("旧版提取结果缺少完整的 backup2.bin")
+        expected_sha = _sha256(second.read_bytes())
+    if not firmware.is_file() or firmware.stat().st_size != IMAGE_SIZE:
+        raise ValueError("提取结果缺少完整的 2 MiB 固件镜像")
+    data = firmware.read_bytes()
+    if len(data) != IMAGE_SIZE:
+        raise ValueError("提取的固件镜像大小不是 2 MiB")
+    digest = _sha256(data)
+    if digest != expected_sha:
+        raise ValueError("固件镜像与校验结果不一致，拒绝继续")
     warns = result.get("warnings") if isinstance(result.get("warnings"), list) else []
-    return {
-        "document": document,
-        "source": {
-            "path": str(stream_path),
-            "kind": "image",
-            "size": len(data1),
-            "sha256": digest,
-        },
-        "baseline": {"path": str(first), "size": len(data1), "sha256": digest},
-        "streamPath": str(stream_path),
-        "backup1": str(first),
-        "backup2": str(second),
+    finished = {
+        "baseline": {"path": str(firmware), "size": len(data), "sha256": digest},
         "jobPath": str(raw),
         "logPath": str(raw.parent / "progress.log"),
         "normalModeRestored": result.get("normalModeRestored"),
         "warnings": [str(item) for item in warns],
+    }
+    stream_path = raw.parent / "stream.bin" if "firmwarePath" in job else firmware.with_name("stream.bin")
+    try:
+        stream = extract_import_stream_bytes(data)
+        stream_path.write_bytes(stream)
+        document = load_stream(str(stream_path))
+        if "firmwarePath" in job:
+            document["name"] = firmware.stem
+        validate(document)
+    except (ValueError, OSError) as error:
+        return {**finished, "importError": str(error)}
+    return {
+        **finished,
+        "document": document,
+        "source": {
+            "path": str(stream_path),
+            "kind": "image",
+            "size": len(data),
+            "sha256": digest,
+        },
+        "streamPath": str(stream_path),
     }
 
 
@@ -376,6 +395,14 @@ def sound_flash_prepare(
     baseline_bytes = baseline_path.read_bytes()
     if len(baseline_bytes) != IMAGE_SIZE:
         raise ValueError("基线文件必须是完整的 2 MiB 固件镜像")
+    try:
+        target_layout = sound_flash.detect_image_layout(target_bytes).layout
+        baseline_layout = sound_flash.detect_image_layout(baseline_bytes).layout
+    except ValueError as error:
+        raise ValueError(f"无法识别目标或基线镜像结构：{error}") from None
+    if baseline_layout != target_layout:
+        raise ValueError("目标镜像与基线镜像的结构布局不一致")
+    offsets = list(sound_flash.sectors_for_layout(target_layout))
 
     live_pid = sound_flash.has_running_sound_flash_helper()
     if live_pid is not None:
@@ -419,6 +446,9 @@ def sound_flash_prepare(
         "targetSha256": target_sha256,
         "baselineImage": "baseline.bin",
         "documentFile": "document.json",
+        "entryStart": target_layout.stream_entry_start,
+        "entryEnd": target_layout.stream_entry_end,
+        "offsets": offsets,
     }
     _write_json_atomic(job_dir / "job.json", job)
     (job_dir / "progress.log").write_text("", encoding="utf-8")
@@ -429,7 +459,7 @@ def sound_flash_prepare(
         "progressPath": str(job_dir / "progress.log"),
         "resultPath": str(job_dir / "result.json"),
         "targetSha256": target_sha256,
-        "offsets": list(sound_flash.SOUND_SECTORS),
+        "offsets": offsets,
     }
 
 
@@ -465,18 +495,26 @@ def sound_flash_finish(job_path: Any, snapshots_root: Any = None) -> dict[str, A
         raise ValueError("刷入日志缺少原版 PASS 校验标记，拒绝确认成功")
 
     target_sha = job.get("targetSha256")
-    if result.get("targetSha256") != target_sha or result.get("offsets") != list(sound_flash.SOUND_SECTORS):
-        raise ValueError("刷入结果中的目标哈希或扇区列表与确认时不一致")
-
     staged_target = job_dir / str(job.get("targetImage", "target.bin"))
     target_bytes = staged_target.read_bytes()
     if len(target_bytes) != IMAGE_SIZE or _sha256(target_bytes) != target_sha:
         raise ValueError("任务目录中的目标镜像在刷入后发生变化")
+    try:
+        layout = sound_flash.detect_image_layout(target_bytes).layout
+    except ValueError as error:
+        raise ValueError(f"任务目录中的目标镜像结构无效：{error}") from None
+    offsets = list(sound_flash.sectors_for_layout(layout))
+    if result.get("targetSha256") != target_sha or result.get("offsets") != offsets:
+        raise ValueError("刷入结果中的目标哈希或扇区列表与确认时不一致")
+    if job.get("offsets") not in (None, offsets):
+        raise ValueError("任务记录中的扇区列表与目标镜像不一致")
+    if job.get("entryStart") not in (None, layout.stream_entry_start) or job.get("entryEnd") not in (None, layout.stream_entry_end):
+        raise ValueError("任务记录中的音效条目范围与目标镜像不一致")
 
     captures = job_dir / "sound-captures"
     if not captures.is_dir():
         raise ValueError("缺少扇区读回校验目录")
-    for offset in sound_flash.SOUND_SECTORS:
+    for offset in offsets:
         rb_path = captures / f"readback-{offset:06x}.bin"
         bl_path = captures / f"baseline-{offset:06x}.bin"
         if not rb_path.is_file() or not bl_path.is_file():
@@ -485,8 +523,8 @@ def sound_flash_finish(job_path: Any, snapshots_root: Any = None) -> dict[str, A
         bl = bl_path.read_bytes()
         if len(rb) != sound_flash.SECTOR_SIZE or len(bl) != sound_flash.SECTOR_SIZE:
             raise ValueError(f"扇区 {offset:#x} 的校验文件大小不是 4 KiB")
-        ov_s = max(offset, sound_flash.ENTRY_START)
-        ov_e = min(offset + sound_flash.SECTOR_SIZE, sound_flash.ENTRY_END)
+        ov_s = max(offset, layout.stream_entry_start)
+        ov_e = min(offset + sound_flash.SECTOR_SIZE, layout.stream_entry_end)
         a = ov_s - offset
         b = ov_e - offset
         # Entry bytes written from target must match; non-entry bytes must equal pre-write device bytes.
@@ -534,8 +572,8 @@ def sound_flash_finish(job_path: Any, snapshots_root: Any = None) -> dict[str, A
         "jobPath": str(raw),
         "jobDir": str(job_dir),
         "targetSha256": target_sha,
-        "offsets": list(sound_flash.SOUND_SECTORS),
-        "sectorCount": len(sound_flash.SOUND_SECTORS),
+        "offsets": offsets,
+        "sectorCount": len(offsets),
         "sectorSize": sound_flash.SECTOR_SIZE,
         "logPath": str(job_dir / "progress.log"),
         "normalModeRestored": result.get("normalModeRestored"),

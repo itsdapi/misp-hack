@@ -178,7 +178,7 @@ export function useProjectActions() {
 
     const openDroppedFiles = (files: File[]) => {
       const st = useStudioStore.getState()
-      if (st.ui.hardwareDialog || st.ui.previewNoticeOpen || st.unsavedIntent) return
+      if (st.ui.hardwareDialog || st.previewRunning || st.unsavedIntent) return
       const file = files[0]
       if (!file) return
       const ext = extOf(file.name)
@@ -272,7 +272,7 @@ export function useProjectActions() {
 
     const handleDroppedPaths = (paths: string[]) => {
       const st = useStudioStore.getState()
-      if (st.ui.hardwareDialog || st.ui.previewNoticeOpen || st.unsavedIntent) return
+      if (st.ui.hardwareDialog || st.previewRunning || st.unsavedIntent) return
       const path = paths[0]
       if (!path) return
       const ext = extOf(path)

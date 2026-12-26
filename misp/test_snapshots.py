@@ -244,6 +244,14 @@ class SaveListLoadTests(SnapshotTestCase):
         self.assertEqual(first["id"], second["id"])
         self.assertEqual(len(self._snapshot_dirs()), 1)
 
+    def test_identical_target_and_baseline_use_one_image(self):
+        saved = self._save(kind="initial", target_image=self.baseline)
+        directory = Path(saved["dirPath"])
+        self.assertFalse((directory / "baseline.bin").exists())
+        loaded = snapshots.load_snapshot(saved["id"], root_dir=self.root)
+        self.assertEqual(loaded["paths"]["baselineImage"], loaded["paths"]["targetImage"])
+        self.assertEqual(Path(loaded["paths"]["targetImage"]).read_bytes(), self.baseline)
+
     def test_initial_with_new_baseline_creates_new_snapshot(self):
         first = self._save(kind="initial")
         other_baseline = _image(7)

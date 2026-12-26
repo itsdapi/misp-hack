@@ -152,23 +152,16 @@ export interface LoadFirmwareResponse {
   streamPath: string
 }
 
-export interface ExtractFinishResponse {
-  document: StudioDocument
-  source: {
-    path: string
-    kind: "image"
-    size: number
-    sha256: string
-  }
+export type ExtractFinishResponse = {
   baseline: { path: string; size: number; sha256: string }
-  streamPath: string
-  backup1: string
-  backup2: string
   jobPath: string
   logPath: string
   normalModeRestored: boolean | null
   warnings: string[]
-}
+} & (
+  | { document: StudioDocument; streamPath: string; importError?: never }
+  | { importError: string; document?: never; streamPath?: never }
+)
 
 export interface FlashFinishResponse {
   verified: boolean
@@ -190,7 +183,7 @@ export interface HardwareJobDescriptor {
   jobDir: string
   progressPath: string
   resultPath: string
-  backupDir?: string
+  firmwarePath?: string
   artifactDir?: string
   planPath?: string
   offsets?: number[]
@@ -267,7 +260,6 @@ export interface UiState {
   modSheetOpen: boolean
   snapshotDrawerOpen: boolean
   hardwareDialog: HardwareDialogMode
-  previewNoticeOpen: boolean
 }
 
 export type UnsavedIntent =

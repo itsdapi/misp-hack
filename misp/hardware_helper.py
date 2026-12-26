@@ -2,12 +2,12 @@
 
 This process is started on demand with administrator rights. It does not
 contain any device protocol logic: it validates the job file and invokes the
-already hardware-verified ``tools/windows_uboot.py`` CLI unchanged, teeing its
-output into the job directory.
+``tools/windows_uboot.py`` CLI, teeing its output into the job directory.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -19,6 +19,7 @@ from typing import Any, Callable, TextIO
 
 JOB_VERSION = 1
 MAX_JOB_BYTES = 256 * 1024
+EXTRACT_JOB_FOLDER = ".misp-jobs"
 PASS_MARKER = "PASS: baseline and readback verified for every planned sector."
 
 
@@ -28,6 +29,24 @@ class JobError(Exception):
 
 def _job_dir(job_path: Path) -> Path:
     return job_path.parent
+
+
+def extract_output(job_dir: Path, job: dict[str, Any]) -> Path:
+    if "firmwarePath" in job:
+        output = Path(str(job["firmwarePath"]))
+        expected = job_dir.parent.parent / f"{job_dir.name}.bin"
+        if (
+            job_dir.parent.name != EXTRACT_JOB_FOLDER
+            or output != expected
+            or not job_dir.name.startswith("misp-firmware-")
+        ):
+            raise JobError("extract firmware path is outside the expected destination")
+        return output
+    # Prepared jobs from earlier versions can still run and save one image.
+    backup = Path(str(job.get("backupDir", "")))
+    if not backup.is_absolute() or backup.resolve().parent != job_dir:
+        raise JobError("extract backup directory is outside the job directory")
+    return backup / "backup.bin"
 
 
 def _write_result(job_dir: Path, result: dict[str, Any]) -> None:
@@ -169,11 +188,9 @@ def _validate_job(job_path: Path) -> tuple[Path, dict[str, Any]]:
     job_dir = job_path.parent.resolve()
     op = job.get("op")
     if op == "extract":
-        backup = Path(str(job.get("backupDir", "")))
-        if not backup.is_absolute() or backup.exists():
-            raise JobError("extract backup directory must be a new absolute path")
-        if backup.parent.resolve() != job_dir:
-            raise JobError("extract backup directory is outside the job directory")
+        output = extract_output(job_dir, job)
+        if output.exists():
+            raise JobError("extract firmware file already exists")
         return job_dir, job
     if op == "flash":
         artifact = Path(str(job.get("artifactDir", "")))
@@ -237,15 +254,22 @@ def run_job(
 
         op = job["op"]
         if op == "extract":
-            args = ["dump", "--switch", str(Path(job["backupDir"]))]
+            output = extract_output(job_dir, job)
+            args = ["dump", "--switch", str(output)]
         else:
             args = ["flash", "--switch", str(Path(job["planPath"]))]
         progress.write(f"[job] {op}\n")
         progress.flush()
 
         run = runner or run_windows_uboot
+        firmware_sha = None
         try:
+            if op == "extract" and "firmwarePath" not in job:
+                output.parent.mkdir(exist_ok=True)
             exit_code = run(args, progress)
+            if op == "extract" and exit_code == 0:
+                with output.open("rb") as stream:
+                    firmware_sha = hashlib.file_digest(stream, "sha256").hexdigest()
         except Exception as error:
             progress.write(f"[error] {error.__class__.__name__}: {error}\n")
             progress.flush()
@@ -283,6 +307,8 @@ def run_job(
             "normalModeRestored": normal_restored,
             "warnings": warnings,
         }
+        if firmware_sha is not None:
+            result["firmwareSha256"] = firmware_sha
         _write_result(job_dir, result)
         return result
 

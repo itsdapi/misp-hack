@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   AudioWaveformIcon,
   DownloadIcon,
@@ -10,11 +10,11 @@ import {
   PlayIcon,
   Redo2Icon,
   SaveIcon,
-  SparklesIcon,
   Undo2Icon,
   UsbIcon,
   XIcon,
 } from "lucide-react"
+import { Popover } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { SettingsMenu } from "@/components/language-switcher"
@@ -65,9 +65,12 @@ export function Toolbar() {
   const setModSheetOpen = useStudioStore((state) => state.setModSheetOpen)
   const setSnapshotDrawerOpen = useStudioStore((state) => state.setSnapshotDrawerOpen)
   const previewRunning = useStudioStore((state) => state.previewRunning)
+  const previewPending = useStudioStore((state) => state.previewPending)
   const hardwareTask = useStudioStore((state) => state.hardwareTask)
   const hardwareBusy = isHardwareTaskActive(hardwareTask)
   const lastPreview = useStudioStore((state) => state.lastPreview)
+  const previewSide = ui.compare === "A" ? "A" : "B"
+  const previewPanel = useRef<HTMLDivElement>(null)
 
   const [draftName, setDraftName] = useState(doc?.name ?? "")
   useEffect(() => {
@@ -154,10 +157,6 @@ export function Toolbar() {
               <FileJsonIcon />
               {t("toolbar.openStudioConfig")}
               <DropdownMenuShortcut>Ctrl O</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => actions.loadDemo()}>
-              <SparklesIcon />
-              {t("toolbar.loadDemo")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
@@ -365,15 +364,14 @@ export function Toolbar() {
         {t("toolbar.flash")}
       </Button>
       {/* Preview */}
-      <Tooltip>
-        <TooltipTrigger asChild>
+      <Popover.Root>
+        <Popover.Trigger asChild>
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="h-8 shrink-0 rounded-none border-[#547a5b] bg-[#91d7a0] px-3 font-semibold text-[#111711] hover:bg-[#a9e6b4]"
-            disabled={previewRunning || hardwareBusy}
-            onClick={() => void actions.preview()}
+            disabled={hardwareBusy}
             aria-label={t("toolbar.previewAria")}
             title={
               hardwareBusy
@@ -392,19 +390,61 @@ export function Toolbar() {
             )}
             {previewRunning ? t("toolbar.previewRunning") : t("toolbar.preview")}
           </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          {hardwareBusy
-            ? t("hw.error.deviceBusyDesc")
-            : previewRunning
-              ? t("toolbar.previewRunningTitle")
-              : lastPreview?.stale
-                ? t("toolbar.previewStaleTooltip", { mode: modeLabel(lastPreview.mode) })
-                : t("toolbar.previewTooltip", {
-                    suffix: ui.compare === "A" ? t("toolbar.previewTooltipASuffix") : "",
-                  })}
-        </TooltipContent>
-      </Tooltip>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            ref={previewPanel}
+            side="bottom"
+            align="end"
+            sideOffset={8}
+            collisionPadding={12}
+            aria-label={t("toolbar.preview")}
+            tabIndex={-1}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault()
+              previewPanel.current?.focus()
+            }}
+            className="z-50 w-72 max-w-[calc(100vw-24px)] space-y-2.5 rounded-md border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg"
+          >
+            <p className="font-semibold">{t("toolbar.preview")}</p>
+            {previewRunning ? (
+              <p className="flex items-start gap-2 text-muted-foreground" role="status">
+                <LoaderCircleIcon className="mt-0.5 size-3.5 shrink-0 animate-spin" />
+                <span>
+                  {t("preview.status.sending")}
+                  {previewPending ? ` · ${modeLabel(previewPending.mode)} · ${previewPending.side}` : ""}
+                </span>
+              </p>
+            ) : (
+              <>
+                <p className="text-muted-foreground">
+                  {modeLabel(ui.mode)} · {t(previewSide === "A" ? "preview.targetA" : "preview.targetB")}
+                </p>
+                <p className="text-muted-foreground">{t("preview.desc.idle")}</p>
+                {lastPreview ? (
+                  <div className="space-y-1 border-t border-border pt-2 text-muted-foreground" role="status">
+                    <p>{t("preview.lastResult", {
+                      mode: modeLabel(lastPreview.mode),
+                      side: lastPreview.side,
+                      status: t(`preview.status.${lastPreview.status}`),
+                    })}</p>
+                    {lastPreview.error ? (
+                      <p tabIndex={0} className="max-h-24 select-text overflow-y-auto whitespace-pre-wrap wrap-anywhere text-destructive">
+                        {lastPreview.error}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+                <div className="flex justify-end">
+                  <Button type="button" size="sm" disabled={hardwareBusy} onClick={() => void actions.preview()}>
+                    {t("preview.confirm")}
+                  </Button>
+                </div>
+              </>
+            )}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
 
     </header>
   )

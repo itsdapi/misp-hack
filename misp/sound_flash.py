@@ -3,25 +3,17 @@
 Single responsibility: flash ONLY the sound DSP parameter block (the outer
 ``stream.bin`` entry, CRC header + stream payload) into the speaker. It never
 flashes arbitrary sectors — there is no sector-address parameter on the public
-API, only a fixed sound-sector set derived from the stock outer entry layout.
+API, only the sector set derived from the image's parsed ``stream.bin`` outer
+entry.
 
 Verified tools in ``tools/windows_uboot.py`` are used unchanged (never edited):
-- ``read_flash`` to read the current bytes of the fixed sound sectors;
+- ``read_flash`` to read the current bytes of the target sectors;
 - ``flash_sectors`` to verify those current bytes immediately before erase,
   then erase/write/read back each full 4 KiB sector and emit its PASS marker.
 
-Layout facts (stock fixed outer table, verified on stock and real-device images):
-- Outer entries start at ``RES_START = 0x0ECF20``; fixed stock entries
-  ``tone_en`` (169,728 B) + ``cfg_tool.bin`` (597 B) + ``p11_code.bin`` (11,724 B)
-  total 182,049 B -> ``stream`` outer entry header starts at ``0x119641``.
-- ``stream.bin`` data is 19,689 B; with its 32-byte outer CRC header the outer
-  ``stream.bin`` entry spans ``[0x119641, 0x11E34A)`` = 19,721 B, ending at
-  ``RES_OLD_END = 0x11E34A``.
-- That entry range intersects exactly the six 4 KiB sectors
-  ``0x119000, 0x11A000, 0x11B000, 0x11C000, 0x11D000, 0x11E000`` (indices 281..286).
-- Bytes inside those six sectors outside the entry (prefix before ``0x119641`` and
-  tail after ``0x11E34A``) are preserved verbatim from the device's current sector
-  bytes, so non-entry content is not even rewritten from another image.
+The exact outer-entry range and sector set are derived from the image via
+``tools.firmware_layout.detect_image_layout``; international and China images
+share the same path, with no hardcoded per-region offsets.
 """
 from __future__ import annotations
 
@@ -36,37 +28,25 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
-IMAGE_SIZE = 2 * 1024 * 1024
-SECTOR_SIZE = 4096
-STREAM_DATA_SIZE = 19689
+_TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
+if str(_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOLS_DIR))
+
+from firmware_layout import (  # noqa: E402
+    FirmwareLayout,
+    IMAGE_SIZE,
+    SECTOR_SIZE,
+    detect_image_layout,
+)
+
 OUTER_HEADER_SIZE = 32
-
-ENTRY_END = 0x11E34A
-ENTRY_START = ENTRY_END - OUTER_HEADER_SIZE - STREAM_DATA_SIZE  # 0x119641
-SOUND_SECTORS: tuple[int, ...] = tuple(
-    range(
-        (ENTRY_START // SECTOR_SIZE) * SECTOR_SIZE,
-        ((ENTRY_END - 1) // SECTOR_SIZE + 1) * SECTOR_SIZE,
-        SECTOR_SIZE,
-    )
-)
-
-# Hard safety invariants: fixed expected set and strictly inside resource region,
-# far away from code region (<0x0ECF20) and VM/settings (0x123000..0x124FFF).
-RESOURCE_START = 0x0ECF20
-RESOURCE_END = 0x123000
-assert ENTRY_START == 0x119641 and ENTRY_END == 0x11E34A
-assert SOUND_SECTORS == (
-    0x119000,
-    0x11A000,
-    0x11B000,
-    0x11C000,
-    0x11D000,
-    0x11E000,
-)
-assert SOUND_SECTORS[0] > RESOURCE_START and SOUND_SECTORS[-1] + SECTOR_SIZE < RESOURCE_END
-
 PASS_MARKER = "PASS: baseline and readback verified for every planned sector."
+
+
+def sectors_for_layout(layout: FirmwareLayout) -> tuple[int, ...]:
+    start = (layout.stream_entry_start // SECTOR_SIZE) * SECTOR_SIZE
+    end = ((layout.stream_entry_end - 1) // SECTOR_SIZE + 1) * SECTOR_SIZE
+    return tuple(range(start, end, SECTOR_SIZE))
 _HEX64 = frozenset("0123456789abcdefABCDEF")
 
 
@@ -157,26 +137,32 @@ class _LockMarker:
 def sector_write_tuples(
     before_sectors: dict[int, bytes],
     target_image: bytes,
+    layout: FirmwareLayout | None = None,
 ) -> list[tuple[int, bytes, bytes]]:
-    """Build ``(offset, before, after)`` tuples for the fixed 6 sound sectors only.
+    """Build ``(offset, before, after)`` tuples for the image's sound sectors only.
 
-    Only the outer ``stream.bin`` entry byte range ``[ENTRY_START, ENTRY_END)`` is
-    copied from ``target_image``; all other bytes in each 4 KiB sector come from
+    Only the outer ``stream.bin`` entry byte range is copied from
+    ``target_image``; all other bytes in each 4 KiB sector come from
     ``before_sectors`` (current device bytes) so non-entry bytes stay untouched.
     Rejects any missing or extra sector address.
     """
     if not isinstance(target_image, (bytes, bytearray)) or len(target_image) != IMAGE_SIZE:
         raise ValueError("target image must be exactly 2 MiB")
-    if not isinstance(before_sectors, dict) or set(before_sectors) != set(SOUND_SECTORS):
-        raise ValueError("before_sectors must contain exactly the 6 fixed sound sectors")
+    if layout is None:
+        layout = detect_image_layout(bytes(target_image)).layout
+    sound_sectors = sectors_for_layout(layout)
+    if not isinstance(before_sectors, dict) or set(before_sectors) != set(sound_sectors):
+        raise ValueError(
+            f"before_sectors must contain exactly the {len(sound_sectors)} sound sectors"
+        )
     result: list[tuple[int, bytes, bytes]] = []
-    for offset in SOUND_SECTORS:
+    for offset in sound_sectors:
         before = before_sectors[offset]
         if not isinstance(before, (bytes, bytearray)) or len(before) != SECTOR_SIZE:
             raise ValueError(f"sector {offset:#x} before data must be 4096 bytes")
         after = bytearray(before)
-        ov_start = max(offset, ENTRY_START)
-        ov_end = min(offset + SECTOR_SIZE, ENTRY_END)
+        ov_start = max(offset, layout.stream_entry_start)
+        ov_end = min(offset + SECTOR_SIZE, layout.stream_entry_end)
         if ov_start < ov_end:
             after[ov_start - offset : ov_end - offset] = target_image[ov_start:ov_end]
         result.append((offset, before, bytes(after)))
@@ -340,7 +326,7 @@ def run_sound_flash_session(
             "phase": "verify-target",
             "error": "Target image hash does not match the confirmed target SHA-256",
             "targetSha256": target_sha256,
-            "offsets": list(SOUND_SECTORS),
+            "offsets": [],
             "startedAt": started,
             "finishedAt": time.time(),
             "warnings": [],
@@ -348,24 +334,47 @@ def run_sound_flash_session(
         _atomic_write_json(result_path, result)
         return result
 
+    try:
+        layout = detect_image_layout(bytes(target_image)).layout
+    except Exception as error:
+        result = {
+            "jobId": job_id,
+            "op": "sound_flash",
+            "status": "failed",
+            "success": False,
+            "exitCode": 1,
+            "phase": "verify-layout",
+            "error": f"Target image is not a supported Sound Party image: {error}",
+            "targetSha256": target_sha256,
+            "offsets": [],
+            "startedAt": started,
+            "finishedAt": time.time(),
+            "warnings": [],
+        }
+        _atomic_write_json(result_path, result)
+        return result
+    offsets_list = list(sectors_for_layout(layout))
+
     factory = session_factory or _default_session_factory
     tee_out = _Tee(progress, sys.stdout)
     tee_err = _Tee(progress, sys.stderr)
     old_out, old_err = sys.stdout, sys.stderr
     failure: dict[str, Any] | None = None
-    offsets_list = list(SOUND_SECTORS)
 
     with _LockMarker(_lock_path()):
         sys.stdout, sys.stderr = tee_out, tee_err
         try:
-            progress.write(f"[job] sound_flash sectors={len(SOUND_SECTORS)} entry=[{ENTRY_START:#x}, {ENTRY_END:#x})\n")
+            progress.write(
+                f"[job] sound_flash sectors={len(offsets_list)} "
+                f"entry=[{layout.stream_entry_start:#x}, {layout.stream_entry_end:#x})\n"
+            )
             progress.flush()
             with factory(progress) as session:
                 loader = session.loader
                 block_size = session.block_size
                 read_size = min(512, block_size)
                 before_sectors: dict[int, bytes] = {}
-                for offset in SOUND_SECTORS:
+                for offset in offsets_list:
                     data = b"".join(windows_uboot.read_flash(loader, offset, SECTOR_SIZE, read_size))
                     if len(data) != SECTOR_SIZE:
                         raise RuntimeError(f"Short pre-read at sector {offset:#x}")
@@ -373,14 +382,14 @@ def run_sound_flash_session(
                 progress.write("[status] 已读取 6 个目标音效扇区的设备当前内容，尚未开始擦写\n")
                 progress.flush()
 
-                tuples = sector_write_tuples(before_sectors, bytes(target_image))
+                tuples = sector_write_tuples(before_sectors, bytes(target_image), layout)
                 captures_dir = job_dir / "sound-captures"
                 _atomic_write_json(
                     job_dir / "sound-flash-record.json",
                     {
-                        "scope": "sound-entry-in-fixed-sectors",
-                        "entryStart": ENTRY_START,
-                        "entryEnd": ENTRY_END,
+                        "scope": "sound-entry-in-sectors",
+                        "entryStart": layout.stream_entry_start,
+                        "entryEnd": layout.stream_entry_end,
                         "sectorSize": SECTOR_SIZE,
                         "offsets": offsets_list,
                         "targetSha256": target_sha256,

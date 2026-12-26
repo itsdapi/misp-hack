@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from tools.build_tuning import extract_stock_stream_bytes
+from tools.build_tuning import extract_import_stream_bytes
 
 IMAGE_SIZE = 2 * 1024 * 1024
 MANIFEST_VERSION = 1
@@ -96,7 +96,7 @@ def _extract_source_stream(image: bytes) -> bytes:
     Kept as a module-level function so tests can monkeypatch it without
     pulling in a real 2 MiB firmware sample.
     """
-    return extract_stock_stream_bytes(image)
+    return extract_import_stream_bytes(image)
 
 
 def _clean_note(note: Any) -> str:
@@ -315,6 +315,8 @@ def _inspect_snapshot_dir(dir_path: Path) -> dict | None:
     if valid:
         for name in _REQUIRED_FILES:
             path = dir_path / name
+            if name == "baseline.bin" and _hex_equal(hashes["baselineSha256"], hashes["targetSha256"]) and not path.exists():
+                continue
             try:
                 if not path.is_file():
                     valid = False
@@ -411,7 +413,8 @@ def save_snapshot(
     staging = _make_staging_dir(root)
     try:
         _write_bytes_sync(staging / "firmware.bin", target)
-        _write_bytes_sync(staging / "baseline.bin", baseline)
+        if baseline != target:
+            _write_bytes_sync(staging / "baseline.bin", baseline)
         _write_bytes_sync(staging / "source-stream.bin", stream)
         _write_bytes_sync(staging / "document.json", document_payload)
         _write_bytes_sync(staging / "manifest.json", manifest_payload)
@@ -494,6 +497,8 @@ def load_snapshot(snapshot_id: str, root_dir=None) -> dict:
 
     firmware_path = dir_path / "firmware.bin"
     baseline_path = dir_path / "baseline.bin"
+    if _hex_equal(hashes["baselineSha256"], hashes["targetSha256"]) and not baseline_path.exists():
+        baseline_path = firmware_path
     stream_path = dir_path / "source-stream.bin"
     document_path = dir_path / "document.json"
 
@@ -501,7 +506,10 @@ def load_snapshot(snapshot_id: str, root_dir=None) -> dict:
     if not _hex_equal(_sha256(target_data), hashes["targetSha256"]):
         raise ValueError(f"快照 {snapshot_id}: firmware.bin sha256 与 manifest 不匹配")
 
-    baseline_data = _read_required_file(baseline_path, "baseline.bin", snapshot_id, IMAGE_SIZE)
+    baseline_data = (
+        target_data if baseline_path == firmware_path
+        else _read_required_file(baseline_path, "baseline.bin", snapshot_id, IMAGE_SIZE)
+    )
     if not _hex_equal(_sha256(baseline_data), hashes["baselineSha256"]):
         raise ValueError(f"快照 {snapshot_id}: baseline.bin sha256 与 manifest 不匹配")
 

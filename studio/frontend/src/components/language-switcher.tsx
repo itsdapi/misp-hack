@@ -1,6 +1,7 @@
 import { LanguagesIcon } from "lucide-react"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
@@ -10,9 +11,12 @@ import {
 import { LOCALES, useI18n } from "@/i18n"
 import { ToolbarMenuTrigger } from "@/components/toolbar-menu-trigger"
 import { ToolbarMenuContent } from "@/components/toolbar-menu-content"
+import { useStudioStore } from "@/store/studio"
 
 export function SettingsMenu({ labelText }: { labelText: string }) {
   const { locale, setLocale, t } = useI18n()
+  const autoUsbRefresh = useStudioStore((state) => state.autoUsbRefresh)
+  const setAutoUsbRefresh = useStudioStore((state) => state.setAutoUsbRefresh)
 
   return (
     <DropdownMenu>
@@ -26,6 +30,9 @@ export function SettingsMenu({ labelText }: { labelText: string }) {
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
+        <DropdownMenuCheckboxItem checked={autoUsbRefresh} onCheckedChange={setAutoUsbRefresh}>
+          {t("settings.autoUsbRefresh")}
+        </DropdownMenuCheckboxItem>
       </ToolbarMenuContent>
     </DropdownMenu>
   )

@@ -68,7 +68,10 @@ class WindowsSCSI(SCSIDevBase):
         if not kernel32.DeviceIoControl(self.handle, IOCTL_SCSI_PASS_THROUGH_DIRECT,
                                         ctypes.byref(request), request.len,
                                         ctypes.byref(request), request.len, ctypes.byref(returned), None):
-            raise SCSIException(f'Transfer failed: {ctypes.WinError(ctypes.get_last_error())}')
+            error = ctypes.WinError(ctypes.get_last_error())
+            failure = SCSIException(f'Transfer failed: {error}')
+            failure.winerror = error.winerror
+            raise failure from error
         if request.status or request.data_len > size:
             raise SCSIException(f'Invalid SCSI result: status {request.status:#x}, length {request.data_len}')
         if data_in:

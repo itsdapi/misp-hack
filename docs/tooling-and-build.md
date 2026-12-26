@@ -60,7 +60,7 @@ In-place edits preserve the file size, descriptor table, section boundaries, and
 `tools/build_tuning.py` turns a patch JSON into everything needed for a flash, without touching hardware:
 
 ```bash
-python tools/build_tuning.py <patch.json> --name tuning --stock builds/my-speaker-backup/backup1.bin
+python tools/build_tuning.py <patch.json> --name tuning --stock builds/my-speaker-backup.bin
 ```
 
 It produces:
@@ -71,7 +71,7 @@ It produces:
 | Full 2 MB image | `builds/tuning/<name>_full.bin` |
 | 4 KiB sector files, inspection manifest and Windows flash plan | `builds/tuning/<name>_sectors/` |
 
-It also prints file sizes, SHA-256 hashes, change counts, changed sectors and the `stream.bin` round-trip result. Use a fresh backup from the target speaker for hardware builds. The repository stock dump remains the default for offline builds.
+It also prints file sizes, SHA-256 hashes, change counts, changed sectors and the `stream.bin` round-trip result. The image layout is derived automatically from the JLFS app/resource entry chain, so international and China backups share the same path; changes must stay inside the parsed resource area and keep the resource structure unchanged. Use a fresh backup from the target speaker for hardware builds. The repository stock dump remains the default for offline builds.
 
 For the bass POC patch, the generated outputs match the manually built artifacts byte-for-byte (same SHA256s), the round-trip check passes, and the stock dump is unchanged.
 

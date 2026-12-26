@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack, contextmanager
 import hashlib
 import json
+import os
 from pathlib import Path
+import secrets
 import sys
+import tempfile
 import time
 
 
@@ -37,6 +41,31 @@ def verify_inquiry(device):
     if (vendor, product, residue) != ('BR28', 'UBOOT1.00', 0):
         raise RuntimeError(f'Unexpected SCSI INQUIRY: {vendor!r} {product!r}, residue {residue}')
     print('INQUIRY verified: BR28 UBOOT1.00', flush=True)
+
+
+@contextmanager
+def open_dump_device(path, find_paths, open_device):
+    """Retry INQUIRY while Windows finishes bringing up the UBOOT disk."""
+    retries = (0.25, 0.5, 1.0, 1.5)
+    with ExitStack() as stack:
+        for attempt in range(len(retries) + 1):
+            try:
+                device = stack.enter_context(open_device(path))
+                verify_inquiry(device)
+            except Exception as error:
+                stack.close()
+                if getattr(error, 'winerror', None) not in (21, 31, 1167) or attempt == len(retries):
+                    raise
+                print(
+                    f'UBOOT disk not ready (WinError {error.winerror}); '
+                    f'retrying read-only INQUIRY ({attempt + 1}/{len(retries)}).',
+                    flush=True,
+                )
+                time.sleep(retries[attempt])
+                path = wait_for_uboot(find_paths, 1)
+            else:
+                break
+        yield device
 
 
 def start_loader(device):
@@ -91,17 +120,44 @@ def read_flash(loader, start, length, block_size):
 
 
 def dump_flash(loader, block_size, output):
-    output.mkdir(parents=True, exist_ok=False)
-    files = [output / f'backup{i}.bin' for i in (1, 2)]
-    for file in files:
-        print(f'Reading {file.name}', flush=True)
-        with file.open('xb') as stream:
-            stream.writelines(read_flash(loader, 0, FLASH_SIZE, min(512, block_size)))
-
-    reads = [file.read_bytes() for file in files]
+    reads = []
+    for index in (1, 2):
+        print(f'Reading flash ({index}/2)', flush=True)
+        reads.append(b''.join(read_flash(loader, 0, FLASH_SIZE, min(512, block_size))))
     if any(len(data) != FLASH_SIZE for data in reads) or reads[0] != reads[1]:
         raise RuntimeError('The two flash reads are incomplete or differ.')
-    print(f'Both backups match. SHA-256 {hashlib.sha256(reads[0]).hexdigest()}')
+
+    if output.suffix.lower() != '.bin':
+        output.mkdir(parents=True, exist_ok=False)
+        timestamp = time.strftime('%Y%m%d-%H%M%S')
+        output = output / f'misp-firmware-{timestamp}-{secrets.token_hex(4)}.bin'
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=output.parent, prefix='.misp-firmware-', delete=False) as stream:
+            temp = Path(stream.name)
+            stream.write(reads[0])
+            stream.flush()
+            os.fsync(stream.fileno())
+        if os.name == 'nt':
+            temp.rename(output)
+        else:
+            os.link(temp, output)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+    print(f'Flash reads match. SHA-256 {hashlib.sha256(reads[0]).hexdigest()}')
+    print(f'Saved firmware: {output}', flush=True)
+
+
+def _validate_plan_scope(baseline, target):
+    tools_dir = str(ROOT / 'tools')
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    try:
+        from tools.firmware_layout import validate_change_scope
+    except ImportError:
+        from firmware_layout import validate_change_scope
+    validate_change_scope(baseline, target)
 
 
 def load_flash_plan(plan_path):
@@ -111,8 +167,7 @@ def load_flash_plan(plan_path):
     for name, image in [('baseline', baseline), ('target', target)]:
         if len(image) != FLASH_SIZE or hashlib.sha256(image).hexdigest() != plan[f'{name}_sha256']:
             raise ValueError(f'Invalid {name} image size or checksum')
-    if baseline[:0x0ecf20] != target[:0x0ecf20] or baseline[0x123000:] != target[0x123000:]:
-        raise ValueError('Sound Party changes must be within the resource region')
+    _validate_plan_scope(baseline, target)
 
     sectors = []
     for offset in range(0, FLASH_SIZE, SECTOR_SIZE):
@@ -159,8 +214,8 @@ def main():
     commands.add_parser('devices', help='list present matching disk interfaces without opening them')
     commands.add_parser('enter', help='request UBOOT using the existing local usbipd-win service')
     commands.add_parser('probe', help='perform a standard SCSI INQUIRY on a matching interface')
-    dump = commands.add_parser('dump', help='read two full backups, compare them and reset the speaker')
-    dump.add_argument('output', type=Path, help='new output directory')
+    dump = commands.add_parser('dump', help='read flash twice, save one verified image and reset the speaker')
+    dump.add_argument('output', type=Path, help='new .bin file or new output directory')
     dump.add_argument('--switch', action='store_true', help='request UBOOT if the speaker is in normal mode')
     flash = commands.add_parser('flash', help='apply a sector plan after checking the baseline and verify readback')
     flash.add_argument('plan', type=Path, help='JSON plan naming the baseline, target, hashes and offsets')
@@ -181,7 +236,7 @@ def main():
                 print(path)
             return 0
         if args.command == 'dump' and args.output.exists():
-            raise FileExistsError(f'Output folder already exists: {args.output}')
+            raise FileExistsError(f'Output path already exists: {args.output}')
         if args.command == 'flash':
             sectors = load_flash_plan(args.plan)
             captures = args.plan.with_name(f'{args.plan.stem}-captures')
@@ -194,13 +249,16 @@ def main():
         print(path, flush=True)
         if args.command == 'enter':
             return 0
-        with WindowsSCSI(path) as device:
-            verify_inquiry(device)
+        dumping = args.command == 'dump'
+        connection = open_dump_device(path, find_uboot_paths, WindowsSCSI) if dumping else WindowsSCSI(path)
+        with connection as device:
+            if not dumping:
+                verify_inquiry(device)
             if args.command == 'probe':
                 return 0
             loader, block_size = start_loader(device)
-            if args.command == 'dump':
-                dump_flash(loader, block_size, args.output.resolve())
+            if dumping:
+                dump_flash(loader, block_size, args.output.absolute())
             else:
                 flash_sectors(loader, block_size, sectors, captures)
             try:

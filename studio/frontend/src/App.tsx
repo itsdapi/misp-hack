@@ -4,7 +4,6 @@ import { CloseConfirmDialog } from "@/components/close-confirm-dialog"
 import { HardwareDialog } from "@/components/hardware-dialog"
 import { ModificationsSheet } from "@/components/modifications-sheet"
 import { SnapshotDrawerHost } from "@/components/snapshot-drawer-host"
-import { PreviewDialog } from "@/components/preview-dialog"
 import { StatusBar } from "@/components/status-bar"
 import { StudioWorkspace } from "@/components/studio-workspace"
 import { Toolbar } from "@/components/toolbar"
@@ -33,12 +32,21 @@ function hasDraggedFiles(event: DragEvent<HTMLElement>) {
 export default function App() {
   const { t } = useI18n()
   const hasDocument = useStudioStore((state) => state.document !== null)
+  const autoUsbRefresh = useStudioStore((state) => state.autoUsbRefresh)
   const actions = useProjectActions()
   const jsonInputRef = useRef<HTMLInputElement>(null)
   const [dragActive, setDragActive] = useState(false)
   const dragDepth = useRef(0)
 
   useEffect(() => registerJsonPicker(() => jsonInputRef.current?.click()), [])
+
+  useEffect(() => {
+    if (!autoUsbRefresh || !isTauriRuntime()) return
+    const refresh = () => void useStudioStore.getState().checkUsbDevice(true)
+    refresh()
+    const timer = window.setInterval(refresh, 5000)
+    return () => window.clearInterval(timer)
+  }, [autoUsbRefresh])
 
   // Browser dev preview has no filesystem worker: open straight into the stock demo.
   useEffect(() => {
@@ -59,7 +67,7 @@ export default function App() {
       const isTextEntry =
         tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(target?.isContentEditable)
       const state = useStudioStore.getState()
-      if (state.unsavedIntent || state.ui.hardwareDialog || state.ui.previewNoticeOpen) return
+      if (state.unsavedIntent || state.ui.hardwareDialog || state.previewRunning) return
 
       if (key === "s") {
         event.preventDefault()
@@ -208,7 +216,6 @@ export default function App() {
         <ModificationsSheet />
         <SnapshotDrawerHost />
         <HardwareDialog />
-        <PreviewDialog />
         <CloseConfirmDialog />
         <Toaster />
       </div>

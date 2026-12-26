@@ -195,7 +195,7 @@ repeated for multiple tones:
 
 ```bash
 python3 tools/build_tone_patch.py \
-  --stock builds/my-speaker-backup/backup1.bin \
+  --stock builds/my-speaker-backup.bin \
   --out builds/tuning/custom_tones_full.bin \
   --replace power_on.wts=builds/custom_tones/power_on.wts \
   --replace power_off.wts=builds/custom_tones/power_off.wts
@@ -210,18 +210,18 @@ The script reports the new resource length and changed 4 KiB sectors. Notes:
   resource sectors; the tested example replacing `power_on.wts` (3459 bytes)
   with a 907-byte file changed 48 resource sectors. Same-size replacements
   minimize changed sectors.
-- The resource area starts at `0x0ECF20`; the VM / settings region starts at
-  `0x123000` (about 19.2 KiB of padding after the stock resource area). Check
-  that the reported new resource length keeps
-  `0x0ECF20 + new_res_len <= 0x123000` with margin. `build_tone_patch.py`
-  only checks the 2 MB image length, so it will not stop a resource growth that
-  reaches the VM region.
+- The resource area is located from the image's JLFS entry chain, not a
+  hardcoded region offset. Inner `tone_en` offsets are aligned relative to the
+  outer entry base, so the same parser works for international and China
+  backups. Keep the resource length unchanged when generating a flash plan:
+  the current plan validator requires both images to have the same parsed
+  resource structure and rejects changes outside the parsed resource area.
 
 Generate a flash plan from the same verified device backup used to build the target. Check the [Windows hardware prerequisites](../README.md#windows-hardware-prerequisites) before applying the plan.
 
 ```bash
 python3 tools/build_sector_patch.py \
-  --stock builds/my-speaker-backup/backup1.bin \
+  --stock builds/my-speaker-backup.bin \
   --patched builds/tuning/custom_tones_full.bin \
   --outdir builds/tuning/custom_tones_sectors \
   --name custom_tones

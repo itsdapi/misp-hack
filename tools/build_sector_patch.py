@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate 4 KiB sector patch files for a Xiaomi Sound Party firmware image.
 
-Compare two full images and write the changed resource sectors, an inspection
-manifest and a plan for the Windows flasher.
+Compare two full images, verify the change stays inside the layout-specific
+allowed scope, and write the changed resource sectors, an inspection manifest
+and a plan for the Windows flasher.
 """
 from __future__ import annotations
 
@@ -10,12 +11,27 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 
-SECTOR = 4096
-IMAGE_SIZE = 0x200000
-RESOURCE_START = 0x0ECF20
-RESOURCE_END = 0x123000
+_TOOLS_DIR = Path(__file__).resolve().parent
+if str(_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOLS_DIR))
+
+try:
+    from tools.firmware_layout import (
+        IMAGE_SIZE,
+        SECTOR_SIZE,
+        validate_change_scope,
+    )
+except ImportError:  # Direct script execution from tools/.
+    from firmware_layout import (
+        IMAGE_SIZE,
+        SECTOR_SIZE,
+        validate_change_scope,
+    )
+
+SECTOR = SECTOR_SIZE
 
 
 def plan_path(image, directory):
@@ -32,8 +48,13 @@ def build_sector_artifacts(stock_path, patched_path, outdir, name: str):
     out = Path(patched_path).read_bytes()
     if len(stock) != IMAGE_SIZE or len(out) != IMAGE_SIZE:
         raise ValueError('baseline and patched image must each be exactly 2 MiB')
-    if stock[:RESOURCE_START] != out[:RESOURCE_START] or stock[RESOURCE_END:] != out[RESOURCE_END:]:
-        raise ValueError('changes must be within the resource region (0x0ECF20 to 0x123000, exclusive)')
+    try:
+        baseline_info, target_info = validate_change_scope(stock, out)
+    except ValueError as error:
+        raise ValueError(str(error)) from None
+    layout = baseline_info.layout
+    if target_info.layout != layout:
+        raise ValueError('baseline and patched image layouts differ')
 
     outdir = Path(outdir)
     sectors = sorted({i // SECTOR for i, (a, b) in enumerate(zip(stock, out)) if a != b})
@@ -66,6 +87,9 @@ def build_sector_artifacts(stock_path, patched_path, outdir, name: str):
         'baseline_sha256': hashlib.sha256(stock).hexdigest(),
         'target_sha256': hashlib.sha256(out).hexdigest(),
         'offsets': [entry['offset'] for entry in manifest],
+        'layout': layout.name,
+        'allowed_change_start': layout.change_start,
+        'allowed_change_end': layout.change_end,
     }
     flash_plan = outdir / f'{name}_flash_plan.json'
     flash_plan.write_text(json.dumps(plan, indent=2) + '\n', encoding='utf-8')

@@ -161,39 +161,45 @@ export function useHardwareActions() {
             throw new Error(finished.error ?? t("hw.error.extractVerifyFailed"))
           }
           const data = finished.data
-          ensureInitialSnapshotSeed(data.baseline.path, data.document)
-          const validation = validateDocument(data.document)
-          if (!validation.ok) {
-            throw new Error(t("hw.error.extractedInvalid", { error: validation.error }))
-          }
+          const validation = data.document ? validateDocument(data.document) : null
+          const importError = data.importError ?? (validation && !validation.ok
+            ? t("hw.error.extractedInvalid", { error: validation.error })
+            : null)
           const current = useStudioStore.getState()
           const keepUnsaved = selectIsDirty(current)
-          if (!keepUnsaved) {
+          const completedExtraction = {
+            kind: "extract",
+            stage: "done",
+            jobPath: prepared.data.jobPath,
+            lines: current.hardwareTask?.lines ?? [],
+            message: t("hw.extractDoneMessage", { path: data.baseline.path }),
+            error: null,
+            warnings: importError === null
+              ? data.warnings
+              : [...data.warnings, t("hw.extractImportWarning", { error: importError })],
+          } as const satisfies HardwareTask
+          if (validation?.ok && data.streamPath) {
+            ensureInitialSnapshotSeed(data.baseline.path, validation.document)
+          }
+          if (validation?.ok && data.streamPath && !keepUnsaved) {
             current.loadDocument(validation.document, {
               baselineKind: "firmware",
               baseline: validation.document,
               sourcePath: data.streamPath,
               baselinePath: data.baseline.path,
               projectPath: null,
+              completedExtraction,
             })
+          } else {
+            current.setHardwareTask(completedExtraction)
           }
-          const lines = useStudioStore.getState().hardwareTask?.lines ?? []
-          useStudioStore.getState().setHardwareTask({
-            kind: "extract",
-            stage: "done",
-            jobPath: prepared.data.jobPath,
-            lines,
-            message: t("hw.extractDoneMessage", { path: data.backup1 }),
-            error: null,
-            warnings: data.warnings ?? [],
-          })
           useStudioStore.getState().setTask({ key: "hw.task.extractDone" })
           toast.success(t("hw.toast.extracted"), {
-            description: keepUnsaved
-              ? t("hw.toast.extractedKeptProjectDesc", { path: data.backup1 })
-              : t("hw.toast.extractedDesc", {
-                  nodes: validation.document.topology.nodes.length,
-                }),
+            description: validation?.ok
+              ? keepUnsaved
+                ? t("hw.toast.extractedKeptProjectDesc", { path: data.baseline.path })
+                : t("hw.toast.extractedDesc", { nodes: validation.document.topology.nodes.length })
+              : t("hw.toast.extractedWithoutImportDesc", { path: data.baseline.path }),
           })
         } catch (error) {
           failTask(classifyError(messageOf(error)), t("hw.error.extractFailed"))
@@ -332,6 +338,7 @@ export function useHardwareActions() {
 
     const confirmFlash = async () => {
       const store = useStudioStore.getState()
+      if (store.ui.hardwareDialog !== "flash") return
       const busy = tryAcquireDeviceFlow("flash", {
         previewRunning: store.previewRunning,
         hardwareTask: store.hardwareTask,

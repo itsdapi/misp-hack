@@ -20,9 +20,10 @@ from tools.build_tuning import (
     IMAGE_SIZE,
     SECTOR_SIZE,
     build_tuning_artifacts,
+    extract_import_stream_bytes,
     extract_stock_stream_bytes,
 )
-from tools.build_sector_patch import RESOURCE_END, RESOURCE_START
+from tools.firmware_layout import detect_image_layout, validate_change_scope
 from tools.build_stream_patch import build_full_image
 
 from misp import sound_flash
@@ -88,13 +89,14 @@ def load_firmware(path: Any) -> dict[str, Any]:
     digest = _sha256(raw)
     if len(raw) == IMAGE_SIZE:
         try:
-            stream = extract_stock_stream_bytes(raw)
+            stream = extract_import_stream_bytes(raw)
         except ValueError as error:
             raise ValueError(f"not a supported full firmware image: {error}") from None
         workdir = Path(tempfile.mkdtemp(prefix="misp-studio-"))
         stream_path = workdir / "stream.bin"
         stream_path.write_bytes(stream)
         document = load_stream(str(stream_path))
+        document["name"] = source.stem
         validate(document)
         return {
             "document": document,
@@ -146,8 +148,8 @@ def validate_plan_files(plan_path: Any) -> dict[str, Any]:
         raise ValueError("baseline and target images must each be 2 MiB")
     if _sha256(baseline) != plan["baseline_sha256"] or _sha256(target) != plan["target_sha256"]:
         raise ValueError("plan image hashes do not match its baseline/target files")
-    if baseline[:RESOURCE_START] != target[:RESOURCE_START] or baseline[RESOURCE_END:] != target[RESOURCE_END:]:
-        raise ValueError("plan changes outside the supported resource region")
+    baseline_info, _target_info = validate_change_scope(baseline, target)
+    layout = baseline_info.layout
     offsets = plan["offsets"]
     if not isinstance(offsets, list) or not offsets:
         raise ValueError("plan contains no changed sectors")
@@ -178,6 +180,9 @@ def validate_plan_files(plan_path: Any) -> dict[str, Any]:
         "targetPath": str(target_path),
         "targetSha256": plan["target_sha256"],
         "offsets": offsets,
+        "layout": layout.name,
+        "allowedChangeStart": layout.change_start,
+        "allowedChangeEnd": layout.change_end,
         "manifestPath": str(manifest_path) if manifest_path.is_file() else None,
     }
 
@@ -342,6 +347,7 @@ def build_sound_target(
     raw = baseline.read_bytes()
     if len(raw) != IMAGE_SIZE:
         raise ValueError("baseline firmware must be a 2 MiB full image")
+    layout = detect_image_layout(raw).layout
     doc = normalize_document(document)
     stock_stream = extract_stock_stream_bytes(raw)
     stream_sha = _sha256(stock_stream)
@@ -386,7 +392,7 @@ def build_sound_target(
         "baselineSha256": _sha256(raw),
         "sourceStreamSha256": stream_sha,
         "changedStreamBytes": changed_stream_bytes,
-        "offsets": list(sound_flash.SOUND_SECTORS),
+        "offsets": list(sound_flash.sectors_for_layout(layout)),
         "sectorSize": sound_flash.SECTOR_SIZE,
         "roundtrip": True,
         "verified": True,

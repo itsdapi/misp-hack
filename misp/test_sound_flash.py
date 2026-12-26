@@ -13,8 +13,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools import windows_uboot
+from tools.build_stream_patch import build_full_image
+from tools.firmware_layout import detect_image_layout
 
 from misp import sound_flash
+
+STOCK_DUMP = Path(__file__).resolve().parents[1] / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
+STOCK_IMAGE = STOCK_DUMP.read_bytes()
+STOCK_INFO = detect_image_layout(STOCK_IMAGE)
+STOCK_LAYOUT = STOCK_INFO.layout
+SOUND_SECTORS = sound_flash.sectors_for_layout(STOCK_LAYOUT)
 
 
 class FakeLoaderDev:
@@ -53,38 +61,41 @@ class FakeLoader:
 
 
 class SoundFlashPureTests(unittest.TestCase):
-    def test_fixed_sector_constants_and_bounds(self):
-        self.assertEqual(sound_flash.ENTRY_END - sound_flash.ENTRY_START, 32 + 19689)
-        self.assertEqual(len(sound_flash.SOUND_SECTORS), 6)
-        for off in sound_flash.SOUND_SECTORS:
-            self.assertLess(sound_flash.RESOURCE_START, off)
-            self.assertLessEqual(off + 4096, sound_flash.RESOURCE_END)
+    def test_detected_sectors_and_bounds(self):
+        self.assertEqual(STOCK_LAYOUT.stream_entry_end - STOCK_LAYOUT.stream_entry_start, 32 + 19689)
+        self.assertEqual(len(SOUND_SECTORS), 6)
+        self.assertEqual(list(SOUND_SECTORS), [0x119000, 0x11A000, 0x11B000, 0x11C000, 0x11D000, 0x11E000])
+        for off in SOUND_SECTORS:
+            self.assertLessEqual(STOCK_LAYOUT.resource_start, STOCK_LAYOUT.stream_entry_start)
+            self.assertLessEqual(STOCK_LAYOUT.stream_entry_end, STOCK_LAYOUT.resource_end)
+            self.assertLessEqual(off, STOCK_LAYOUT.stream_entry_end - 1)
+            self.assertGreaterEqual(off + 4096, STOCK_LAYOUT.stream_entry_start)
             self.assertNotIn(off, (0x123000, 0x124000), "never touches VM/settings sectors 291/292")
 
     def test_entry_only_patch_preserves_non_entry_sector_bytes(self):
-        before = {off: bytes([0xAA]) * 4096 for off in sound_flash.SOUND_SECTORS}
+        before = {off: bytes([0xAA]) * 4096 for off in SOUND_SECTORS}
         target = bytes([0x55]) * sound_flash.IMAGE_SIZE
-        tuples = sound_flash.sector_write_tuples(before, target)
-        self.assertEqual([t[0] for t in tuples], list(sound_flash.SOUND_SECTORS))
+        tuples = sound_flash.sector_write_tuples(before, target, STOCK_LAYOUT)
+        self.assertEqual([t[0] for t in tuples], list(SOUND_SECTORS))
         for off, before_chunk, after_chunk in tuples:
             self.assertEqual(before_chunk, before[off])
             self.assertEqual(len(after_chunk), 4096)
-            # Byte-by-byte equality outside [ENTRY_START, ENTRY_END)
+            # Byte-by-byte equality outside the detected stream entry range.
             for i in range(4096):
                 abs_pos = off + i
-                if sound_flash.ENTRY_START <= abs_pos < sound_flash.ENTRY_END:
+                if STOCK_LAYOUT.stream_entry_start <= abs_pos < STOCK_LAYOUT.stream_entry_end:
                     self.assertEqual(after_chunk[i], 0x55)
                 else:
                     self.assertEqual(after_chunk[i], 0xAA, f"non-entry byte modified at {abs_pos:#x}")
 
     def test_rejects_non_fixed_sector_keys(self):
-        before = {off: b"\0" * 4096 for off in sound_flash.SOUND_SECTORS}
+        before = {off: b"\0" * 4096 for off in SOUND_SECTORS}
         before[0x124000] = b"\0" * 4096  # attempt to add VM sector
         with self.assertRaises(ValueError):
-            sound_flash.sector_write_tuples(before, b"\0" * sound_flash.IMAGE_SIZE)
-        partial = {off: b"\0" * 4096 for off in sound_flash.SOUND_SECTORS[:-1]}
+            sound_flash.sector_write_tuples(before, b"\0" * sound_flash.IMAGE_SIZE, STOCK_LAYOUT)
+        partial = {off: b"\0" * 4096 for off in SOUND_SECTORS[:-1]}
         with self.assertRaises(ValueError):
-            sound_flash.sector_write_tuples(partial, b"\0" * sound_flash.IMAGE_SIZE)
+            sound_flash.sector_write_tuples(partial, b"\0" * sound_flash.IMAGE_SIZE, STOCK_LAYOUT)
 
     def test_target_builds_fixed_layout_for_real_stock(self):
         stock = Path("dumps/xiaomi_sound_party_stock_dump1.bin").resolve()
@@ -119,13 +130,18 @@ class SoundFlashSessionTests(unittest.TestCase):
         self.addCleanup(self._lock_patch.stop)
 
     def _make_env(self, temp_dir: Path):
-        before_flash = bytearray(b"\x11" * sound_flash.IMAGE_SIZE)
-        target_image = bytearray(b"\x11" * sound_flash.IMAGE_SIZE)
-        # Target differs across all 6 sectors plus a sector outside (0x124000 VM) to prove non-write.
-        for i, off in enumerate(sound_flash.SOUND_SECTORS):
-            target_image[off + 100 : off + 120] = bytes([0x30 + i]) * 20
-        target_image[0x124000:0x124100] = b"\xEE" * 256
-        target_bytes = bytes(target_image)
+        # Start from a real, structurally valid international image and change
+        # bytes inside the stream entry so every sound sector differs.
+        before_flash = bytearray(STOCK_IMAGE)
+        before_flash[0x124000:0x124100] = b"\x11" * 256
+        target_stream = bytearray(STOCK_INFO.stream)
+        data_start = STOCK_LAYOUT.stream_entry_start + 32
+        for i, off in enumerate(SOUND_SECTORS):
+            lo = max(off, data_start)
+            hi = min(off + 4096, STOCK_LAYOUT.stream_entry_end)
+            pos = (lo + hi) // 2 - data_start
+            target_stream[pos:pos + 8] = bytes([0x30 + i]) * 8
+        target_bytes = build_full_image(STOCK_IMAGE, bytes(target_stream))
         target_sha = sound_flash.sha256_hex(target_bytes)
         loader = FakeLoader(bytes(before_flash))
         resets: list[int] = []
@@ -164,34 +180,34 @@ class SoundFlashSessionTests(unittest.TestCase):
             self.assertTrue(result["success"], result)
             self.assertEqual(result["status"], "written")
             self.assertEqual(result["jobId"], "job-abc")
-            self.assertEqual(result["offsets"], list(sound_flash.SOUND_SECTORS))
-            # Exactly the 6 fixed sectors erased once each; VM sector 0x124000 NOT erased.
-            self.assertEqual(loader.erase_calls, list(sound_flash.SOUND_SECTORS))
+            self.assertEqual(result["offsets"], list(SOUND_SECTORS))
+            # Exactly the detected sectors erased once each; VM sector 0x124000 NOT erased.
+            self.assertEqual(loader.erase_calls, list(SOUND_SECTORS))
             self.assertNotIn(0x124000, loader.erase_calls)
-            # VM byte change in target must NOT be written to device.
+            # VM byte change between device and target must NOT be written.
             self.assertEqual(loader.data[0x124000:0x124100], b"\x11" * 256)
             # Resets exactly once after writes.
             self.assertEqual(len(resets), 1)
             self.assertEqual(loader.reset_calls, 1)
 
             captures = job_dir / "sound-captures"
-            for off in sound_flash.SOUND_SECTORS:
+            for off in SOUND_SECTORS:
                 back = (captures / f"readback-{off:06x}.bin").read_bytes()
                 self.assertEqual(len(back), 4096)
             # Reconstruct full stream entry region equals target's entry bytes.
             entry_got = bytearray()
-            for off in sound_flash.SOUND_SECTORS:
+            for off in SOUND_SECTORS:
                 s = loader.data[off : off + 4096]
-                ov_s, ov_e = max(off, sound_flash.ENTRY_START), min(off + 4096, sound_flash.ENTRY_END)
+                ov_s, ov_e = max(off, STOCK_LAYOUT.stream_entry_start), min(off + 4096, STOCK_LAYOUT.stream_entry_end)
                 entry_got.extend(s[ov_s - off : ov_e - off])
-            self.assertEqual(bytes(entry_got), target[sound_flash.ENTRY_START : sound_flash.ENTRY_END])
+            self.assertEqual(bytes(entry_got), target[STOCK_LAYOUT.stream_entry_start : STOCK_LAYOUT.stream_entry_end])
             log = ppath.read_text(encoding="utf-8")
             self.assertIn(sound_flash.PASS_MARKER, log)
 
     def test_write_failure_stops_without_retry_and_without_reset(self):
         with tempfile.TemporaryDirectory() as td:
             target, tsha, loader, resets, factory, job_dir, ppath = self._make_env(Path(td))
-            loader.fail_erase_at = sound_flash.SOUND_SECTORS[2]
+            loader.fail_erase_at = SOUND_SECTORS[2]
             with ppath.open("w", encoding="utf-8") as progress:
                 result = sound_flash.run_sound_flash_session(
                     job_dir, target, tsha, "job-fail", progress,
@@ -201,8 +217,8 @@ class SoundFlashSessionTests(unittest.TestCase):
             self.assertEqual(result["status"], "failed")
             self.assertEqual(result["exitCode"], 1)
             # Erased sector 0 and 1 succeeded before failure at sector 2; sector 2 raised once (no retry).
-            self.assertEqual(loader.erase_calls[:2], list(sound_flash.SOUND_SECTORS[:2]))
-            self.assertEqual(loader.erase_calls.count(sound_flash.SOUND_SECTORS[2]), 0, "erase raised before appending")
+            self.assertEqual(loader.erase_calls[:2], list(SOUND_SECTORS[:2]))
+            self.assertEqual(loader.erase_calls.count(SOUND_SECTORS[2]), 0, "erase raised before appending")
             self.assertEqual(len(resets), 0, "no reset on mid-write failure (matches verified CLI)")
             saved = json.loads((job_dir / "result.json").read_text(encoding="utf-8"))
             self.assertEqual(saved["jobId"], "job-fail")
@@ -214,7 +230,7 @@ class SoundFlashSessionTests(unittest.TestCase):
             target, tsha, loader, resets, factory, job_dir, ppath = self._make_env(Path(td))
             # Corrupt readback of second sector after it has been written; baseline
             # pre-read happens before any write so it still passes.
-            loader.corrupt_sector = sound_flash.SOUND_SECTORS[1]
+            loader.corrupt_sector = SOUND_SECTORS[1]
             with ppath.open("w", encoding="utf-8") as progress:
                 result = sound_flash.run_sound_flash_session(
                     job_dir, target, tsha, "job-rb", progress,
@@ -242,9 +258,6 @@ class SoundFlashSessionTests(unittest.TestCase):
             self.assertFalse(result["success"])
             self.assertEqual(called, [], "device session must not open on hash mismatch")
             self.assertEqual(resets, [])
-
-
-STOCK_DUMP = Path(__file__).resolve().parents[1] / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
 
 
 @unittest.skipUnless(STOCK_DUMP.is_file(), "stock 2 MiB dump not available")
@@ -295,7 +308,7 @@ class SoundFlashJobIntegrationTests(unittest.TestCase):
         stock_bytes = STOCK_DUMP.read_bytes()
         # Simulate device currently holding a DIFFERENT modified version (not stock).
         device_prior = bytearray(stock_bytes)
-        for off in sound_flash.SOUND_SECTORS:
+        for off in SOUND_SECTORS:
             device_prior[off + 200 : off + 260] = b"\x99" * 60
         device_prior[0x123000 : 0x123100] = b"\x77" * 256  # device VM settings differ; must never be touched
 
@@ -317,7 +330,7 @@ class SoundFlashJobIntegrationTests(unittest.TestCase):
                 Path(prepared["jobPath"]), session_factory=factory, normal_mode_check=lambda: True
             )
             self.assertTrue(result["success"], result)
-            self.assertEqual(loader.erase_calls, list(sound_flash.SOUND_SECTORS))
+            self.assertEqual(loader.erase_calls, list(SOUND_SECTORS))
             self.assertEqual(len(resets), 1)
             # Device VM settings remained exactly what device had before.
             self.assertEqual(loader.data[0x123000:0x123100], b"\x77" * 256)

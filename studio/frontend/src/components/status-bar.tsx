@@ -19,6 +19,7 @@ export function StatusBar() {
   const error = useStudioStore((state) => state.error)
   const projectPath = useStudioStore((state) => state.projectPath)
   const sourcePath = useStudioStore((state) => state.sourcePath)
+  const baselinePath = useStudioStore((state) => state.baselinePath)
   const lastPreview = useStudioStore((state) => state.lastPreview)
   const isDirty = useStudioStore(selectIsDirty)
 
@@ -36,20 +37,21 @@ export function StatusBar() {
     )
   }
 
+  const firmwarePath = baselinePath ?? sourcePath
   const fileLabel = projectPath
     ? baseName(projectPath)
-    : sourcePath
-      ? t("status.fileFirmware", { name: baseName(sourcePath) })
+    : firmwarePath
+      ? t("status.fileFirmware", { name: baseName(firmwarePath) })
       : t("status.unsavedFile")
   const fileTitle =
     projectPath ??
-    (sourcePath ? t("status.sourceFirmwareTitle", { path: sourcePath }) : t("status.unsavedFile"))
+    (firmwarePath ? t("status.sourceFirmwareTitle", { path: firmwarePath }) : t("status.unsavedFile"))
   const taskText = task && task.key !== "status.ready" && task.key !== "preview.task.failed" ? t(task.key, task.params) : null
 
   return (
     <footer className="flex h-[27px] shrink-0 items-center gap-2 border-t border-border bg-[#101212] px-3 text-[9px] text-muted-foreground">
       <span className="min-w-0 max-w-[150px] truncate" title={doc.device.model}>{doc.device.model}</span>
-      <span className="hidden min-w-0 max-w-[180px] truncate border-l border-border pl-2 sm:inline" title={fileTitle}>
+      <span className="hidden min-w-0 max-w-[280px] truncate border-l border-border pl-2 sm:inline" title={fileTitle}>
         {fileLabel}
       </span>
       <span className="hidden shrink-0 border-l border-border pl-2 md:inline">{modeLabel(mode)}</span>

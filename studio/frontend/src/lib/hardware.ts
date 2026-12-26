@@ -31,6 +31,18 @@ export interface HardwareConnection {
   error: string | null
 }
 
+export type UsbDeviceCheck =
+  | { state: "normal-shared"; busid?: string }
+  | { state: "uboot" }
+  | { state: "error"; error: string }
+
+export function usbDeviceCheckDetail(check: UsbDeviceCheck | null): string {
+  if (check?.state === "normal-shared") return t("hw.check.stateNormal", { busid: check.busid ?? "—" })
+  if (check?.state === "uboot") return t("hw.check.stateUboot")
+  if (check?.state === "error") return check.error
+  return t("hw.check.hint")
+}
+
 export function speakerConnectionInstruction(): string {
   return t("hw.instruction.speaker")
 }

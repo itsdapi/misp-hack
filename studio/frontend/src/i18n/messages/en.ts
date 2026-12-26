@@ -9,6 +9,7 @@ export const en: Record<MessageKey, string> = {
 
   // Language switcher
   "language.label": "Language",
+  "settings.autoUsbRefresh": "Automatically refresh device status",
   "language.switch": "Switch language",
 
   // Mode / baseline labels
@@ -28,7 +29,6 @@ export const en: Record<MessageKey, string> = {
   "toolbar.requiresHardware": "Needs hardware",
   "toolbar.importFirmware": "Import local firmware…",
   "toolbar.openStudioConfig": "Open Studio project…",
-  "toolbar.loadDemo": "Load demo project",
   "toolbar.saveGroup": "Save & offline build",
   "toolbar.save": "Save",
   "toolbar.saveAs": "Save as…",
@@ -247,6 +247,7 @@ export const en: Record<MessageKey, string> = {
   "hw.check.checking": "Checking device connection…",
   "hw.check.connected": "Device connected",
   "hw.check.failed": "No device detected",
+  "hw.dialog.errorDetails": "View error details",
   "hw.check.hint": "Power off and plug in USB, then check again",
   "hw.check.stateUboot": "UBOOT interface detected",
   "hw.check.stateNormal": "Normal-mode speaker shared ({busid})",
@@ -306,6 +307,7 @@ export const en: Record<MessageKey, string> = {
   "hw.dialog.noFlashBuild":
     "No flash artifacts built yet. Close this dialog, then click “Flash” in the toolbar to build and verify again.",
   "hw.dialog.taskProgressAria": "Hardware task progress",
+  "hw.dialog.waitingForOutput": "Waiting for task output…",
   "hw.dialog.uacNotice":
     "Admin rights (UAC) are requested when flashing or extracting; keep the USB connection stable and do not press the power button or unplug the cable.",
   "hw.dialog.runningButton": "Operation in progress…",
@@ -361,6 +363,8 @@ export const en: Record<MessageKey, string> = {
   "preview.status.failed": "Failed",
   "preview.status.noop": "Nothing to send",
   "preview.title": "Live Preview",
+  "preview.confirm": "Confirm preview",
+  "preview.lastResult": "Last preview · {mode} · {side} · {status}",
   "preview.desc.running": "Submitting the full parameter snapshot captured when Preview was clicked…",
   "preview.desc.idle": "Preview updates only live parameters in device RAM; nothing is written to Flash.",
   "preview.modeLabel": "Mode: ",
@@ -627,17 +631,19 @@ export const en: Record<MessageKey, string> = {
   "hw.task.checkingPrepareExtract": "Checking device connection and preparing extraction…",
   "hw.task.preparingExtract": "Preparing extraction task…",
   "hw.error.prepareExtractUnavailable": "Unable to prepare the extraction task.",
-  "hw.task.verifyingBackups": "Verifying both backups and parsing firmware…",
+  "hw.task.verifyingBackups": "Checking the saved backup and parsing firmware…",
   "hw.task.verifyingExtract": "Verifying extraction result…",
   "hw.error.extractVerifyFailed": "Extraction result verification failed.",
   "hw.error.extractedInvalid": "Extracted firmware does not match the Studio Document schema: {error}",
   "hw.extractDoneMessage":
-    "Extraction and verification complete; both 2 MiB backups match. Baseline: {path}",
+    "Both reads matched. The 2 MiB firmware image was saved to {path}",
   "hw.task.extractDone": "Firmware extraction complete",
   "hw.toast.extracted": "Firmware extracted from speaker",
   "hw.toast.extractedDesc": "{nodes} nodes · original backups preserved",
+  "hw.toast.extractedWithoutImportDesc": "Backup saved to {path}. Automatic import failed.",
+  "hw.extractImportWarning": "Automatic import of stream.bin failed. Details: {error}",
   "hw.toast.extractedKeptProjectDesc":
-    "Two matching 2 MiB backups were saved ({path}); the editor was left unchanged because there are unsaved edits. Save first, then open it via Import firmware.",
+    "The 2 MiB firmware image was saved to {path}. Save your edits, then open the backup via Import firmware.",
   "hw.error.extractFailed": "Firmware extraction failed",
   "hw.error.flashDesktop": "Flashing requires the desktop app",
   "hw.error.demoCannotFlash": "Demo projects cannot be flashed",
@@ -648,7 +654,7 @@ export const en: Record<MessageKey, string> = {
   "hw.error.readBackup": "Cannot read firmware backup",
   "hw.error.needFullBackup": "A full 2 MiB firmware backup is required",
   "hw.error.needFullBackupDesc":
-    "Choose a backup containing a full 2 MiB image (such as backup1.bin / *_full.bin).",
+    "Choose a full 2 MiB firmware backup.",
   "hw.error.backupMismatch": "Firmware backup does not match the current config",
   "hw.error.backupMismatchDesc":
     "The stream.bin hash extracted from the selected image differs from the current Document's source firmware hash.",

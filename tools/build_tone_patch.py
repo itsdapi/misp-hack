@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 import argparse, struct, hashlib, sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent / '_vendored'))
+_TOOLS_DIR = Path(__file__).resolve().parent
+if str(_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOLS_DIR))
+sys.path.insert(0, str(_TOOLS_DIR / '_vendored'))
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'jl-misctools' / 'firmware'))
+sys.path.insert(0, str(_TOOLS_DIR.parent / 'jl-misctools' / 'firmware'))
 from jltech.crc import jl_crc16
 from jltech.cipher import jl_sfc_cipher
+try:
+    from tools.firmware_layout import crypt_resource_area, detect_image_layout
+except ImportError:
+    from firmware_layout import crypt_resource_area, detect_image_layout
 
 APP_BASE = 0x2000
 CHIPKEY = 0x3496
@@ -16,6 +23,8 @@ def parse_outer_entries(buf, start, end):
     entries = []
     pos = start
     while pos < end:
+        if end - pos < 32:
+            raise ValueError(f'truncated outer header at {pos:#x}')
         hcrc, hdr = struct.unpack_from('<H30s', buf, pos)
         if jl_crc16(hdr) != hcrc:
             raise ValueError(f'outer header crc mismatch at {pos:#x}')
@@ -23,6 +32,8 @@ def parse_outer_entries(buf, start, end):
         name = ename.split(b'\0', 1)[0].decode('ascii')
         if eoff != 0x20:
             raise ValueError(f'unexpected outer offset {eoff:#x} for {name}')
+        if not 32 <= esize <= end - pos:
+            raise ValueError(f'outer entry size out of range for {name}: {esize:#x}')
         data_start = pos + 32
         data_end = pos + esize
         data = bytes(buf[data_start:data_end])
@@ -66,14 +77,16 @@ def parse_inner_entries(buf, outer_pos):
         i += 1
         if eindex != 0:
             break
-    # verify data offsets follow headers aligned to 32
-    hdr_table_end = hdr_start + len(headers)*32
-    exp = hdr_table_end
+    # Data offsets are aligned relative to the outer entry base; the outer
+    # entry itself is not necessarily 16-byte aligned (e.g. China layout).
+    exp_rel = hdr_start + len(headers) * 32 - base
     for h in headers:
-        if base + h['offset'] != exp:
-            raise ValueError(f"inner offset mismatch for {h['name']}: {base+h['offset']:#x} != {exp:#x}")
-        exp = (exp + h['size'] + 15) & ~15
-    return headers, exp
+        if h['offset'] != exp_rel:
+            raise ValueError(
+                f"inner offset mismatch for {h['name']}: {base + h['offset']:#x} != {base + exp_rel:#x}"
+            )
+        exp_rel = (exp_rel + h['size'] + 15) & ~15
+    return headers, base + exp_rel
 
 def build_inner_dir(files):
     n = len(files)
@@ -109,7 +122,9 @@ def main():
     ap.add_argument('--verbose', action='store_true')
     args = ap.parse_args()
 
-    stock = bytearray(Path(args.stock).read_bytes())
+    stock = bytes(Path(args.stock).read_bytes())
+    info = detect_image_layout(stock)
+    layout = info.layout
     repl = {}
     for spec in args.replace:
         name, path = spec.split('=', 1)
@@ -117,9 +132,9 @@ def main():
 
     # decrypt resource region in a scratch copy
     scratch = bytearray(stock)
-    jl_sfc_cipher(scratch, RES_START, RES_OLD_END - RES_START, APP_BASE, CHIPKEY)
+    crypt_resource_area(scratch, layout)
 
-    entries = parse_outer_entries(scratch, RES_START, RES_OLD_END)
+    entries = parse_outer_entries(scratch, layout.resource_start, layout.resource_end)
     if [e['name'] for e in entries] != ['tone_en', 'cfg_tool.bin', 'p11_code.bin', 'stream.bin']:
         raise SystemExit('unexpected resource entry list: %r' % [e['name'] for e in entries])
     if [e['index'] for e in entries] != [0,0,0,1]:
@@ -157,14 +172,16 @@ def main():
     # copy following blocks verbatim from decrypted resource area
     other_blocks = b''.join(e['raw'] for e in entries[1:])
     new_res_plain = new_tone_block + other_blocks
-    print('old res len', hex(RES_OLD_END-RES_START), 'new res len', hex(len(new_res_plain)))
+    print('old res len', hex(layout.resource_length), 'new res len', hex(len(new_res_plain)))
 
     # assemble output image from stock, replacing resource region
-    if RES_START + len(new_res_plain) > len(stock):
+    new_end = layout.resource_start + len(new_res_plain)
+    if new_end > len(stock):
         raise SystemExit('new resource area too large')
     out = bytearray(stock)
-    out[RES_START:RES_START+len(new_res_plain)] = new_res_plain
-    jl_sfc_cipher(out, RES_START, len(new_res_plain), APP_BASE, CHIPKEY)
+    out[layout.cipher_start:layout.resource_start] = scratch[layout.cipher_start:layout.resource_start]
+    out[layout.resource_start:new_end] = new_res_plain
+    jl_sfc_cipher(out, layout.cipher_start, new_end - layout.cipher_start, layout.app_base, layout.chipkey)
     Path(args.out).write_bytes(out)
 
     # report changed bytes and sectors

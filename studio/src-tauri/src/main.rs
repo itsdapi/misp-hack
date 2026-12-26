@@ -6,29 +6,20 @@
 //! JSON line; the worker replies with one JSON line
 //! `{ "ok": true, "data": ... }` or `{ "ok": false, "error": "..." }`.
 //! No HTTP/WebSocket listener is created by this shell or the worker.
+mod diagnostics;
+
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const WORKER_TIMEOUT: Duration = Duration::from_secs(120);
-const WORKER_ERROR_LIMIT: usize = 400;
 
 fn failure(message: impl Into<String>) -> Value {
     json!({ "ok": false, "error": message.into() })
-}
-
-fn excerpt(text: &str) -> String {
-    let trimmed = text.trim();
-    if trimmed.chars().count() <= WORKER_ERROR_LIMIT {
-        trimmed.to_string()
-    } else {
-        let short: String = trimmed.chars().take(WORKER_ERROR_LIMIT).collect();
-        format!("{short}…")
-    }
 }
 
 /// Accept only the shared `{ ok, data }` / `{ ok: false, error }` envelope.
@@ -188,7 +179,7 @@ fn request_worker(op: &str, payload: &Value) -> Value {
         let detail = if errors.trim().is_empty() {
             format!("worker exited without a response ({status:?})")
         } else {
-            format!("worker exited without a response: {}", excerpt(&errors))
+            format!("worker exited without a response:\n{}", errors.trim())
         };
         return failure(detail);
     }
@@ -196,7 +187,8 @@ fn request_worker(op: &str, payload: &Value) -> Value {
 }
 
 #[tauri::command]
-async fn studio_request(request: Value) -> Value {
+async fn studio_request(app: tauri::AppHandle, request: Value) -> Value {
+    let started = Instant::now();
     let Some(op) = request.get("op").and_then(Value::as_str).map(str::to_owned) else {
         return failure("request.op must be a string");
     };
@@ -212,9 +204,15 @@ async fn studio_request(request: Value) -> Value {
         return failure("request.payload must be an object");
     }
     let payload = request.get("payload").cloned().unwrap_or_else(|| json!({}));
-    tauri::async_runtime::spawn_blocking(move || request_worker(&op, &payload))
+    let background_usb_check = op == "check_device" && payload["background"] == true;
+    let worker_op = op.clone();
+    let response = tauri::async_runtime::spawn_blocking(move || request_worker(&worker_op, &payload))
         .await
-        .unwrap_or_else(|error| failure(format!("worker task failed: {error}")))
+        .unwrap_or_else(|error| failure(format!("worker task failed: {error}")));
+    if !background_usb_check {
+        diagnostics::record(&app, &op, started, &response);
+    }
+    response
 }
 
 const HARDWARE_JOB_TIMEOUT_MS: u32 = 30 * 60 * 1000;
@@ -380,17 +378,18 @@ fn launch_elevated_job(_job: &Path) -> Result<i32, (String, &'static str)> {
 }
 
 #[tauri::command]
-async fn run_hardware_job(job_path: String) -> Value {
-    let job = match validate_job_file(&job_path) {
-        Ok(path) => path,
-        Err(message) => return failure_with_code("invalid_job", message),
+async fn run_hardware_job(app: tauri::AppHandle, job_path: String) -> Value {
+    let started = Instant::now();
+    let response = match validate_job_file(&job_path) {
+        Ok(job) => match tauri::async_runtime::spawn_blocking(move || launch_elevated_job(&job)).await {
+            Ok(Ok(exit_code)) => json!({ "ok": true, "data": { "jobPath": job_path, "exitCode": exit_code } }),
+            Ok(Err((message, code))) => failure_with_code(code, message),
+            Err(error) => failure_with_code("launch_failed", format!("硬件任务线程失败：{error}")),
+        },
+        Err(message) => failure_with_code("invalid_job", message),
     };
-    let result = tauri::async_runtime::spawn_blocking(move || launch_elevated_job(&job)).await;
-    match result {
-        Ok(Ok(exit_code)) => json!({ "ok": true, "data": { "jobPath": job_path, "exitCode": exit_code } }),
-        Ok(Err((message, code))) => failure_with_code(code, message),
-        Err(error) => failure_with_code("launch_failed", format!("硬件任务线程失败：{error}")),
-    }
+    diagnostics::record(&app, "run_hardware_job", started, &response);
+    response
 }
 
 #[tauri::command]
@@ -432,6 +431,10 @@ fn read_job_progress(job_path: String) -> Value {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            diagnostics::record(app.handle(), "startup", Instant::now(), &json!({ "ok": true }));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             studio_request,
             run_hardware_job,

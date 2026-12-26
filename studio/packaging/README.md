@@ -22,7 +22,7 @@ Every request is forwarded to the Python worker over **stdin/stdout** as one JSO
 | `load_firmware` | `{path}` | `{document, source, baseline, streamPath}`; accepts `stream.bin` or a 2 MiB full backup (extracts the embedded stream read-only) |
 | `build_flash` | `{baselinePath, document, outputDir, name?}` | verified artifact report: target image hash, sector list, plan/manifest paths, changed bytes, round-trip result |
 | `extract_prepare` | `{outputDir}` | preflights USB/UBOOT state and creates a job directory with `job.json` |
-| `extract_finish` | `{jobPath}` | validates `backup1.bin`/`backup2.bin` are complete and identical, extracts `stream.bin`, returns the parsed Document |
+| `extract_finish` | `{jobPath}` | verifies the saved 2 MiB image against the helper's SHA-256, then attempts to import `stream.bin` |
 | `flash_prepare` | `{artifactDir, planPath, planSha256, baselineSha256, targetSha256}` | re-validates artifacts and confirmation hashes, preflights USB, creates a flash job |
 | `flash_finish` | `{jobPath}` | verifies helper result, `PASS` log marker, and every baseline/readback capture against the plan |
 | `job_progress` | `{jobPath}` | `{lines, done}` from the job's `progress.log` |

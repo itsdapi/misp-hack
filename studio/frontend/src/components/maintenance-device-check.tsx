@@ -1,49 +1,37 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { RefreshCwIcon, UsbIcon } from "lucide-react"
 
+import { HardwareErrorDialog } from "@/components/hardware-error-dialog"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n"
 import { getBackend } from "@/lib/backend"
+import { usbDeviceCheckDetail } from "@/lib/hardware"
 import { cn } from "@/lib/utils"
+import { useStudioStore } from "@/store/studio"
 
-type DeviceCheckPhase = "idle" | "checking" | "connected" | "error"
-
-type DeviceCheckResponse = {
-  ok: boolean
-  state: "uboot" | "normal-shared"
-  busid?: string
-}
-
-export function MaintenanceDeviceCheck({ disabled = false }: { disabled?: boolean }) {
+export function MaintenanceDeviceCheck({
+  disabled = false,
+  checkOnOpen = false,
+}: {
+  disabled?: boolean
+  checkOnOpen?: boolean
+}) {
   const { t } = useI18n()
-  const [phase, setPhase] = useState<DeviceCheckPhase>("idle")
-  const [detail, setDetail] = useState<string | null>(null)
+  const result = useStudioStore((state) => state.usbDeviceCheck)
+  const checkMode = useStudioStore((state) => state.usbCheckMode)
+  const checking = checkMode === "foreground"
+  const check = useStudioStore((state) => state.checkUsbDevice)
+  const autoUsbRefresh = useStudioStore((state) => state.autoUsbRefresh)
+  const [error, setError] = useState<string | null>(null)
   const desktop = getBackend().runtime === "tauri"
-  const checking = phase === "checking"
+  const autoChecked = useRef(false)
+  const phase = result ? (result.state === "error" ? "error" : "connected") : checking ? "checking" : "idle"
 
-  const check = async () => {
-    if (checking) return
-    const backend = getBackend()
-    if (backend.runtime !== "tauri") {
-      setPhase("error")
-      setDetail(t("backend.desktopOnly"))
-      return
-    }
-    setPhase("checking")
-    setDetail(null)
-    const response = await backend.request<DeviceCheckResponse>("check_device", {})
-    if (!response.ok || !response.data) {
-      setPhase("error")
-      setDetail(response.error ?? t("hw.check.hint"))
-      return
-    }
-    setPhase("connected")
-    setDetail(
-      response.data.state === "uboot"
-        ? t("hw.check.stateUboot")
-        : t("hw.check.stateNormal", { busid: response.data.busid ?? "—" })
-    )
-  }
+  useEffect(() => {
+    if (!autoUsbRefresh || !checkOnOpen || !desktop || disabled || autoChecked.current) return
+    autoChecked.current = true
+    void check()
+  }, [autoUsbRefresh, check, checkOnOpen, desktop, disabled])
 
   const title =
     phase === "connected"
@@ -71,22 +59,40 @@ export function MaintenanceDeviceCheck({ disabled = false }: { disabled?: boolea
       <UsbIcon className="size-3.5 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[11px] font-medium text-foreground">{title}</span>
-        <span className="truncate text-[9.5px] text-muted-foreground" title={detail ?? undefined}>
-          {detail ?? t("hw.check.hint")}
-        </span>
+        {phase === "error" ? (
+          <button
+            type="button"
+            className="w-fit text-[9.5px] text-destructive underline"
+            onClick={() => setError(usbDeviceCheckDetail(result))}
+          >
+            {t("hw.dialog.errorDetails")}
+          </button>
+        ) : (
+          <span className="truncate text-[9.5px] text-muted-foreground">
+            {usbDeviceCheckDetail(result)}
+          </span>
+        )}
       </div>
       <Button
         type="button"
         variant="outline"
         size="xs"
-        className="shrink-0"
-        disabled={checking || disabled || !desktop}
-        onClick={() => void check()}
+        className={cn("w-[94px]", checkMode === "background" && !disabled && "disabled:opacity-100")}
+        disabled={checkMode !== null || disabled || !desktop}
+        onClick={async () => {
+          const updated = await check()
+          if (updated?.state === "error") setError(updated.error)
+        }}
         title={desktop ? undefined : t("hw.check.desktopTitle")}
       >
         <RefreshCwIcon className={cn("size-3", checking && "animate-spin")} />
         {checking ? t("hw.check.checkingAction") : t("hw.check.recheck")}
       </Button>
+      <HardwareErrorDialog
+        title={t("hw.check.failed")}
+        error={error}
+        onClose={() => setError(null)}
+      />
     </div>
   )
 }
