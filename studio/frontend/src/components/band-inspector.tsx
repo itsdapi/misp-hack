@@ -1,7 +1,6 @@
 import type { Draft } from "immer"
 
 import { Knob } from "@/components/knob"
-import { TooltipHint } from "@/components/ui/tooltip"
 import { InfoIcon } from "lucide-react"
 import { useI18n } from "@/i18n"
 import {
@@ -61,27 +60,15 @@ export function BandSelector({ config, baselineConfig, selectedBandIndex }: Pick
         const info = filterTypeInfo(band.iir_type)
         const gainText = `${band.gain_db > 0 ? "+" : band.gain_db < 0 ? "−" : ""}${Math.abs(band.gain_db).toFixed(1)}`
         return (
-          <TooltipHint
-            key={index}
-            content={t("eq.bandTitle", {
-              type: info.label,
-              freq: formatFreqShort(band.freq),
-              gain: formatSigned(band.gain_db),
-              qLabel: info.qIsSlope ? t("eq.slopeLabel") : t("eq.qLabel"),
-              q: formatQ(band.q),
-              unplotted: info.computed ? "" : t("eq.unplottedSuffix"),
-            })}
-          >
-            <button type="button" aria-pressed={selected}
-              aria-label={t("eq.bandAria", { index: index + 1, freq: formatFreqShort(band.freq), gain: formatSigned(band.gain_db) })}
-              onClick={() => useStudioStore.getState().selectBand(index)}
-              className={cn("relative flex h-full min-w-0 flex-1 flex-col justify-center gap-1 border-0 border-r border-[#252927] px-2 text-left text-[9px] tabular-nums outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                selected ? "bg-transparent text-foreground shadow-[inset_0_2px_0_#c77be0]" : "text-muted-foreground hover:bg-accent/40 hover:text-foreground")}>
-              <span className="flex w-full items-center justify-between leading-none"><span className={cn("font-mono font-semibold", selected && "text-primary")}>{String(index + 1).padStart(2, "0")}</span><BandGlyph type={band.iir_type} className={cn(!info.computed && "opacity-45", selected && "text-primary")} /></span>
-              <span className="flex justify-between gap-1 leading-none"><span className="truncate">{formatFreqShort(band.freq)}</span><span className="shrink-0">{gainText}</span></span>
-              {modified ? <span className="absolute right-1 top-1 size-1 rounded-full bg-primary" /> : null}
-            </button>
-          </TooltipHint>
+          <button key={index} type="button" aria-pressed={selected}
+            aria-label={t("eq.bandAria", { index: index + 1, freq: formatFreqShort(band.freq), gain: formatSigned(band.gain_db) })}
+            onClick={() => useStudioStore.getState().selectBand(index)}
+            className={cn("relative flex h-full min-w-0 flex-1 flex-col justify-center gap-1 border-0 border-r border-[#252927] px-2 text-left text-[9px] tabular-nums outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              selected ? "bg-transparent text-foreground shadow-[inset_0_2px_0_#c77be0]" : "text-muted-foreground hover:bg-accent/40 hover:text-foreground")}>
+            <span className="flex w-full items-center justify-between leading-none"><span className={cn("font-mono font-semibold", selected && "text-primary")}>{String(index + 1).padStart(2, "0")}</span><BandGlyph type={band.iir_type} className={cn(!info.computed && "opacity-45", selected && "text-primary")} /></span>
+            <span className="flex justify-between gap-1 leading-none"><span className="truncate">{formatFreqShort(band.freq)}</span><span className="shrink-0">{gainText}</span></span>
+            {modified ? <span className="absolute right-1 top-1 size-1 rounded-full bg-primary" /> : null}
+          </button>
         )
       })}
     </div>
@@ -169,7 +156,7 @@ export function BandInspector({
         <div className="flex w-[182px] shrink-0 flex-col gap-1 border-r border-border pr-2">
             <span className="text-[9px] uppercase tracking-widest text-muted-foreground">{t("eq.filterType")}</span>
             <div className="grid grid-cols-5 grid-rows-2 gap-px">
-              {FILTER_TYPES.map((item) => <TooltipHint key={item.value} content={item.label} wrapperClassName="w-full"><button type="button" disabled={readOnly} aria-label={item.label} aria-pressed={item.value === selectedBand.iir_type} onClick={() => changeType(String(item.value))} className={cn("flex h-[34px] w-full min-w-0 flex-col items-center justify-center gap-0.5 border-b border-transparent text-[8px] leading-none", item.value === selectedBand.iir_type ? "border-b-[#91d7a0] bg-[#91d7a0] text-[#111711]" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground", readOnly && "opacity-50")}><BandGlyph type={item.value} className="h-2.5 w-5" /><span className="font-mono">{["HP", "LP", "PK", "HS", "LS", "HSQ", "LSQ", "HP+", "LP+"][item.value] ?? item.value}</span></button></TooltipHint>)}
+              {FILTER_TYPES.map((item) => <button key={item.value} type="button" disabled={readOnly} aria-label={item.label} aria-pressed={item.value === selectedBand.iir_type} onClick={() => changeType(String(item.value))} className={cn("flex h-[34px] w-full min-w-0 flex-col items-center justify-center gap-0.5 border-b border-transparent text-[8px] leading-none", item.value === selectedBand.iir_type ? "border-b-[#91d7a0] bg-[#91d7a0] text-[#111711]" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground", readOnly && "opacity-50")}><BandGlyph type={item.value} className="h-2.5 w-5" /><span className="font-mono">{["HP", "LP", "PK", "HS", "LS", "HSQ", "LSQ", "HP+", "LP+"][item.value] ?? item.value}</span></button>)}
             </div>
             {!typeInfo.computed ? <div className="flex items-start gap-1 text-[9px] leading-tight text-muted-foreground"><InfoIcon className="mt-px size-3 shrink-0 text-warning" /><span>{t("eq.unplottedNotice")}</span></div> : null}
           </div>
@@ -180,15 +167,14 @@ export function BandInspector({
             format={(v) => Math.round(v).toLocaleString("en-US")} defaultValue={bandFieldBase("freq")}
             modified={bandFieldModified("freq")} disabled={readOnly} size={51} onBegin={begin}
             onLive={(v) => liveBand("freq", v)} onEnd={end}
-            onReset={() => resetBandField("freq", bandFieldBase("freq"))} title={t("eq.frequencyTitle")} />
+            onReset={() => resetBandField("freq", bandFieldBase("freq"))} />
           <Knob
             label={t("eq.gain")} ariaLabel={t("eq.gainAria")} value={bandFieldValue("gain_db")}
             min={UI_RANGES.gainMin} max={UI_RANGES.gainMax} step={0.1} bipolar unit="dB"
             format={(v) => formatSigned(v, 1)} defaultValue={bandFieldBase("gain_db")}
             modified={bandFieldModified("gain_db")} disabled={readOnly || !typeInfo.usesGain} size={51} onBegin={begin}
             onLive={(v) => liveBand("gain_db", v)} onEnd={end}
-            onReset={() => resetBandField("gain_db", bandFieldBase("gain_db"))}
-            title={typeInfo.usesGain ? t("eq.gainTitle") : t("eq.gainDisabledTitle")} />
+            onReset={() => resetBandField("gain_db", bandFieldBase("gain_db"))} />
           <Knob
             label={typeInfo.qIsSlope ? t("eq.slopeLabel") : t("eq.qLabel")}
             ariaLabel={typeInfo.qIsSlope ? t("eq.slopeAria") : t("eq.qAria")}
@@ -197,8 +183,7 @@ export function BandInspector({
             defaultValue={bandFieldBase("q")} modified={bandFieldModified("q")}
             disabled={readOnly || !typeInfo.usesQ} size={51} onBegin={begin}
             onLive={(v) => liveBand("q", v)} onEnd={end}
-            onReset={() => resetBandField("q", bandFieldBase("q"))}
-            title={typeInfo.usesQ ? (typeInfo.qIsSlope ? t("eq.slopeTitle") : t("eq.qTitle")) : t("eq.qDisabledTitle")} />
+            onReset={() => resetBandField("q", bandFieldBase("q"))} />
           </div>
         </div>
       ) : <div className="flex-1 text-center text-[11px] text-muted-foreground">{t("eq.selectBandPrompt")}</div>}
@@ -220,7 +205,6 @@ export function BandInspector({
           onLive={liveGlobal}
           onEnd={end}
           onReset={resetGlobal}
-          title={t("eq.globalGainTitle")}
         />
       </div>
       </div>

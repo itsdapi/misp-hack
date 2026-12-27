@@ -2,7 +2,6 @@ import * as React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { cn, clamp } from "@/lib/utils"
-import { Tooltip, TooltipContent, TooltipHint, TooltipTrigger } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 
 const START_DEG = -135
@@ -55,7 +54,6 @@ export interface KnobProps {
   onLive: (value: number) => void
   onEnd: () => void
   onReset: () => void
-  title?: string
   ariaLabel?: string
 }
 
@@ -77,7 +75,6 @@ export function Knob({
   onLive,
   onEnd,
   onReset,
-  title,
   ariaLabel,
 }: KnobProps) {
   const { t } = useI18n()
@@ -223,69 +220,61 @@ export function Knob({
 
   return (
     <div className={cn("flex h-full w-[92px] min-w-[92px] flex-none flex-col items-center justify-center gap-0.5", disabled && "opacity-50")}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <div
-            role="slider"
-            data-knob-dragging={dragging || undefined}
-            tabIndex={disabled ? -1 : 0}
-            aria-label={ariaLabel ?? label}
-            aria-valuemin={min}
-            aria-valuemax={max}
-            aria-valuenow={safeValue}
-            aria-valuetext={`${format(safeValue)}${unit ? ` ${unit}` : ""}`}
-            aria-disabled={disabled || undefined}
-            className={cn(
-              "relative touch-none rounded-full outline-none select-none transition-[filter,box-shadow] duration-150 ease-out hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none",
-              disabled ? "cursor-not-allowed" : dragging ? "cursor-grabbing" : "cursor-ns-resize"
-            )}
-            style={{ width: size, height: size }}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
-            onDoubleClick={(event) => {
-              if (disabled) return
-              event.preventDefault()
-              onReset()
-            }}
-            onKeyDown={handleKeyDown}
-          >
-            <svg
-              viewBox="0 0 72 72"
-              className="size-full overflow-visible"
-              aria-hidden="true"
-            >
-              <path
-                d={arcPath(36, 36, 25, START_DEG, END_DEG)}
-                fill="none"
-                stroke="var(--border)"
-                strokeWidth={1.6}
-              />
-              {showActiveArc && (
-                <path
-                  d={arcPath(36, 36, 25, activeFrom, angle)}
-                  fill="none"
-                  stroke={accent}
-                  strokeWidth={1.8}
-                />
-              )}
-              <line
-                x1={polar(36, 36, 4, angle).x}
-                y1={polar(36, 36, 4, angle).y}
-                x2={polar(36, 36, 14.5, angle).x}
-                y2={polar(36, 36, 14.5, angle).y}
-                stroke={disabled ? "var(--muted-foreground)" : accent}
-                strokeWidth={1.2}
-              />
-            </svg>
-          </div>
-        </TooltipTrigger>
-        <TooltipContent side="top" className="text-center">
-          <div className="font-medium text-foreground">{label}</div>
-          <div>{title ?? t("knob.dragHint")}</div>
-        </TooltipContent>
-      </Tooltip>
+      <div
+        role="slider"
+        data-knob-dragging={dragging || undefined}
+        tabIndex={disabled ? -1 : 0}
+        aria-label={ariaLabel ?? label}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={safeValue}
+        aria-valuetext={`${format(safeValue)}${unit ? ` ${unit}` : ""}`}
+        aria-disabled={disabled || undefined}
+        className={cn(
+          "relative touch-none rounded-full outline-none select-none transition-[filter,box-shadow] duration-150 ease-out hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none",
+          disabled ? "cursor-not-allowed" : dragging ? "cursor-grabbing" : "cursor-ns-resize"
+        )}
+        style={{ width: size, height: size }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onDoubleClick={(event) => {
+          if (disabled) return
+          event.preventDefault()
+          onReset()
+        }}
+        onKeyDown={handleKeyDown}
+      >
+        <svg
+          viewBox="0 0 72 72"
+          className="size-full overflow-visible"
+          aria-hidden="true"
+        >
+          <path
+            d={arcPath(36, 36, 25, START_DEG, END_DEG)}
+            fill="none"
+            stroke="var(--border)"
+            strokeWidth={1.6}
+          />
+          {showActiveArc && (
+            <path
+              d={arcPath(36, 36, 25, activeFrom, angle)}
+              fill="none"
+              stroke={accent}
+              strokeWidth={1.8}
+            />
+          )}
+          <line
+            x1={polar(36, 36, 4, angle).x}
+            y1={polar(36, 36, 4, angle).y}
+            x2={polar(36, 36, 14.5, angle).x}
+            y2={polar(36, 36, 14.5, angle).y}
+            stroke={disabled ? "var(--muted-foreground)" : accent}
+            strokeWidth={1.2}
+          />
+        </svg>
+      </div>
 
       <div className="flex h-5 min-w-0 items-center justify-center">
         {editing ? (
@@ -310,26 +299,24 @@ export function Knob({
             onDoubleClick={(event) => event.stopPropagation()}
           />
         ) : (
-          <TooltipHint content={t("knob.doubleClickEdit")}>
-            <button
-              type="button"
-              tabIndex={-1}
-              disabled={disabled}
-              className={cn(
-                "inline-flex h-5 items-center gap-1 border border-border bg-[#151716] px-1.5 text-[10px] font-medium tabular-nums transition-[color,background-color,border-color,opacity] duration-150 ease-out hover:bg-accent active:brightness-110 outline-none motion-reduce:transition-none",
-                "text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
-                disabled && "pointer-events-none"
-              )}
-              onDoubleClick={(event) => {
-                event.stopPropagation()
-                beginEdit()
-              }}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <span>{format(safeValue)}</span>
-              {unit ? <span className="text-[9px] font-medium text-muted-foreground">{unit}</span> : null}
-            </button>
-          </TooltipHint>
+          <button
+            type="button"
+            tabIndex={-1}
+            disabled={disabled}
+            className={cn(
+              "inline-flex h-5 items-center gap-1 border border-border bg-[#151716] px-1.5 text-[10px] font-medium tabular-nums transition-[color,background-color,border-color,opacity] duration-150 ease-out hover:bg-accent active:brightness-110 outline-none motion-reduce:transition-none",
+              "text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
+              disabled && "pointer-events-none"
+            )}
+            onDoubleClick={(event) => {
+              event.stopPropagation()
+              beginEdit()
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <span>{format(safeValue)}</span>
+            {unit ? <span className="text-[9px] font-medium text-muted-foreground">{unit}</span> : null}
+          </button>
         )}
       </div>
 

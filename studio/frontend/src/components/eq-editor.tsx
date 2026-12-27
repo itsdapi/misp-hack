@@ -13,7 +13,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Separator } from "@/components/ui/separator"
-import { TooltipHint } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 import { isSharedNode, type NodeDiff } from "@/lib/diff"
 import {
@@ -110,23 +109,19 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
             )}
           </div>
           <div className="flex min-w-0 items-baseline gap-2">
-            <TooltipHint content={activeNode.id}>
-              <span className="truncate text-[13px] font-semibold tracking-tight text-foreground">
-                {label}
-              </span>
-            </TooltipHint>
+            <span className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+              {label}
+            </span>
             <span className="hidden truncate text-[9px] text-muted-foreground md:inline">
               {meta.role} · {modeLabel(ui.mode)}
             </span>
           </div>
           <Separator orientation="vertical" className="mx-0.5 h-4" />
           {shared ? (
-            <TooltipHint content={t("eq.sharedBadgeTitle")}>
-              <Badge variant="amber">
-                <Link2Icon />
-                {t("eq.sharedBadge")}
-              </Badge>
-            </TooltipHint>
+            <Badge variant="amber">
+              <Link2Icon />
+              {t("eq.sharedBadge")}
+            </Badge>
           ) : null}
           {readOnly && !isViewingHistory ? <Badge variant="outline">{t("eq.baselineBadge")}</Badge> : null}
         </div>
@@ -134,26 +129,17 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
         <div className="flex shrink-0 items-center gap-1.5">
           {editable ? (
             <Popover.Root>
-              <TooltipHint
-                content={
-                  baselineKind === "firmware"
-                    ? t("eq.resetInitialTooltip")
-                    : t("eq.resetInitialSnapshotTooltip")
-                }
-                disabled={readOnly || !hasBaseline || changeRows === 0}
-              >
-                <Popover.Trigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={readOnly || !hasBaseline || changeRows === 0}
-                  >
-                    <RotateCcwIcon data-icon="inline-start" />
-                    {t("eq.resetInitial")}
-                  </Button>
-                </Popover.Trigger>
-              </TooltipHint>
+              <Popover.Trigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={readOnly || !hasBaseline || changeRows === 0}
+                >
+                  <RotateCcwIcon data-icon="inline-start" />
+                  {t("eq.resetInitial")}
+                </Button>
+              </Popover.Trigger>
               <Popover.Portal>
                 <Popover.Content
                   side="bottom"

@@ -26,12 +26,7 @@ function RailItem({ node, editable, shared, selected, modifiedRows, collapsed, k
   const meta = nodeMetaFor(node)
   const protocol = node.protocolName || node.id
   const modifiedTitle = modifiedRows > 0 ? t("rail.modifiedRowsTitle", { count: modifiedRows }) : null
-  const hint = modifiedTitle ? (
-    <span className="block">
-      <span className="block font-medium text-foreground">{protocol}</span>
-      <span className="block text-muted-foreground">{modifiedTitle}</span>
-    </span>
-  ) : protocol
+  const hint = modifiedTitle ? `${protocol}\n${modifiedTitle}` : protocol
   return (
     <TooltipHint content={hint} side="right">
       <button
