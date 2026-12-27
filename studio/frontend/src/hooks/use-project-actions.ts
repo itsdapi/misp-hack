@@ -422,6 +422,7 @@ export function useProjectActions() {
     const preview = async () => {
       const state = useStudioStore.getState()
       if (!state.document || state.previewRunning) return
+      if (state.isDemo) return
       const busy = tryAcquireDeviceFlow("preview", {
         previewRunning: state.previewRunning,
         hardwareTask: state.hardwareTask,

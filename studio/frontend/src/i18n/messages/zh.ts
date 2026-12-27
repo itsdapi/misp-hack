@@ -667,8 +667,6 @@ export const zh = {
   "hw.toast.extractedKeptProjectDesc": "已保存 2 MiB 固件（{path}）。当前有未保存的修改，请保存后通过「导入本地固件」打开。",
   "hw.error.extractFailed": "固件提取失败",
   "hw.error.flashDesktop": "刷入需要在桌面端运行",
-  "hw.error.demoCannotFlash": "示例工程不能刷入",
-  "hw.error.demoCannotFlashDesc": "示例不包含匹配的真实固件。请先导入 2 MiB 固件备份或从音箱提取固件。",
   "hw.dialog.pickBaselineTitle": "选择与当前配置匹配的 2 MiB 固件备份",
   "hw.error.chooseBackup": "无法选择固件备份",
   "hw.error.readBackup": "无法读取固件备份",

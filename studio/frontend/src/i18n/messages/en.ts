@@ -698,9 +698,6 @@ export const en: Record<MessageKey, string> = {
     "The 2 MiB firmware image was saved to {path}. Save your edits, then open the backup via Import firmware.",
   "hw.error.extractFailed": "Firmware extraction failed",
   "hw.error.flashDesktop": "Flashing requires the desktop app",
-  "hw.error.demoCannotFlash": "Demo projects cannot be flashed",
-  "hw.error.demoCannotFlashDesc":
-    "Demos have no matching real firmware. Import a 2 MiB firmware backup or extract firmware from the speaker first.",
   "hw.dialog.pickBaselineTitle": "Choose a 2 MiB firmware backup matching the current config",
   "hw.error.chooseBackup": "Cannot choose firmware backup",
   "hw.error.readBackup": "Cannot read firmware backup",

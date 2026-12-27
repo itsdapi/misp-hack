@@ -289,13 +289,7 @@ export function useHardwareActions() {
       }
 
       // Viewing current workspace -> build full target offline from current Document.
-      if (store.isDemo) {
-        toastError(t("hw.error.demoCannotFlash"), {
-          description: t("hw.error.demoCannotFlashDesc"),
-          duration: 9000,
-        })
-        return
-      }
+      if (store.isDemo) return
       const doc = store.document
       const baselinePath = await ensureWorkspaceBaseline2MiB()
       if (!baselinePath) {

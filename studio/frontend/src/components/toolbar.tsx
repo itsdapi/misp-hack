@@ -72,6 +72,7 @@ export function Toolbar() {
   const setSnapshotDrawerOpen = useStudioStore((state) => state.setSnapshotDrawerOpen)
   const previewRunning = useStudioStore((state) => state.previewRunning)
   const previewPending = useStudioStore((state) => state.previewPending)
+  const isDemo = useStudioStore((state) => state.isDemo)
   const hardwareTask = useStudioStore((state) => state.hardwareTask)
   const hardwareBusy = isHardwareTaskActive(hardwareTask)
   const lastPreview = useStudioStore((state) => state.lastPreview)
@@ -370,20 +371,22 @@ export function Toolbar() {
       <Popover.Root>
         <TooltipHint
           content={
-            preparingFlash
-              ? t("hw.task.buildingFlash")
-              : previewRunning || hardwareBusy
-                ? t("hw.error.deviceBusyDesc")
-                : t("toolbar.flashTitle")
+            isDemo
+              ? null
+              : preparingFlash
+                ? t("hw.task.buildingFlash")
+                : previewRunning || hardwareBusy
+                  ? t("hw.error.deviceBusyDesc")
+                  : t("toolbar.flashTitle")
           }
-          disabled={previewRunning || hardwareBusy}
+          disabled={isDemo || previewRunning || hardwareBusy}
         >
           <Popover.Trigger asChild>
             <Button
               type="button"
               size="sm"
               className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#7a612a] bg-transparent px-3 text-[#f1c55a] hover:bg-accent"
-              disabled={previewRunning || hardwareBusy}
+              disabled={isDemo || previewRunning || hardwareBusy}
               loading={preparingFlash}
             >
               {!preparingFlash && <HardDriveDownloadIcon data-icon="inline-start" />}
@@ -413,7 +416,7 @@ export function Toolbar() {
                 <Button
                   type="button"
                   size="sm"
-                  disabled={previewRunning || hardwareBusy}
+                  disabled={isDemo || previewRunning || hardwareBusy}
                   loading={preparingFlash}
                   onClick={() => void hardware.prepareFlash()}
                 >
@@ -428,15 +431,17 @@ export function Toolbar() {
       <Popover.Root>
         <TooltipHint
           content={
-            hardwareBusy
-              ? t("hw.error.deviceBusyDesc")
-              : previewRunning
-                ? t("toolbar.previewRunningTitle")
-                : ui.compare === "A"
-                  ? t("toolbar.previewSideATitle")
-                  : t("toolbar.previewTitle")
+            isDemo
+              ? null
+              : hardwareBusy
+                ? t("hw.error.deviceBusyDesc")
+                : previewRunning
+                  ? t("toolbar.previewRunningTitle")
+                  : ui.compare === "A"
+                    ? t("toolbar.previewSideATitle")
+                    : t("toolbar.previewTitle")
           }
-          disabled={hardwareBusy || preparingFlash}
+          disabled={isDemo || hardwareBusy || preparingFlash}
         >
           <Popover.Trigger asChild>
             <Button
@@ -444,7 +449,7 @@ export function Toolbar() {
               variant="outline"
               size="sm"
               className="h-8 shrink-0 rounded-none border-[#547a5b] bg-[#91d7a0] px-3 font-semibold text-[#111711] hover:bg-[#a9e6b4]"
-              disabled={hardwareBusy || preparingFlash}
+              disabled={isDemo || hardwareBusy || preparingFlash}
               aria-busy={previewRunning}
               aria-label={t("toolbar.previewAria")}
             >
@@ -502,7 +507,7 @@ export function Toolbar() {
                   </div>
                 ) : null}
                 <div className="flex justify-end">
-                  <Button type="button" size="sm" disabled={hardwareBusy || preparingFlash} onClick={() => void actions.preview()}>
+                  <Button type="button" size="sm" disabled={isDemo || hardwareBusy || preparingFlash} onClick={() => void actions.preview()}>
                     {t("preview.confirm")}
                   </Button>
                 </div>
