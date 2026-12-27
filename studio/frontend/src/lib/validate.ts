@@ -33,7 +33,7 @@ function fail(error: string): ValidationResult {
 /**
  * Validates the single supported Studio Document schema before it enters the editor.
  * Editability is determined solely by node.config references into configs;
- * there are no node-name special cases or legacy top-level vbass fields.
+ * there are no node-name special cases; top-level vbass fields are rejected.
  */
 export function validateDocument(input: unknown): ValidationResult {
   if (!isRecord(input)) return fail(t("validate.rootObject"))

@@ -1,4 +1,4 @@
-"""Document v2 projection from stream.bin and topology/binding signatures.
+"""Document projection from stream.bin and topology/binding signatures.
 
 Graph structure comes from section 0 (links with ports and original order) and
 section 2 (protocol names); descriptors are never used as the source of graph
@@ -206,7 +206,7 @@ def build_projection(sf: StreamFile, name: str, raw_bytes: bytes) -> tuple[dict[
 def topology_signature(document: dict[str, Any]) -> dict[str, Any]:
     """Canonical topology + config-reference signature for immutability checks.
 
-    v2 schema preserves full topology, but the current persistence compiler only
+    The schema preserves full topology, but the current persistence compiler only
     supports parameter value edits on top of the source binding. Any change to
     nodes, links, ports, pipelines, mode list or config-slot references fails
     explicitly instead of being silently dropped.

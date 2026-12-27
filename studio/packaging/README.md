@@ -16,7 +16,7 @@ Every request is forwarded to the Python worker over **stdin/stdout** as one JSO
 | `load_stream` | `{path}` | parsed `misp-studio` version 2 Document (full graph topology, `{kind, value}` configs for enabled kinds) |
 | `validate` | `{document}` | `{valid: true, configs, references}` |
 | `save_stream` | `{path, output, document}` | stream validation result + change summary; minimal field-patch into a copy, writes `output` atomically, refuses `output == source` and topology/ref changes |
-| `read_project` | `{path}` | parsed + validated Document (single v2 schema, no defaults injected) |
+| `read_project` | `{path}` | parsed + validated Document (single schema, `version: 2`, no defaults injected) |
 | `write_project` | `{path, document}` | `{path}` (absolute normalized path) |
 | `probe_speaker` | `{}` (no port/path accepted) | `{state, ports, info, error?}`; `state` is `ready`, `not_found`, `multiple`, `busy`, `silent` or `error` |
 | `load_firmware` | `{path}` | `{document, source, baseline, streamPath}`; accepts `stream.bin` or a 2 MiB full backup (extracts the embedded stream read-only) |
@@ -30,7 +30,7 @@ Every request is forwarded to the Python worker over **stdin/stdout** as one JSO
 
 ### Document model & persistence layering (version 2)
 
-Nothing is released yet, so Studio supports **one single schema** (`version: 2`), with no legacy migration or write-back:
+Studio uses **one single schema** (`version: 2`):
 
 - `misp/profile.py` holds model/profile facts (Media pipeline `0x1408`, mode-index ↔ mode-id mapping, physical codec matching by `(descType, moduleUuid, size, configIndex)`) and the current **editing policy** (`ENABLED_EDIT_KINDS = ("eq", "vbass")`). It contains no node instance names.
 - `misp/stream_model.py` builds graph nodes and links from section 0 (all non-null link endpoints, pipeline, source/target port, original link order) and section 2 (protocol names) — nodes without parameter blocks such as `SoundSplitter` (`0xd911:18`) are preserved instead of dropped. Configs come from physical parameter-block alias groups (`offset` + `size`): descriptors sharing a physical block reference one `configId`; separate blocks get separate `configId`s. File offsets/descriptors stay in an in-memory `SourceMap` returned alongside the Document, never inside user JSON.
@@ -60,7 +60,7 @@ Offline build wrappers (`tools/build_stream_patch.py`, `tools/build_sector_patch
 Project safety (`read_project` / `write_project` in `misp/worker.py`):
 
 - Only absolute paths ending in `.json` (regular UTF-8 files, ≤ 16 MiB) are accepted; relative paths, ADS (`:`), trailing dots/spaces and non-`.json` files are rejected.
-- Documents are validated before reading/writing against the single supported v2 schema (`{kind, value}` config entries referenced via `node.config`). No defaults are injected and legacy `vbass`/partial objects are not patched.
+- Documents are validated before reading/writing against the single supported schema (`version: 2`, `{kind, value}` config entries referenced via `node.config`). No defaults are injected; top-level `vbass` fields and partial objects are rejected.
 - Writes go to a fresh temp file in the destination directory, are owner-restricted (Windows DACL `D:P(A;;FA;;;<current user SID>)`, POSIX `0600`), flushed with `fsync`, then atomically `os.replace`d. Temp files are removed on failure.
 - An existing destination is only overwritten if it already parses as a valid Studio project; non-project/invalid JSON files are never clobbered. Symlinks/directories are rejected.
 - Native open/save uses `tauri-plugin-dialog`; dialog cancellation is handled in the frontend and never reaches the worker. Capabilities grant only `core:default`, `core:window:allow-close/destroy/set-title` and `dialog:default` (no fs/shell/http plugins).
@@ -115,7 +115,7 @@ First bundle downloads Tauri's NSIS tooling (`nsis-3.13`, `nsis_tauri_utils`) fr
 - `misp/test_firmware_studio.py` covers offline `load_firmware` + `build_flash` (still matches the verified EQ77 example target hash `623acfe3…` and sectors `0x119000`/`0x11b000` with the new minimal field-patch writer), job guarding, fake-runner extraction/flash success, tampered-capture rejection and helper rejection of changed plans.
 - Model/persistence (`misp/test_worker.py`, `tests/test_misp_worker.py`): 7 Media EQ/VBass nodes editable with alias-derived sharing (Eq0/EQ74/EQ77/VBass shared, EQ75/EQ76/EQ80 split, 10 configs), splitter `0xd911:18` and all link endpoints preserved (141 nodes, 229 non-null links with pipeline/port/order), unmodified load→save byte-identical (0 changed bytes), explicit `q=0` writes, header/reserved/untouched float bytes preserved during patch, topology/edge/ref rewiring rejected on save, VBass range checks and no-defaults policy, source SHA mismatch and project file guards. Combined Python suite: **45 tests pass**.
 - Frozen `misp-worker.exe` rebuilt (includes `misp.profile`, `misp.codecs`, `misp.stream_model`, `misp.preview`, `misp.config_capabilities`) and invoked directly for `load_firmware`, `validate`, `save_stream`, and `build_flash` with edits to EQ74 (shared), EQ75 BASS (split) and VBass (verified `True`, correct sector set), plus preview validation-error guard (no serial opened). Frozen `misp-hardware-helper.exe --self-check` still passes.
-- Rust `cargo test` passes in debug (3 tests, including stdio `validate`/`write_project`/`read_project` with a v2 `{kind, value}` Document against the Python worker) and release (2 envelope tests).
+- Rust `cargo test` passes in debug (3 tests, including stdio `validate`/`write_project`/`read_project` with a `version: 2` Document against the Python worker) and release (2 envelope tests).
 - Frontend `npm run build` / `tsc --noEmit` pass. Cross-language contract check: Python-generated stock Document JSON is validated by the frontend TypeScript `validateDocument` in Node, and `diffDocuments`/`createDemoProject` produce expected shared/split/VBass diffs and reject invalid inputs.
 - Preview (`misp/test_preview.py`): full Document config expansion (all 6 Media EQ global gain/seg_num/12 bands + VBass, 85 records, 13 singles + 2 merge frames), documented 2-record merge frame byte-for-byte match, recorded VBass live frame vector match, fake serial device apply, partial ER/no-reply handling, non-merge single-frame fallback (85 singles), `protocolName` vs stable `id` separation proof, unregistered-kind skip at expander level, connection errors and worker dispatch all pass offline. No real serial/audible Preview test was run.
 - **Not yet run on hardware** (by instruction): real UAC elevation, USB/IP switch, UBOOT backup, flash erase/write/readback, post-reset normal-mode recovery, and live Preview over a real COM port / audible check. The wrapper invokes the previously verified CLI/protocol helpers unchanged; run real extraction + reversible flash + Preview experiments when hardware testing is permitted.

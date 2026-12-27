@@ -1,5 +1,7 @@
 # misp-hack
 
+> **ALPHA:** This project is currently in alpha. Many features have not been tested yet and may be unstable.
+
 > **WARNING: Use at your own risk.**
 >
 > I am not a professional in embedded development. Everything in this repo —
@@ -11,6 +13,8 @@
 Xiaomi Sound Party (MDZ-39-DB) firmware analysis, tuning tools and patches.
 
 For backup and flashing, start with the [Windows hardware prerequisites](#windows-hardware-prerequisites).
+
+For MISP Studio desktop development with hot reload, run the [PowerShell quick start](studio/README.md#热更新开发模式).
 
 Licensed under the [MIT License](LICENSE). Third-party components keep their
 own licenses (`jl-uboot-tool/`, `jl-misctools/` are MIT by Andrey Grigoryev;

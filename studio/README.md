@@ -2,51 +2,59 @@
 
 离线编辑器由 `frontend/`（React + Vite，支持中文 / English 界面，可在工具栏切换并记忆选择）和 `src-tauri/`（Tauri 2 离线桌面壳）组成；`../misp/` 是前后端共用的 Python 核心，`../tools/stream_tool.py` 复用现有解析/编码逻辑。桌面端不启动 HTTP 服务。
 
-## 桌面 EXE 热更新调试
+## 热更新开发模式
 
-在仓库根目录运行以下命令。Tauri 会启动 Vite（`localhost:5173`）、编译调试版 EXE 并打开桌面窗口。若 5173 已被之前的纯前端预览占用，先在启动它的终端按 `Ctrl+C`。桌面窗口通过 Tauri 调用 Python Worker，文件选择、设备检测等操作请在桌面窗口中调试。
-
-```powershell
-# 先安装 frontend 依赖，并确保 Python、Node.js/npm 和 Rust/MSVC 工具链可用
-powershell -ExecutionPolicy Bypass -File studio/tauri.ps1 dev
-```
-
-| 改动位置 | 保存后的行为 |
-| --- | --- |
-| `studio/frontend/src/` | Vite 更新桌面窗口中的 React 页面。 |
-| `studio/src-tauri/` | Tauri 自动重新编译 Rust 并重启 EXE。 |
-| `misp/` 和 Worker 引用的 Python 模块 | Worker 每次请求都启动新进程。保存后在窗口里重新触发操作即可加载新代码。 |
-
-调试版 EXE 位于 `builds/tauri-target/debug/misp-studio.exe`，开发时保持 `tauri dev` 运行。验证安装包或便携版中的改动时，需要重新构建发行包。
-
-如果终端有 Node.js 和已安装的前端依赖，但找不到 npm，可从仓库根目录直接启动 Tauri CLI。把 `MISP_PYTHON` 设为可运行且能加载 Worker 依赖的 Python 路径。下面的命令也会加载仓库已有的本地构建工具和 Python 依赖目录。
+首次使用先安装构建工具和前端依赖（需要 Node.js/npm、Python 3；若 `python` 不在 PATH 中，将 `MISP_PYTHON` 设为 `python.exe` 的完整路径）：
 
 ```powershell
-$repo = (Get-Location).Path
-. ./studio/packaging/msvc-env.ps1
-Initialize-MispBuildEnv -Root $repo
-$env:TAURI_APP_PATH = Join-Path $repo 'studio/src-tauri'
-$env:TAURI_FRONTEND_PATH = Join-Path $repo 'studio/frontend'
-$env:CARGO_TARGET_DIR = Join-Path $repo 'builds/tauri-target'
-$env:MISP_PYTHON = 'C:/path/to/python.exe'
-$pylib = Join-Path $repo 'builds/overnight/pylib'
-if (Test-Path $pylib) {
-  $env:PYTHONPATH = if ($env:PYTHONPATH) { "$pylib;$env:PYTHONPATH" } else { $pylib }
-}
-Push-Location $env:TAURI_FRONTEND_PATH
-try {
-  node node_modules/@tauri-apps/cli/tauri.js dev --config '{"build":{"beforeDevCommand":"node node_modules/vite/bin/vite.js"}}'
-} finally {
-  Pop-Location
-}
+powershell -ExecutionPolicy Bypass -File studio/packaging/prepare-build-tools.ps1
+npm --prefix studio/frontend ci
 ```
 
-说明：
+在仓库根目录启动：
 
-- `studio/tauri.ps1` 会设置 `TAURI_APP_PATH=studio/src-tauri`、`TAURI_FRONTEND_PATH=studio/frontend`、`MISP_PYTHON` 和本地 MSVC/Rust 环境，使 Tauri CLI 能使用同级的 `src-tauri`。直接在 `studio/frontend` 执行 `npm run tauri dev` 找不到上级的 `src-tauri`，需要改用该脚本。
-- 开发/调试模式通过 `MISP_PYTHON`（默认 `python`）运行仓库内 `python -m misp.worker`，不需要 sidecar；`tauri.ps1` 会把 `builds/overnight/pylib` 加入 `PYTHONPATH`。
+```powershell
+powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode dev
+```
+
+启动后前端地址为 `http://localhost:5173/`，调试版 EXE 位于 `builds/tauri-target/debug/misp-studio.exe`。
+
+- 修改 `studio/frontend/src/`：Vite 热更新页面。
+- 修改 `studio/src-tauri/`：Tauri 重新编译 Rust 并重启 EXE。
+- 修改 `misp/`：Worker 每次请求启动新进程，重新触发操作后生效。
+
+`studio/tauri.ps1 dev` 与上面的命令等价。若 5173 端口已占用，释放端口后重试。
+
+## 构建桌面版
+
+在仓库根目录执行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode release
+```
+
+产物：
+
+- 安装包：`builds/tauri-target/release/bundle/nsis/MISP Studio_0.1.0_x64-setup.exe`
+- 桌面程序：`builds/tauri-target/release/misp-studio.exe`
+- Worker 与硬件 helper：`builds/sidecars/misp-worker.exe`、`builds/sidecars/misp-hardware-helper.exe`
+
+其他模式：
+
+```powershell
+# 只重新打包 worker 和硬件 helper
+powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode worker
+
+# 构建不含安装包的调试版 EXE（需先启动 Vite）
+powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode debug
+```
+
+本地构建只生成安装包；便携 ZIP 由 GitHub Actions 发布工作流生成，见「发布 Windows 版」。
+
+## 实现说明
+
 - 固件提取与刷入：主程序保持普通权限，执行硬件操作时通过 UAC 启动独立的 helper。调试版运行 `MISP_PYTHON -m misp.hardware_helper`，发行版运行 `misp-hardware-helper.exe`。提取在内存中比较两次 2 MiB 读取，在所选目录保存一份 `misp-firmware-YYYYMMDD-HHMMSS-ID.bin`，任务日志保存在 `.misp-jobs`。刷入先离线构建并验证产物，用户确认后才写入。未做真机验证前不要连接真实设备执行。
-- 模型与分层（Document v2 单一 schema，无 v1 兼容包袱）：配置统一放在 `configs: { id: { kind, value } }`，节点通过 `node.config`（模式 → configId）引用配置，不再有顶层 `vbass`；节点稳定实例 `id` 与线上协议名 `protocolName` 分离；完整保留 pipeline、端口、link 顺序以及没有参数块的图节点（如 `SoundSplitter`），物理偏移只存在后端 `SourceMap` 内存映射中。
+- 模型与分层（单一 Document schema，`version: 2`）：配置统一放在 `configs: { id: { kind, value } }`，节点通过 `node.config`（模式 → configId）引用配置；节点稳定实例 `id` 与线上协议名 `protocolName` 分离；完整保留 pipeline、端口、link 顺序以及没有参数块的图节点（如 `SoundSplitter`），物理偏移只存在后端 `SourceMap` 内存映射中。
 - 当前编辑范围与持久化：由 `misp/profile.py` 的型号/策略表（`ENABLED_EDIT_KINDS = ("eq", "vbass")`）和 `misp/codecs.py` 的物理块 codec 决定，当前开放 **Media pipeline 全部 EQ（Eq0、EQ74、EQ75、EQ76、EQ80、EQ77）+ VBassMedia**，共 7 个节点、10 份配置；共享关系完全按固件物理块地址推导（EQ74/EQ77/VBass 等跨模式共用同一块会自动合并为共享配置），不按节点名特判。其余节点类型和 Media 之外的 EQ 暂时保持只读。保存走最小字段 patch（未改块原字节不动、保留 reserved/未知字节和显式 `q=0`）+ 写入范围白名单 + 重载语义校验；拓扑在 schema 中完整表达但当前构建器拒绝拓扑/引用变更，留待后续版本。
 - 实时试听 Preview：通过普通权限 worker 直接向普通模式串口提交当前模式完整配置快照（仅 RAM，不写 Flash）；发送范围由 Document 配置引用、`protocolName` 和 `misp/config_capabilities.py` 的配置类型能力表决定（当前 6 个 Media EQ 的全局增益/段数/全部 12 段 + VBass 全部字段），与保存能力相互独立；未登记实时编码的配置类型会明确跳过。EQ 12 段在线扩容与非 stock VBass 参数仍需真机听感验证，不能视为硬件验收完成。
 - 「恢复初始」与硬件写入口约束：早期仅把曲线画成 0 dB 的视图「旁路」按钮已彻底移除（含画布角标和曲线隐藏控制点逻辑）；编辑器头部只保留一个「恢复初始」按钮（EQ 与 VBass 统一），将当前节点所有模式引用的配置一次性恢复到当前会话基准 `baseline`（导入/提取固件时即源固件初始状态；纯打开 JSON 时为打开时快照，tooltip 明确说明），1 次撤销记录，`A` 只读对比或拖动未提交时禁用，整组预检失败不部分写入。VBass 的真实参数 `is_bypass` 保留并显示为「启用虚拟低音」。在编辑页中，除右上角「试听」（写 RAM）和右上角「刷入」（本地构建验证 → 确认框 → 写 Flash）外，任何点击（含恢复初始、切模式、A/B、修改抽屉、快照抽屉）都不写硬件；连接「检测」和「从音箱提取」按用户约定独立保留且不自动运行。试听、提取、刷入、串口检测之间由 `src/lib/device-guard.ts` 做同步互斥（覆盖文件选择对话框窗口期），且提取完成时若有未保存修改不会静默覆盖编辑器。前端测试可运行 `node studio/frontend/scripts/run-tests.mjs`（自动打包到临时目录运行 `node --test`）。
