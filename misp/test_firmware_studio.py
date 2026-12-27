@@ -11,7 +11,7 @@ from misp.worker import dispatch
 from tools import windows_uboot
 
 ROOT = Path(__file__).resolve().parents[1]
-STOCK = ROOT / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
+STOCK = ROOT / "reference" / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
 
 
 class FirmwareBuildTests(unittest.TestCase):

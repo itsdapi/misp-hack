@@ -18,7 +18,7 @@ from tools.firmware_layout import detect_image_layout
 
 from misp import sound_flash
 
-STOCK_DUMP = Path(__file__).resolve().parents[1] / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
+STOCK_DUMP = Path(__file__).resolve().parents[1] / "reference" / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
 STOCK_IMAGE = STOCK_DUMP.read_bytes()
 STOCK_INFO = detect_image_layout(STOCK_IMAGE)
 STOCK_LAYOUT = STOCK_INFO.layout
@@ -98,7 +98,7 @@ class SoundFlashPureTests(unittest.TestCase):
             sound_flash.sector_write_tuples(partial, b"\0" * sound_flash.IMAGE_SIZE, STOCK_LAYOUT)
 
     def test_target_builds_fixed_layout_for_real_stock(self):
-        stock = Path("dumps/xiaomi_sound_party_stock_dump1.bin").resolve()
+        stock = Path("reference/dumps/xiaomi_sound_party_stock_dump1.bin").resolve()
         if not stock.is_file():
             self.skipTest("stock 2 MiB dump not available")
         from misp import firmware

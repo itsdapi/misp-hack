@@ -43,11 +43,11 @@ The reference name mapping is also visible in `wts-tools/tone.lua`.
 ### From an unpacked image
 
 If the firmware has already been unpacked with `jl-misctools`, the tone files
-are under `unpacked/files/tone_en-extracted/`:
+are under `reference/unpacked/files/tone_en-extracted/`:
 
 ```text
-unpacked/files/tone_en               # raw tone_en JLFS directory
-unpacked/files/tone_en-extracted/    # index.idx and per-tone .wts / .msbc files
+reference/unpacked/files/tone_en               # raw tone_en JLFS directory
+reference/unpacked/files/tone_en-extracted/    # index.idx and per-tone .wts / .msbc files
 ```
 
 ### From the stock 2 MB dump
@@ -69,7 +69,7 @@ from build_tone_patch import (
     parse_outer_entries, parse_inner_entries,
 )
 
-stock = bytearray(Path("dumps/xiaomi_sound_party_stock_dump1.bin").read_bytes())
+stock = bytearray(Path("reference/dumps/xiaomi_sound_party_stock_dump1.bin").read_bytes())
 jl_sfc_cipher(stock, RES_START, RES_OLD_END - RES_START, APP_BASE, CHIPKEY)
 entries = parse_outer_entries(stock, RES_START, RES_OLD_END)
 
@@ -87,7 +87,7 @@ The general JieLi unpacker also extracts them:
 
 ```bash
 PYTHONPATH=tools/_vendored python3 jl-misctools/firmware/fwunpack_newfw.py \
-  --dirname unpacked dumps/xiaomi_sound_party_stock_dump1.bin
+  --dirname reference/unpacked reference/dumps/xiaomi_sound_party_stock_dump1.bin
 ```
 
 It additionally requires `pyyaml` and the `jl-uboot-tool/requirements.txt`
@@ -100,7 +100,7 @@ Use the WTGv2 decoder to convert `.wts` to a standard RIFF WAV file:
 ```bash
 mkdir -p decoded_tones
 wts-tools/wtgv2_decode_bd19.exe \
-  unpacked/files/tone_en-extracted/power_on.wts \
+  reference/unpacked/files/tone_en-extracted/power_on.wts \
   decoded_tones/power_on.wav
 ```
 

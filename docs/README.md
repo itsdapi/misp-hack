@@ -1,7 +1,7 @@
 # Xiaomi Sound Party (MDZ-39-DB) technical documentation
 
 - **Device:** Xiaomi Sound Party (MDZ-39-DB), JieLi JL7016C6 (JL701N / BR28), 2 MB internal flash
-- **Analyzed firmware:** `unpacked/files/stream.bin` (SHA256 `a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5`)
+- **Analyzed firmware:** `reference/unpacked/files/stream.bin` (SHA256 `a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5`)
 - **Scope:** `stream.bin` container format, decoded Media DSP chain and parameter blocks, live tuning protocol, flash layout/recovery, editing and build tools.
 
 This directory splits the technical findings into topic-focused documents:

@@ -9,7 +9,7 @@ from misp import firmware, preview, worker
 from tools import cfg_tool_probe as cfg
 
 ROOT = Path(__file__).resolve().parents[1]
-STOCK = ROOT / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
+STOCK = ROOT / "reference" / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
 _DOC_CACHE = None
 
 

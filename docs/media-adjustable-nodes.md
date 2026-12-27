@@ -14,7 +14,7 @@ This document is the bridge between the three existing references:
 
 Everything below was derived from the stock `stream.bin`
 (SHA256 `a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5`),
-the JieLi SDK reference subset under `jl701n_soundbox_ref/`, and the hardware
+the JieLi SDK reference subset under `reference/jl701n_soundbox_ref/`, and the hardware
 results already recorded in `live-tuning.md`. No new hardware tests were run
 for this document; "verified" means verified in that earlier session.
 

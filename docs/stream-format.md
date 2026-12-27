@@ -2,9 +2,9 @@
 
 ## Stock dump / unpacked files
 
-- Stock 2 MB dump: `dumps/xiaomi_sound_party_stock_dump1.bin`
+- Stock 2 MB dump: `reference/dumps/xiaomi_sound_party_stock_dump1.bin`
   - SHA256: `bddb5ec7ee32ad30b94c87469b95e13e55a0280482d4eb66620234eec71f5550`
-- Unpacked `stream.bin`: `unpacked/files/stream.bin`
+- Unpacked `stream.bin`: `reference/unpacked/files/stream.bin`
   - SHA256: `a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5`
   - Size: 19,689 bytes
   - Node file version: 4

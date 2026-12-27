@@ -16,9 +16,9 @@ Capabilities:
 Basic usage:
 
 ```bash
-python3 tools/stream_tool.py info unpacked/files/stream.bin
-python3 tools/stream_tool.py media unpacked/files/stream.bin
-python3 tools/stream_tool.py show unpacked/files/stream.bin EQ74Media --all-modes
+python3 tools/stream_tool.py info reference/unpacked/files/stream.bin
+python3 tools/stream_tool.py media reference/unpacked/files/stream.bin
+python3 tools/stream_tool.py show reference/unpacked/files/stream.bin EQ74Media --all-modes
 python3 tools/stream_tool.py patch stock_stream.bin patched_stream.bin patch.json
 python3 tools/stream_tool.py verify patched_stream.bin
 python3 tools/stream_tool.py diff stock_stream.bin patched_stream.bin

@@ -19,7 +19,7 @@ from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
-DEFAULT_STOCK = ROOT / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
+DEFAULT_STOCK = ROOT / "reference" / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
 DEFAULT_OUTDIR = ROOT / "builds" / "tuning"
 SECTOR_SIZE = 4096
 IMAGE_SIZE = 2097152

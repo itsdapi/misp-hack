@@ -15,7 +15,7 @@ For backup and flashing, start with the [Windows hardware prerequisites](#window
 Licensed under the [MIT License](LICENSE). Third-party components keep their
 own licenses (`jl-uboot-tool/`, `jl-misctools/` are MIT by Andrey Grigoryev;
 vendored `crcmod` is MIT by Raymond L. Buvel and Craig McQueen). Vendor firmware dumps, extracted resources, and
-the JieLi SDK reference under `jl701n_soundbox_ref/` remain the property of
+the JieLi SDK reference under `reference/jl701n_soundbox_ref/` remain the property of
 their respective owners and are not covered by this license.
 
 ## Legal notice and disclaimer
@@ -65,14 +65,15 @@ untouched. See [Safety and recovery](#safety-and-recovery).
 | Path | Purpose |
 |---|---|
 | `docs/` | Split technical documentation covering stream format, Media DSP chain, live tuning, recovery, tooling, and custom tones |
-| `dumps/` | Reference stock flash dumps and checksums |
+| `reference/` | Archived read-only reference material: stock dumps, unpacked firmware, and the JieLi SDK subset |
+| `reference/dumps/` | Reference stock flash dumps and checksums |
+| `reference/unpacked/` | Reference unpacked stock firmware image and extracted resources |
+| `reference/jl701n_soundbox_ref/` | Reference subset of the JieLi JL701N soundbox SDK used for analysis |
 | `examples/` | Small example EQ patches for the live tuning and flashing workflows |
 | `tools/` | Project scripts and browser UIs for parsing, building, live probing, UBOOT triggering, and flashing |
-| `unpacked/` | Reference unpacked stock firmware image and extracted resources |
 | `wts-tools/` | JieLi tone conversion tools, reference conversion flow, and sample test files |
 | `jl-uboot-tool/` | Third-party JieLi UBOOT dumper/flasher and loader data |
 | `jl-misctools/` | Third-party JieLi firmware unpacking and packing utilities |
-| `jl701n_soundbox_ref/` | Reference subset of the JieLi JL701N soundbox SDK used for analysis |
 
 Ignored working directories: `builds/`, `decoded_tones/`, `tests/`. Root files include `.gitignore` and `README.md`.
 
@@ -114,7 +115,7 @@ Meet the [Windows hardware prerequisites](#windows-hardware-prerequisites), then
 python tools/windows_uboot.py dump --switch builds/my-speaker-backup.bin
 ```
 
-The command switches to UBOOT (`4c4a:3442`), checks the device identity through Windows SCSI and compares two full reads in memory. If they match, it saves one 2 MiB image and reports its SHA-256. Pass a new directory instead of a `.bin` path to have the tool name the image with a timestamp and ID. Continue once the speaker has returned to `3654:4655`. Keep the verified image for recovery. The images in `dumps/` serve as references for offline work.
+The command switches to UBOOT (`4c4a:3442`), checks the device identity through Windows SCSI and compares two full reads in memory. If they match, it saves one 2 MiB image and reports its SHA-256. Pass a new directory instead of a `.bin` path to have the tool name the image with a timestamp and ID. Continue once the speaker has returned to `3654:4655`. Keep the verified image for recovery. The images in `reference/dumps/` serve as references for offline work.
 
 ---
 
@@ -156,13 +157,13 @@ A patch JSON looks like this:
 
 ```bash
 # List top-level sections and descriptors
-python3 tools/stream_tool.py info unpacked/files/stream.bin
+python3 tools/stream_tool.py info reference/unpacked/files/stream.bin
 
 # Show the decoded Media chain
-python3 tools/stream_tool.py media unpacked/files/stream.bin
+python3 tools/stream_tool.py media reference/unpacked/files/stream.bin
 
 # Show one node's bands for both modes
-python3 tools/stream_tool.py show unpacked/files/stream.bin EQ74Media --all-modes
+python3 tools/stream_tool.py show reference/unpacked/files/stream.bin EQ74Media --all-modes
 ```
 
 See [docs/media-nodes.md](docs/media-nodes.md) for all decoded parameter blocks and
