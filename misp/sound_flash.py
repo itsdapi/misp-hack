@@ -233,8 +233,7 @@ def _prepare_module_paths() -> None:
 class _DefaultSession:
     """Real UBOOT session handle; ``reset`` must be called while inside context."""
 
-    def __init__(self, device: Any, loader: Any, block_size: int):
-        self._device = device
+    def __init__(self, loader: Any, block_size: int):
         self.loader = loader
         self.block_size = block_size
 
@@ -261,17 +260,16 @@ def _default_session_factory(progress: TextIO):
     if not (loader_data / "usb-loaders.yaml").is_file() or not (loader_data / "chips.yaml").is_file():
         raise RuntimeError(f"Bundled loader data is missing under {loader_data}")
 
-    switch = True
-    if switch and not windows_devices.find_uboot_paths():
+    if not windows_devices.find_uboot_paths():
         progress.write(str(windows_usbip.request_uboot()) + "\n")
         progress.flush()
-    path = windows_uboot.wait_for_uboot(windows_devices.find_uboot_paths, 8 if switch else 0)
+    path = windows_uboot.wait_for_uboot(windows_devices.find_uboot_paths, 8)
     progress.write(str(path) + "\n")
     progress.flush()
-    with windows_scsi.WindowsSCSI(path) as device:
-        windows_uboot.verify_inquiry(device)
-        loader, block_size = windows_uboot.start_loader(device)
-        yield _DefaultSession(device, loader, block_size)
+    with windows_uboot.open_uboot_loader(
+        path, windows_devices.find_uboot_paths, windows_scsi.WindowsSCSI,
+    ) as (loader, block_size):
+        yield _DefaultSession(loader, block_size)
 
 
 def run_sound_flash_session(
@@ -363,7 +361,7 @@ def run_sound_flash_session(
                     if len(data) != SECTOR_SIZE:
                         raise RuntimeError(f"Short pre-read at sector {offset:#x}")
                     before_sectors[offset] = data
-                progress.write("[status] 已读取 6 个目标音效扇区的设备当前内容，尚未开始擦写\n")
+                progress.write("[status] Read current device contents for the 6 target sound sectors; erase has not started\n")
                 progress.flush()
 
                 tuples = sector_write_tuples(before_sectors, bytes(target_image), layout)
@@ -414,11 +412,11 @@ def run_sound_flash_session(
     except Exception:
         normal_restored = None
     if normal_restored is False:
-        warnings.append("复位后未检测到普通模式 USB 3654:4655 重新出现，请检查音箱状态与数据线连接。")
+        warnings.append("Normal-mode USB 3654:4655 did not reappear after reset; check the speaker state and USB cable connection.")
         progress.write(f"[warning] {warnings[-1]}\n")
         progress.flush()
     elif normal_restored is True:
-        progress.write("[status] 普通模式 USB 3654:4655 已恢复\n")
+        progress.write("[status] Normal-mode USB 3654:4655 restored\n")
         progress.flush()
 
     result = {

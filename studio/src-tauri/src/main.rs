@@ -338,27 +338,27 @@ fn launch_elevated_job(job: &Path) -> Result<i32, (String, &'static str)> {
     if launched == 0 {
         let error = unsafe { GetLastError() };
         if error == 1223 {
-            return Err(("已取消管理员授权（UAC）。".into(), "elevation_cancelled"));
+            return Err(("Administrator elevation (UAC) was cancelled.".into(), "elevation_cancelled"));
         }
         if error == 2 {
-            return Err(("找不到提权 helper 或 Python 解释器。".into(), "helper_missing"));
+            return Err(("Elevation helper or Python interpreter not found.".into(), "helper_missing"));
         }
-        return Err((format!("无法启动提权硬件任务（Windows 错误 {error}）。"), "launch_failed"));
+        return Err((format!("Failed to launch elevated hardware job (Windows error {error})."), "launch_failed"));
     }
     if info.hProcess.is_null() {
-        return Err(("提权进程没有返回句柄。".into(), "launch_failed"));
+        return Err(("Elevated process returned no handle.".into(), "launch_failed"));
     }
     let wait = unsafe { WaitForSingleObject(info.hProcess, HARDWARE_JOB_TIMEOUT_MS) };
     if wait == 0xFFFF_FFFF {
         let error = unsafe { GetLastError() };
         unsafe { CloseHandle(info.hProcess) };
-        return Err((format!("等待硬件任务失败（Windows 错误 {error}）。"), "launch_failed"));
+        return Err((format!("Failed to wait for hardware job (Windows error {error})."), "launch_failed"));
     }
     if wait == 258 {
         // Do not terminate a process that may be mid-erase/mid-write.
         unsafe { CloseHandle(info.hProcess) };
         return Err((
-            "硬件任务超时；请检查设备与任务日志，不要立即断开连接。".into(),
+            "Hardware job timed out; check the device and job log without disconnecting immediately.".into(),
             "timeout",
         ));
     }
@@ -367,14 +367,26 @@ fn launch_elevated_job(job: &Path) -> Result<i32, (String, &'static str)> {
     unsafe { CloseHandle(info.hProcess) };
     if got_code == 0 {
         let error = unsafe { GetLastError() };
-        return Err((format!("无法读取硬件任务退出码（Windows 错误 {error}）。"), "launch_failed"));
+        return Err((format!("Failed to read hardware job exit code (Windows error {error})."), "launch_failed"));
     }
     Ok(exit_code as i32)
 }
 
 #[cfg(not(target_os = "windows"))]
 fn launch_elevated_job(_job: &Path) -> Result<i32, (String, &'static str)> {
-    Err(("硬件提取与刷入仅支持 Windows。".into(), "unsupported_platform"))
+    Err(("Hardware extraction and flashing are only supported on Windows.".into(), "unsupported_platform"))
+}
+
+#[tauri::command]
+fn hardware_e2e_extract_directory() -> Result<Option<PathBuf>, String> {
+    if !std::env::args_os().any(|arg| arg == "--hardware-e2e") {
+        return Ok(None);
+    }
+    let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+    let directory = executable
+        .parent()
+        .ok_or_else(|| "cannot locate Studio installation directory".to_string())?;
+    Ok(Some(directory.to_path_buf()))
 }
 
 #[tauri::command]
@@ -384,7 +396,7 @@ async fn run_hardware_job(app: tauri::AppHandle, job_path: String) -> Value {
         Ok(job) => match tauri::async_runtime::spawn_blocking(move || launch_elevated_job(&job)).await {
             Ok(Ok(exit_code)) => json!({ "ok": true, "data": { "jobPath": job_path, "exitCode": exit_code } }),
             Ok(Err((message, code))) => failure_with_code(code, message),
-            Err(error) => failure_with_code("launch_failed", format!("硬件任务线程失败：{error}")),
+            Err(error) => failure_with_code("launch_failed", format!("Hardware job thread failed: {error}")),
         },
         Err(message) => failure_with_code("invalid_job", message),
     };
@@ -534,6 +546,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             studio_request,
+            hardware_e2e_extract_directory,
             run_hardware_job,
             read_job_progress,
             write_clipboard_text

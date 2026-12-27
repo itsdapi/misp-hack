@@ -772,7 +772,7 @@ def print_media(sf: StreamFile) -> None:
     groups = sf.pipeline_groups.get(0x1408, [])
     print("MEDIA PIPELINE 0x1408")
     print("  parameter groups:", ", ".join(f"{i}={nm} ({uid:#06x})" for i, (uid, nm) in enumerate(groups)))
-    print("  groups select mode_index at runtime; 0=标准, 1=BASS")
+    print("  groups select mode_index at runtime; 0=standard, 1=BASS")
     # show the two source chains: A2DP_RX7 branch and source-tag branch until output
     print("\n  links:")
     for i, l in enumerate(sf.pipelines[0x1408]):

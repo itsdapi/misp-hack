@@ -28,7 +28,7 @@ function applyDemoEdits(doc: StudioDocument) {
     fn(entry.value.bands, entry.value)
   }
 
-  // EQ75Media：分模式配置，标准与 BASS 各自独立调整。
+  // EQ75Media: per-mode config; standard and BASS are adjusted independently.
   editEq("EQ75Media", "standard", (bands) => {
     Object.assign(bands[0], { freq: 18000, gain_db: 4.2, q: 2.4 })
     Object.assign(bands[5], { gain_db: 1.8, q: 1.4 })
@@ -38,7 +38,7 @@ function applyDemoEdits(doc: StudioDocument) {
     Object.assign(bands[8], { gain_db: -1.5, q: 1.8 })
   })
 
-  // EQ74Media 与 EQ77Media：物理块共享，修改同时影响 standard / BASS。
+  // EQ74Media and EQ77Media: shared physical block; edits affect both standard and BASS.
   editEq("EQ74Media", "standard", (bands) => {
     Object.assign(bands[0], { gain_db: 2.5 })
   })
@@ -46,7 +46,7 @@ function applyDemoEdits(doc: StudioDocument) {
     Object.assign(bands[1], { gain_db: -2.4, q: 2.0 })
   })
 
-  // VBassMedia：普通配置项，开启虚拟低音试试。
+  // VBassMedia: regular config entry; enable virtual bass.
   const vbassNode = nodeByProtocol(doc, "VBassMedia")
   const vbassCid = vbassNode?.config.standard
   const vbassEntry = vbassCid ? doc.configs[vbassCid] : undefined

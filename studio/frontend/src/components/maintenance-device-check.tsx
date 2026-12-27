@@ -12,9 +12,11 @@ import { useStudioStore } from "@/store/studio"
 export function MaintenanceDeviceCheck({
   disabled = false,
   checkOnOpen = false,
+  forFlash = false,
 }: {
   disabled?: boolean
   checkOnOpen?: boolean
+  forFlash?: boolean
 }) {
   const { t } = useI18n()
   const result = useStudioStore((state) => state.usbDeviceCheck)
@@ -60,18 +62,25 @@ export function MaintenanceDeviceCheck({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[11px] font-medium text-foreground">{title}</span>
         {phase === "error" ? (
-          <button
-            type="button"
-            className="w-fit text-[9.5px] text-destructive underline"
-            onClick={() => setError(usbDeviceCheckDetail(result))}
-          >
-            {t("hw.dialog.errorDetails")}
-          </button>
-        ) : (
+          <>
+            {forFlash && !disabled && checkMode === null ? (
+              <p className="text-[9.5px] leading-relaxed text-muted-foreground">
+                {t("hw.check.flashTroubleshooting")}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              className="w-fit text-[9.5px] text-destructive underline"
+              onClick={() => setError(usbDeviceCheckDetail(result))}
+            >
+              {t("hw.dialog.errorDetails")}
+            </button>
+          </>
+        ) : !forFlash || phase === "connected" ? (
           <span className="truncate text-[9.5px] text-muted-foreground">
             {usbDeviceCheckDetail(result)}
           </span>
-        )}
+        ) : null}
       </div>
       <Button
         type="button"
@@ -79,13 +88,14 @@ export function MaintenanceDeviceCheck({
         size="xs"
         className={cn("w-[94px]", checkMode === "background" && !disabled && "disabled:opacity-100")}
         disabled={checkMode !== null || disabled || !desktop}
+        loading={checking}
         onClick={async () => {
           const updated = await check()
           if (updated?.state === "error") setError(updated.error)
         }}
         title={desktop ? undefined : t("hw.check.desktopTitle")}
       >
-        <RefreshCwIcon className={cn("size-3", checking && "animate-spin")} />
+        {!checking && <RefreshCwIcon className="size-3" />}
         {checking ? t("hw.check.checkingAction") : t("hw.check.recheck")}
       </Button>
       <HardwareErrorDialog

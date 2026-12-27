@@ -270,18 +270,18 @@ def run_job(
                 normal_restored = None
             if normal_restored is False:
                 warnings.append(
-                    "复位后未检测到普通模式 USB 3654:4655 重新出现，请检查音箱状态与数据线连接。"
+                    "Normal-mode USB 3654:4655 did not reappear after reset; check the speaker state and USB cable connection."
                 )
                 progress.write(f"[warning] {warnings[-1]}\n")
                 progress.flush()
             elif normal_restored is True:
-                progress.write("[status] 普通模式 USB 3654:4655 已恢复\n")
+                progress.write("[status] Normal-mode USB 3654:4655 restored\n")
                 progress.flush()
         # Check the verified pass marker for flash jobs from the actual log.
         progress.flush()
         log_text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
         if op == "flash" and exit_code == 0 and PASS_MARKER not in log_text:
-            warnings.append("刷入输出缺少 PASS 验证标记，请核对日志。")
+            warnings.append("Flash output is missing the PASS verification marker; check the log.")
         result = {
             "version": JOB_VERSION,
             "op": op,
@@ -302,7 +302,7 @@ def run_job(
 def _last_error(log_text: str) -> str:
     lines = [line.strip() for line in log_text.splitlines() if line.strip()]
     for line in reversed(lines):
-        if line.startswith("[error]") or "error" in line.lower() or "失败" in line or "denied" in line.lower():
+        if line.startswith("[error]") or "error" in line.lower() or "fail" in line.lower() or "denied" in line.lower():
             return line[:600]
     return lines[-1][:600] if lines else "hardware operation failed"
 
@@ -374,6 +374,7 @@ def run_sound_flash_job(
 def self_check() -> dict[str, Any]:
     """Verify bundled imports and loader data without opening any device."""
     _prepare_import_paths()
+    from misp import sound_flash  # noqa: F401
     from tools import windows_uboot
 
     import serial  # noqa: F401

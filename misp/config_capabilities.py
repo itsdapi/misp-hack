@@ -142,13 +142,13 @@ def _expand_eq(wire_name: str, node: dict[str, Any], config_id: str, value: dict
             "type": node["type"],
             "fields": skipped_bands,
             "reason": (
-                f"在线 EQ 缓存仅支持前 {DEFAULT_ONLINE_EQ_SEGMENTS} 段（bands 0–9）；"
-                "bands 10–11 不参与实时 Preview，仍可编辑并保存/刷入。"
+                f"Online EQ cache supports only the first {DEFAULT_ONLINE_EQ_SEGMENTS} bands (bands 0-9); "
+                "bands 10-11 are not included in live Preview, but remain editable, saveable, and flashable."
             ),
         })
         warnings.append(
-            f"{wire_name}：在线 EQ 仅支持前 {DEFAULT_ONLINE_EQ_SEGMENTS} 段；"
-            "bands 10–11 已跳过实时 Preview（仍可编辑并刷入）。"
+            f"{wire_name}: online EQ supports only the first {DEFAULT_ONLINE_EQ_SEGMENTS} bands; "
+            "bands 10-11 were skipped for live Preview (still editable and flashable)."
         )
     return {
         "records": records,
@@ -221,9 +221,9 @@ def iter_document_configs(document: dict[str, Any], mode: str) -> dict[str, Any]
         expander = KIND_EXPANDERS.get(kind or "")
         if expander is None or not wire_name.strip():
             reason = (
-                "该配置类型尚未登记实时编码能力，未发送；仅保存/刷入。"
+                "This config kind has no registered live encoder; it was not sent and is only saved/flashed."
                 if expander is None
-                else "节点缺少协议名 protocolName，无法生成实时帧。"
+                else "Node is missing protocolName; cannot build live frames."
             )
             skipped.append({
                 "node": wire_name or node_id,

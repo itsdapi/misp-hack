@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JieLi visual cfg_tool client over USB CDC 鈥?probe / file read / live EQ.
+"""JieLi visual cfg_tool client over USB CDC - probe / file read / live EQ.
 
 Framing (visualization branch, CFG_TOOL_VER_VISUAL=2, matches the Xiaomi
 Sound Party firmware's [APP_CFG_TOOL] strings):
@@ -17,7 +17,7 @@ Channels dispatched by T byte 0x21 (all of them, no break):
 Read-only ops: QUERY_BASIC_INFO 0x400, QUERY_FILE_SIZE 0x0B,
 QUERY_FILE_CONTENT 0x0C, READ_ADDR_RANGE 0x27.
 Live EQ update: EFF_ADJ_CMD 0x500, uuid 0x737B (NODE_UUID_EQ),
-type EQ_SEG_CMD 0x7 鈥?RAM-only, reverts on reboot. No flash access.
+type EQ_SEG_CMD 0x7 - RAM-only, reverts on reboot. No flash access.
 """
 from __future__ import annotations
 
@@ -193,7 +193,7 @@ def probe(port: str):
     finally:
         c.close()
     if not replies:
-        print("no valid reply 鈥?device silent on this port")
+        print("no valid reply - device silent on this port")
         return 1
     for ch, sq, p in replies:
         info = decode_basic_info(p)

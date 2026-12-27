@@ -16,7 +16,7 @@ import {
 } from "lucide-react"
 import { Popover } from "radix-ui"
 
-import { Button } from "@/components/ui/button"
+import { Button, LoadingIcon } from "@/components/ui/button"
 import { SettingsMenu } from "@/components/language-switcher"
 import { ToolbarMenuTrigger } from "@/components/toolbar-menu-trigger"
 import { ToolbarMenuContent } from "@/components/toolbar-menu-content"
@@ -35,6 +35,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useHardwareActions } from "@/hooks/use-hardware-actions"
 import { isHardwareTaskActive } from "@/lib/device-guard"
 import { useProjectActions } from "@/hooks/use-project-actions"
+import { useStudioTasks } from "@/hooks/use-studio-tasks"
 import { useI18n } from "@/i18n"
 import { diffDocuments, totalChangeRows } from "@/lib/diff"
 import { modeLabel, type CompareMode } from "@/lib/types"
@@ -49,6 +50,11 @@ export function Toolbar() {
   const { t } = useI18n()
   const actions = useProjectActions()
   const hardware = useHardwareActions()
+  const importing = useStudioTasks((state) => Boolean(state.importFirmware))
+  const opening = useStudioTasks((state) => Boolean(state.openProject))
+  const saving = useStudioTasks((state) => state.saveProject)
+  const buildingCopy = useStudioTasks((state) => Boolean(state.buildCopy))
+  const preparingFlash = useStudioTasks((state) => Boolean(state.prepareFlash))
   const doc = useStudioStore((state) => state.document)
   const baseline = useStudioStore((state) => state.baseline)
   const sourcePath = useStudioStore((state) => state.sourcePath)
@@ -139,7 +145,9 @@ export function Toolbar() {
 
       {/* File menu */}
       <DropdownMenu>
-        <ToolbarMenuTrigger>{t("toolbar.fileMenu")}</ToolbarMenuTrigger>
+        <ToolbarMenuTrigger busy={importing || opening || Boolean(saving) || buildingCopy}>
+          {t("toolbar.fileMenu")}
+        </ToolbarMenuTrigger>
         <ToolbarMenuContent>
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t("toolbar.openGroup")}</DropdownMenuLabel>
@@ -150,12 +158,12 @@ export function Toolbar() {
                 {t("toolbar.requiresHardware")}
               </span>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void actions.importFirmware()}>
-              <FileUpIcon />
+            <DropdownMenuItem disabled={importing || opening} aria-busy={importing} onSelect={() => void actions.importFirmware()}>
+              {importing ? <LoadingIcon /> : <FileUpIcon />}
               {t("toolbar.importFirmware")}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => actions.openJsonPicker()}>
-              <FileJsonIcon />
+            <DropdownMenuItem disabled={importing || opening} aria-busy={opening} onSelect={() => actions.openJsonPicker()}>
+              {opening ? <LoadingIcon /> : <FileJsonIcon />}
               {t("toolbar.openStudioConfig")}
               <DropdownMenuShortcut>Ctrl O</DropdownMenuShortcut>
             </DropdownMenuItem>
@@ -163,18 +171,19 @@ export function Toolbar() {
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t("toolbar.saveGroup")}</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => void actions.saveProject()}>
-              <SaveIcon />
+            <DropdownMenuItem disabled={Boolean(saving)} aria-busy={saving === "save"} onSelect={() => void actions.saveProject()}>
+              {saving === "save" ? <LoadingIcon /> : <SaveIcon />}
               {t("toolbar.save")}
               <DropdownMenuShortcut>Ctrl S</DropdownMenuShortcut>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void actions.saveProjectAs()}>
-              <DownloadIcon />
+            <DropdownMenuItem disabled={Boolean(saving)} aria-busy={saving === "saveAs"} onSelect={() => void actions.saveProjectAs()}>
+              {saving === "saveAs" ? <LoadingIcon /> : <DownloadIcon />}
               {t("toolbar.saveAs")}
               <DropdownMenuShortcut>Ctrl Shift S</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem
-              disabled={!sourcePath}
+              disabled={!sourcePath || buildingCopy}
+              aria-busy={buildingCopy}
               onSelect={() => void actions.buildFirmwareCopy()}
               title={
                 sourcePath
@@ -182,7 +191,7 @@ export function Toolbar() {
                   : t("toolbar.buildFirmwareCopyTitleDisabled")
               }
             >
-              <FileOutputIcon />
+              {buildingCopy ? <LoadingIcon /> : <FileOutputIcon />}
               {t("toolbar.buildFirmwareCopy")}
               <span className="ml-auto text-[9.5px] text-muted-foreground">
                 {t("toolbar.localFileOnly")}
@@ -341,9 +350,10 @@ export function Toolbar() {
             size="sm"
             className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#79bd87] bg-transparent px-3 text-[#b4e7be] hover:bg-accent"
             onClick={() => void actions.saveProject()}
+            loading={Boolean(saving)}
             aria-label={t("toolbar.saveJsonAria")}
           >
-            <SaveIcon data-icon="inline-start" />
+            {!saving && <SaveIcon data-icon="inline-start" />}
             <span className="hidden xl:inline">{t("toolbar.save")}</span>
           </Button>
         </TooltipTrigger>
@@ -360,10 +370,11 @@ export function Toolbar() {
             size="sm"
             className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#7a612a] bg-transparent px-3 text-[#f1c55a] hover:bg-accent"
             disabled={previewRunning || hardwareBusy}
-            title={previewRunning || hardwareBusy ? t("hw.error.deviceBusyDesc") : t("toolbar.flashTitle")}
+            loading={preparingFlash}
+            title={preparingFlash ? t("hw.task.buildingFlash") : previewRunning || hardwareBusy ? t("hw.error.deviceBusyDesc") : t("toolbar.flashTitle")}
           >
-            <HardDriveDownloadIcon data-icon="inline-start" />
-            {t("toolbar.flash")}
+            {!preparingFlash && <HardDriveDownloadIcon data-icon="inline-start" />}
+            {t(preparingFlash ? "hw.task.buildingFlash" : "toolbar.flash")}
           </Button>
         </Popover.Trigger>
         <Popover.Portal>
@@ -389,6 +400,7 @@ export function Toolbar() {
                   type="button"
                   size="sm"
                   disabled={previewRunning || hardwareBusy}
+                  loading={preparingFlash}
                   onClick={() => void hardware.prepareFlash()}
                 >
                   {t("toolbar.flashPrepare")}
@@ -406,7 +418,8 @@ export function Toolbar() {
             variant="outline"
             size="sm"
             className="h-8 shrink-0 rounded-none border-[#547a5b] bg-[#91d7a0] px-3 font-semibold text-[#111711] hover:bg-[#a9e6b4]"
-            disabled={hardwareBusy}
+            disabled={hardwareBusy || preparingFlash}
+            aria-busy={previewRunning}
             aria-label={t("toolbar.previewAria")}
             title={
               hardwareBusy
@@ -471,7 +484,7 @@ export function Toolbar() {
                   </div>
                 ) : null}
                 <div className="flex justify-end">
-                  <Button type="button" size="sm" disabled={hardwareBusy} onClick={() => void actions.preview()}>
+                  <Button type="button" size="sm" disabled={hardwareBusy || preparingFlash} onClick={() => void actions.preview()}>
                     {t("preview.confirm")}
                   </Button>
                 </div>

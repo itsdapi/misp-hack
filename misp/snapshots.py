@@ -103,41 +103,41 @@ def _clean_note(note: Any) -> str:
     if note is None:
         return ""
     if not isinstance(note, str):
-        raise ValueError("note 必须是字符串")
+        raise ValueError("note must be a string")
     return note[:MAX_NOTE_LENGTH]
 
 
 def _validate_snapshot_id(snapshot_id: Any) -> str:
     if not isinstance(snapshot_id, str) or not snapshot_id:
-        raise ValueError("快照 ID 必须是非空字符串")
+        raise ValueError("Snapshot ID must be a non-empty string")
     if not _SAFE_ID.match(snapshot_id):
         raise ValueError(
-            f"快照 ID 非法: {snapshot_id!r}（只允许字母、数字和连字符，禁止路径分隔符）"
+            f"Invalid snapshot ID: {snapshot_id!r} (only letters, digits, and hyphens are allowed; path separators are forbidden)"
         )
     return snapshot_id
 
 
 def _validate_document(document: Any) -> tuple[str, str, Any]:
     if not isinstance(document, dict):
-        raise ValueError("document 必须是 JSON 对象（dict）")
+        raise ValueError("document must be a JSON object (dict)")
     device = document.get("device")
     if not isinstance(device, dict):
-        raise ValueError("document.device 必须是对象")
+        raise ValueError("document.device must be an object")
     digest = device.get("sourceSha256")
     if not isinstance(digest, str) or not _HEX64.match(digest):
-        raise ValueError("document.device.sourceSha256 必须是 64 位十六进制字符串")
+        raise ValueError("document.device.sourceSha256 must be a 64-character hexadecimal string")
     model = device.get("model")
     if not isinstance(model, str) or not model.strip():
-        raise ValueError("document.device.model 必须是非空字符串")
+        raise ValueError("document.device.model must be a non-empty string")
     return digest.lower(), model, device.get("profileId")
 
 
 def _image_bytes(image: Any, label: str) -> bytes:
     if not isinstance(image, (bytes, bytearray, memoryview)):
-        raise ValueError(f"{label} 必须是 bytes")
+        raise ValueError(f"{label} must be bytes")
     data = bytes(image)
     if len(data) != IMAGE_SIZE:
-        raise ValueError(f"{label} 长度必须为 {IMAGE_SIZE} 字节（2 MiB），实际 {len(data)}")
+        raise ValueError(f"{label} must be {IMAGE_SIZE} bytes (2 MiB), got {len(data)}")
     return data
 
 
@@ -149,7 +149,7 @@ def _document_bytes(document: dict) -> bytes:
     try:
         text = json.dumps(document, ensure_ascii=False, indent=2)
     except (TypeError, ValueError) as error:
-        raise ValueError(f"document 无法序列化为 JSON: {error}") from None
+        raise ValueError(f"cannot serialize document to JSON: {error}") from None
     return text.encode("utf-8")
 
 
@@ -368,7 +368,7 @@ def save_snapshot(
     always created independently.
     """
     if kind not in SNAPSHOT_KINDS:
-        raise ValueError("kind 必须是 'initial' 或 'flash'")
+        raise ValueError("kind must be 'initial' or 'flash'")
     target = _image_bytes(target_image, "target_image")
     baseline = _image_bytes(baseline_image, "baseline_image")
     source_sha, model, profile_id = _validate_document(document)
@@ -376,12 +376,12 @@ def save_snapshot(
 
     stream = _extract_source_stream(baseline)
     if not isinstance(stream, (bytes, bytearray, memoryview)):
-        raise ValueError("源 stream 提取结果必须是 bytes")
+        raise ValueError("extracted source stream must be bytes")
     stream = bytes(stream)
     stream_sha = _sha256(stream)
     if not _hex_equal(stream_sha, source_sha):
         raise ValueError(
-            "基线镜像提取出的源 stream sha256 与 document.device.sourceSha256 不匹配"
+            "source stream SHA-256 extracted from baseline image does not match document.device.sourceSha256"
         )
 
     baseline_sha = _sha256(baseline)
@@ -476,23 +476,23 @@ def load_snapshot(snapshot_id: str, root_dir=None) -> dict:
     root = get_library_root(root_dir)
     dir_path = root / snapshot_id
     if not dir_path.is_dir():
-        raise ValueError(f"快照不存在: {snapshot_id}")
+        raise ValueError(f"snapshot not found: {snapshot_id}")
 
     manifest_path = dir_path / "manifest.json"
     try:
         manifest = _read_json(manifest_path)
     except (OSError, ValueError):
-        raise ValueError(f"快照 {snapshot_id}: manifest.json 缺失或无法解析") from None
+        raise ValueError(f"snapshot {snapshot_id}: manifest.json is missing or cannot be parsed") from None
     if not isinstance(manifest, dict):
-        raise ValueError(f"快照 {snapshot_id}: manifest.json 不是 JSON 对象")
+        raise ValueError(f"snapshot {snapshot_id}: manifest.json is not a JSON object")
     if manifest.get("id") != snapshot_id:
-        raise ValueError(f"快照 {snapshot_id}: manifest.id 与目录名不一致")
+        raise ValueError(f"snapshot {snapshot_id}: manifest.id does not match the directory name")
 
     hashes = {}
     for key in _MANIFEST_HASH_KEYS:
         value = manifest.get(key)
         if not isinstance(value, str) or not _HEX64.match(value):
-            raise ValueError(f"快照 {snapshot_id}: manifest.{key} 无效")
+            raise ValueError(f"snapshot {snapshot_id}: invalid manifest.{key}")
         hashes[key] = value.lower()
 
     firmware_path = dir_path / "firmware.bin"
@@ -504,41 +504,41 @@ def load_snapshot(snapshot_id: str, root_dir=None) -> dict:
 
     target_data = _read_required_file(firmware_path, "firmware.bin", snapshot_id, IMAGE_SIZE)
     if not _hex_equal(_sha256(target_data), hashes["targetSha256"]):
-        raise ValueError(f"快照 {snapshot_id}: firmware.bin sha256 与 manifest 不匹配")
+        raise ValueError(f"snapshot {snapshot_id}: firmware.bin sha256 does not match manifest")
 
     baseline_data = (
         target_data if baseline_path == firmware_path
         else _read_required_file(baseline_path, "baseline.bin", snapshot_id, IMAGE_SIZE)
     )
     if not _hex_equal(_sha256(baseline_data), hashes["baselineSha256"]):
-        raise ValueError(f"快照 {snapshot_id}: baseline.bin sha256 与 manifest 不匹配")
+        raise ValueError(f"snapshot {snapshot_id}: baseline.bin sha256 does not match manifest")
 
     stream_data = _read_required_file(stream_path, "source-stream.bin", snapshot_id)
     if not _hex_equal(_sha256(stream_data), hashes["sourceStreamSha256"]):
-        raise ValueError(f"快照 {snapshot_id}: source-stream.bin sha256 与 manifest 不匹配")
+        raise ValueError(f"snapshot {snapshot_id}: source-stream.bin sha256 does not match manifest")
 
     try:
         live_stream = _extract_source_stream(baseline_data)
     except ValueError as error:
         raise ValueError(
-            f"快照 {snapshot_id}: 无法从 baseline.bin 现场提取源 stream: {error}"
+            f"snapshot {snapshot_id}: cannot extract source stream from baseline.bin: {error}"
         ) from None
     if bytes(live_stream) != stream_data:
         raise ValueError(
-            f"快照 {snapshot_id}: source-stream.bin 与 baseline.bin 现场提取结果不一致"
+            f"snapshot {snapshot_id}: source-stream.bin does not match the stream extracted from baseline.bin"
         )
 
     try:
         document = _read_json(document_path)
     except (OSError, ValueError):
-        raise ValueError(f"快照 {snapshot_id}: document.json 缺失或无法解析") from None
+        raise ValueError(f"snapshot {snapshot_id}: document.json is missing or cannot be parsed") from None
     if not isinstance(document, dict):
-        raise ValueError(f"快照 {snapshot_id}: document.json 不是 JSON 对象")
+        raise ValueError(f"snapshot {snapshot_id}: document.json is not a JSON object")
     device = document.get("device")
     document_sha = device.get("sourceSha256") if isinstance(device, dict) else None
     if not isinstance(document_sha, str) or not _hex_equal(document_sha, hashes["sourceStreamSha256"]):
         raise ValueError(
-            f"快照 {snapshot_id}: document.device.sourceSha256 与 source-stream.bin 不匹配"
+            f"snapshot {snapshot_id}: document.device.sourceSha256 does not match source-stream.bin"
         )
 
     note, _ = _read_note(dir_path)
@@ -577,19 +577,19 @@ def update_note(snapshot_id: str, note: str, root_dir=None) -> dict:
     root = get_library_root(root_dir)
     dir_path = root / snapshot_id
     if not dir_path.is_dir():
-        raise ValueError(f"快照不存在: {snapshot_id}")
+        raise ValueError(f"snapshot not found: {snapshot_id}")
     manifest_path = dir_path / "manifest.json"
     try:
         manifest = _read_json(manifest_path)
     except (OSError, ValueError):
-        raise ValueError(f"快照 {snapshot_id}: manifest.json 缺失或无法解析") from None
+        raise ValueError(f"snapshot {snapshot_id}: manifest.json is missing or cannot be parsed") from None
     if not isinstance(manifest, dict) or manifest.get("id") != snapshot_id:
-        raise ValueError(f"快照 {snapshot_id}: manifest.json 无效")
+        raise ValueError(f"snapshot {snapshot_id}: manifest.json is invalid")
 
     _write_bytes_atomic(dir_path / "metadata.json", _json_bytes({"note": clean_note}))
     entry = _inspect_snapshot_dir(dir_path)
     if entry is None:  # pragma: no cover - manifest exists, so this cannot happen
-        raise ValueError(f"快照 {snapshot_id}: 目录内容损坏")
+        raise ValueError(f"snapshot {snapshot_id}: directory contents are corrupted")
     return entry
 
 
@@ -599,16 +599,16 @@ def delete_snapshot(snapshot_id: str, *, protected_paths=(), root_dir=None) -> d
     root = get_library_root(root_dir)
     dir_path = root / snapshot_id
     if not dir_path.is_dir():
-        raise ValueError(f"快照不存在: {snapshot_id}")
+        raise ValueError(f"snapshot not found: {snapshot_id}")
     manifest_path = dir_path / "manifest.json"
     try:
         manifest = _read_json(manifest_path)
     except (OSError, ValueError):
-        raise ValueError(f"快照 {snapshot_id}: manifest.json 缺失或无法解析") from None
+        raise ValueError(f"snapshot {snapshot_id}: manifest.json is missing or cannot be parsed") from None
     if not isinstance(manifest, dict) or manifest.get("id") != snapshot_id:
-        raise ValueError(f"快照 {snapshot_id}: manifest.json 无效")
+        raise ValueError(f"snapshot {snapshot_id}: manifest.json is invalid")
     if manifest.get("kind") == "initial":
-        raise ValueError(f"快照 {snapshot_id} 是初始备份（initial），禁止删除")
+        raise ValueError(f"snapshot {snapshot_id} is the initial backup (initial) and cannot be deleted")
 
     resolved = dir_path.resolve()
     for protected in protected_paths:
@@ -619,7 +619,7 @@ def delete_snapshot(snapshot_id: str, *, protected_paths=(), root_dir=None) -> d
             protected_resolved = protected_path.absolute()
         if _is_within(protected_resolved, resolved):
             raise ValueError(
-                f"快照 {snapshot_id} 包含受保护路径，禁止删除: {protected_resolved}"
+                f"snapshot {snapshot_id} contains a protected path and cannot be deleted: {protected_resolved}"
             )
 
     shutil.rmtree(dir_path)
@@ -638,7 +638,7 @@ def _make_staging_dir(root: Path) -> Path:
             return staging
         except FileExistsError:
             continue
-    raise OSError("无法创建快照暂存目录")  # pragma: no cover - astronomically unlikely
+    raise OSError("Failed to create snapshot staging directory")  # pragma: no cover - astronomically unlikely
 
 
 def _commit_staging(staging: Path, root: Path, snapshot_id: str, now: datetime) -> Path:
@@ -656,7 +656,7 @@ def _commit_staging(staging: Path, root: Path, snapshot_id: str, now: datetime) 
                 candidate = _new_snapshot_id(now)
                 continue
             raise
-    raise OSError("无法创建唯一的快照目录")  # pragma: no cover - astronomically unlikely
+    raise OSError("Failed to create a unique snapshot directory")  # pragma: no cover - astronomically unlikely
 
 
 def _find_initial(root: Path, baseline_sha: str) -> dict | None:
@@ -678,14 +678,14 @@ def _read_required_file(
     path: Path, name: str, snapshot_id: str, expected_size: int | None = None
 ) -> bytes:
     if not path.is_file():
-        raise ValueError(f"快照 {snapshot_id}: 缺少 {name}")
+        raise ValueError(f"snapshot {snapshot_id}: missing {name}")
     try:
         data = path.read_bytes()
     except OSError as error:
-        raise ValueError(f"快照 {snapshot_id}: 无法读取 {name}: {error}") from None
+        raise ValueError(f"snapshot {snapshot_id}: cannot read {name}: {error}") from None
     if expected_size is not None and len(data) != expected_size:
         raise ValueError(
-            f"快照 {snapshot_id}: {name} 大小 {len(data)} != {expected_size}"
+            f"snapshot {snapshot_id}: {name} size {len(data)} != {expected_size}"
         )
     return data
 

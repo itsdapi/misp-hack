@@ -1,5 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
+import { LoaderCircleIcon } from "lucide-react"
 import { Slot as SlotPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
@@ -39,19 +40,36 @@ function Button({
   variant,
   size,
   asChild = false,
+  loading = false,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    loading?: boolean
   }) {
   const Comp = asChild ? SlotPrimitive.Slot : "button"
   return (
     <Comp
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, className }), loading && "disabled:opacity-75")}
       {...props}
-    />
+      disabled={disabled || loading || undefined}
+      aria-busy={loading || props["aria-busy"]}
+    >
+      {loading && !asChild ? (
+        <>
+          <LoadingIcon data-icon="inline-start" />
+          {children}
+        </>
+      ) : children}
+    </Comp>
   )
 }
 
-export { Button, buttonVariants }
+function LoadingIcon({ className, ...props }: React.ComponentProps<typeof LoaderCircleIcon>) {
+  return <LoaderCircleIcon {...props} aria-hidden="true" className={cn("size-4 shrink-0 motion-safe:animate-spin", className)} />
+}
+
+export { Button, LoadingIcon, buttonVariants }

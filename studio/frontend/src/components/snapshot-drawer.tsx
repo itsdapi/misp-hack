@@ -18,7 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, LoadingIcon } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   Sheet,
@@ -44,18 +44,20 @@ export interface SnapshotDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   snapshots: SnapshotSummary[]
-  /** 当前在抽屉里选中查看的行 id；WORKSPACE_ROW_ID 表示查看当前工作区 */
+  /** Row id currently selected for viewing in the drawer; WORKSPACE_ROW_ID means the current workspace */
   selectedRowId: string
+  loadingList: boolean
+  pendingAction: true | string | undefined
   onSelectRow: (rowId: string) => void
-  /** 当前工作区是否有未存成快照的改动 */
+  /** Whether the current workspace has unsaved changes not captured in a snapshot */
   workspaceDirty: boolean
-  /** 当前工作区相对基准的修改项数（用于显示） */
+  /** Number of changes in the current workspace relative to its baseline (for display) */
   workspaceChangeCount: number
-  /** 查看历史快照用的可选 note/哈希详情映射（id -> SnapshotSummary，直接从 snapshots 里找即可，无需单独传） */
+  /** Optional note/hash detail map for viewing historical snapshots (id -> SnapshotSummary; look up from snapshots directly) */
   onSaveWorkspaceAsSnapshot: () => void
-  onReplaceWorkspaceWith: (snapshotId: string) => void
+  onReplaceWorkspaceWith: (snapshotId: string) => Promise<boolean>
   onUpdateNote: (snapshotId: string, note: string) => void
-  onDeleteSnapshot: (snapshotId: string) => void
+  onDeleteSnapshot: (snapshotId: string) => Promise<boolean>
   labels: SnapshotLabels
 }
 
@@ -64,6 +66,8 @@ export function SnapshotDrawer({
   onOpenChange,
   snapshots,
   selectedRowId,
+  loadingList,
+  pendingAction,
   onSelectRow,
   workspaceDirty,
   workspaceChangeCount,
@@ -84,6 +88,7 @@ export function SnapshotDrawer({
   const [overwriteOpen, setOverwriteOpen] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [noteDraft, setNoteDraft] = useState("")
+  const busy = Boolean(pendingAction)
 
   useEffect(() => {
     setNoteDraft(selectedSnapshot?.note ?? "")
@@ -97,13 +102,15 @@ export function SnapshotDrawer({
       ? undefined
       : snapshots.find((item) => item.id === row.id)
     const selected = row.id === selectedRow.id
+    const loading = pendingAction === `view:${row.id}`
     const time = snapshot ? formatSnapshotTime(snapshot.createdAt) : ""
 
     return (
       <button
         key={row.id}
         type="button"
-        disabled={!row.isWorkspace && !row.valid}
+        disabled={busy || (!row.isWorkspace && !row.valid)}
+        aria-busy={loading}
         aria-pressed={selected}
         onClick={() => onSelectRow(row.id)}
         className={cn(
@@ -116,7 +123,9 @@ export function SnapshotDrawer({
         )}
       >
         <span className="flex min-w-0 items-center gap-1.5">
-          {row.isWorkspace ? (
+          {loading ? (
+            <LoadingIcon className="size-3.5 text-primary" />
+          ) : row.isWorkspace ? (
             <CircleDotIcon className="size-3.5 shrink-0 text-primary" />
           ) : row.kind === "initial" ? (
             <ArchiveIcon className="size-3.5 shrink-0 text-muted-foreground" />
@@ -154,7 +163,7 @@ export function SnapshotDrawer({
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next) }}>
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[420px]">
         <SheetHeader>
           <SheetTitle>{labels.drawerTitle}</SheetTitle>
@@ -162,11 +171,12 @@ export function SnapshotDrawer({
         </SheetHeader>
 
         <div className="studio-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <section className="flex flex-col gap-2 p-4">
-            <span className="text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">
+          <section className="flex flex-col gap-2 p-4" aria-busy={loadingList}>
+            <span className="flex items-center gap-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">
+              {loadingList && <LoadingIcon className="size-3.5" />}
               {labels.selectHint}
             </span>
-            {historyRows.length === 0 ? (
+            {historyRows.length === 0 && !loadingList ? (
               <p className="rounded-md border border-dashed border-border/80 px-3 py-2 text-[11px] text-muted-foreground">
                 {labels.emptyHint}
               </p>
@@ -193,8 +203,8 @@ export function SnapshotDrawer({
                     : labels.workspaceClean}
                 </p>
                 <div className="flex flex-col gap-1.5">
-                  <Button type="button" size="sm" onClick={onSaveWorkspaceAsSnapshot}>
-                    <SaveIcon data-icon="inline-start" />
+                  <Button type="button" size="sm" disabled={busy} loading={pendingAction === "save"} onClick={onSaveWorkspaceAsSnapshot}>
+                    {pendingAction !== "save" && <SaveIcon data-icon="inline-start" />}
                     {labels.saveWorkspaceAsSnapshot}
                   </Button>
                   <p className="text-[10.5px] leading-relaxed text-muted-foreground">
@@ -221,6 +231,7 @@ export function SnapshotDrawer({
                     type="button"
                     variant="ghost"
                     size="xs"
+                    disabled={busy}
                     onClick={() => onSelectRow(WORKSPACE_ROW_ID)}
                   >
                     <ChevronLeftIcon data-icon="inline-start" />
@@ -274,12 +285,13 @@ export function SnapshotDrawer({
                   <Button
                     type="button"
                     size="sm"
-                    disabled={!selectedRow.canEdit}
+                    disabled={busy || !selectedRow.canEdit}
+                    loading={pendingAction === "replace" && !overwriteOpen}
                     onClick={() => {
                       if (needsOverwriteConfirm(workspaceDirty)) {
                         setOverwriteOpen(true)
                       } else {
-                        onReplaceWorkspaceWith(selectedSnapshot.id)
+                        void onReplaceWorkspaceWith(selectedSnapshot.id)
                       }
                     }}
                   >
@@ -291,6 +303,7 @@ export function SnapshotDrawer({
                       variant="outline"
                       size="sm"
                       className="text-destructive hover:text-destructive"
+                      disabled={busy}
                       onClick={() => setDeleteId(selectedSnapshot.id)}
                     >
                       <Trash2Icon data-icon="inline-start" />
@@ -303,7 +316,7 @@ export function SnapshotDrawer({
           </section>
         </div>
 
-        <AlertDialog open={overwriteOpen} onOpenChange={setOverwriteOpen}>
+        <AlertDialog open={overwriteOpen} onOpenChange={(next) => { if (!busy) setOverwriteOpen(next) }}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{labels.overwriteTitle}</AlertDialogTitle>
@@ -311,16 +324,16 @@ export function SnapshotDrawer({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel asChild>
-                <Button type="button" variant="outline" size="sm">
+                <Button type="button" variant="outline" size="sm" disabled={busy}>
                   {labels.cancel}
                 </Button>
               </AlertDialogCancel>
               <Button
                 type="button"
                 size="sm"
-                onClick={() => {
-                  if (selectedSnapshot) onReplaceWorkspaceWith(selectedSnapshot.id)
-                  setOverwriteOpen(false)
+                loading={pendingAction === "replace"}
+                onClick={async () => {
+                  if (selectedSnapshot && await onReplaceWorkspaceWith(selectedSnapshot.id)) setOverwriteOpen(false)
                 }}
               >
                 {labels.overwriteConfirm}
@@ -332,7 +345,7 @@ export function SnapshotDrawer({
         <AlertDialog
           open={deleteId !== null}
           onOpenChange={(next) => {
-            if (!next) setDeleteId(null)
+            if (!next && !busy) setDeleteId(null)
           }}
         >
           <AlertDialogContent>
@@ -348,7 +361,7 @@ export function SnapshotDrawer({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel asChild>
-                <Button type="button" variant="outline" size="sm">
+                <Button type="button" variant="outline" size="sm" disabled={busy}>
                   {labels.cancel}
                 </Button>
               </AlertDialogCancel>
@@ -356,9 +369,9 @@ export function SnapshotDrawer({
                 type="button"
                 variant="destructive"
                 size="sm"
-                onClick={() => {
-                  if (deleteId !== null) onDeleteSnapshot(deleteId)
-                  setDeleteId(null)
+                loading={pendingAction === "delete"}
+                onClick={async () => {
+                  if (deleteId !== null && await onDeleteSnapshot(deleteId)) setDeleteId(null)
                 }}
               >
                 {labels.confirmDelete}

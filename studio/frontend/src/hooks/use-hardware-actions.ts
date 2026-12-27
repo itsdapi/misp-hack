@@ -16,6 +16,7 @@ import {
 } from "@/lib/types"
 import { validateDocument } from "@/lib/validate"
 import { ensureInitialSnapshotSeed, ensureWorkspaceBaseline2MiB } from "@/hooks/use-snapshot-actions"
+import { runStudioTask } from "@/hooks/use-studio-tasks"
 import { selectIsDirty, useStudioStore } from "@/store/studio"
 
 function sleep(ms: number) {
@@ -33,14 +34,21 @@ function isRunning(task: HardwareTask | null) {
 function classifyError(raw: string) {
   const text = raw.trim() || t("hw.error.generic")
   const lower = text.toLowerCase()
-  // Match backend error text in both English and Chinese.
-  if (lower.includes("access denied") || lower.includes("permission") || lower.includes("拒绝访问") || lower.includes("权限")) {
+  // Match backend error text.
+  if (lower.includes("access denied") || lower.includes("access is denied") || lower.includes("permission")) {
     return t("hw.error.permission", { text })
   }
-  if (lower.includes("not shared") || lower.includes("usbipd") || lower.includes("未发现已共享") || lower.includes("3654:4655")) {
+  if (lower.includes("not shared") || lower.includes("usbipd") || lower.includes("3654:4655")) {
     return t("hw.error.deviceConnection", { text })
   }
-  if (lower.includes("differs") || lower.includes("mismatch") || lower.includes("pss") || lower.includes("不一致") || lower.includes("校验")) {
+  if (
+    lower.includes("differs") ||
+    lower.includes("mismatch") ||
+    lower.includes("pss") ||
+    lower.includes("does not match") ||
+    lower.includes("do not match") ||
+    lower.includes("changed")
+  ) {
     return t("hw.error.verification", { text })
   }
   return text
@@ -226,7 +234,8 @@ export function useHardwareActions() {
         return
       }
       try {
-        await runPrepareFlash()
+        if (store.viewingSnapshot) await runPrepareFlash()
+        else await runStudioTask("prepareFlash", runPrepareFlash)
       } finally {
         releaseDeviceFlow("flash")
       }
@@ -444,9 +453,9 @@ export function useHardwareActions() {
     }
 
     return {
-      startExtract,
+      startExtract: () => runStudioTask("extract", startExtract),
       prepareFlash,
-      confirmFlash,
+      confirmFlash: () => runStudioTask("confirmFlash", confirmFlash),
     }
   }, [])
 }

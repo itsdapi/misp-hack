@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react"
 
 import { SnapshotDrawer } from "@/components/snapshot-drawer"
 import { useSnapshotActions } from "@/hooks/use-snapshot-actions"
+import { runStudioTask, useStudioTasks } from "@/hooks/use-studio-tasks"
 import { useI18n } from "@/i18n"
 import { diffDocuments, totalChangeRows } from "@/lib/diff"
 import { WORKSPACE_ROW_ID, type SnapshotLabels } from "@/lib/snapshots"
@@ -22,6 +23,8 @@ export function SnapshotDrawerHost() {
   const baseline = useStudioStore((s) => s.baseline)
   const workspaceDirty = useStudioStore(selectIsDirty)
   const actions = useSnapshotActions()
+  const loadingList = useStudioTasks((s) => Boolean(s.snapshotList))
+  const pendingAction = useStudioTasks((s) => s.snapshotAction)
 
   const workspaceChangeCount = useMemo(
     () => (doc && baseline ? totalChangeRows(diffDocuments(baseline, doc)) : 0),
@@ -29,9 +32,8 @@ export function SnapshotDrawerHost() {
   )
 
   useEffect(() => {
-    if (open) void actions.refreshSnapshots()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+    if (open) void runStudioTask("snapshotList", actions.refreshSnapshots)
+  }, [open, actions])
 
   const labels: SnapshotLabels = useMemo(
     () => ({
@@ -74,17 +76,24 @@ export function SnapshotDrawerHost() {
       onOpenChange={setOpen}
       snapshots={snapshots}
       selectedRowId={viewingSnapshot?.meta.id ?? WORKSPACE_ROW_ID}
-      onSelectRow={actions.selectDrawerRow}
+      loadingList={loadingList}
+      pendingAction={pendingAction}
+      onSelectRow={(id) => {
+        if (id === WORKSPACE_ROW_ID) actions.selectDrawerRow(id)
+        else void runStudioTask("snapshotAction", async () => actions.selectDrawerRow(id), `view:${id}`)
+      }}
       workspaceDirty={workspaceDirty}
       workspaceChangeCount={workspaceChangeCount}
-      onSaveWorkspaceAsSnapshot={() => void actions.saveWorkspaceAsSnapshot()}
-      onReplaceWorkspaceWith={(snapshotId) => {
-        void actions.replaceWorkspaceFromSnapshot(snapshotId).then((ok) => {
-          if (ok) setOpen(false)
-        })
+      onSaveWorkspaceAsSnapshot={() => void runStudioTask("snapshotAction", actions.saveWorkspaceAsSnapshot, "save")}
+      onReplaceWorkspaceWith={async (snapshotId) => {
+        const ok = await runStudioTask("snapshotAction", () => actions.replaceWorkspaceFromSnapshot(snapshotId), "replace")
+        if (ok) setOpen(false)
+        return Boolean(ok)
       }}
       onUpdateNote={(id, note) => void actions.updateNote(id, note)}
-      onDeleteSnapshot={(id) => void actions.deleteSnapshot(id)}
+      onDeleteSnapshot={async (id) =>
+        Boolean(await runStudioTask("snapshotAction", () => actions.deleteSnapshot(id), "delete"))
+      }
       labels={labels}
     />
   )

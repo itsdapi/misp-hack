@@ -43,35 +43,9 @@ def verify_inquiry(device):
     print('INQUIRY verified: BR28 UBOOT1.00', flush=True)
 
 
-@contextmanager
-def open_dump_device(path, find_paths, open_device):
-    """Retry INQUIRY while Windows finishes bringing up the UBOOT disk."""
-    retries = (0.25, 0.5, 1.0, 1.5)
-    with ExitStack() as stack:
-        for attempt in range(len(retries) + 1):
-            try:
-                device = stack.enter_context(open_device(path))
-                verify_inquiry(device)
-            except Exception as error:
-                stack.close()
-                if getattr(error, 'winerror', None) not in (21, 31, 1167) or attempt == len(retries):
-                    raise
-                print(
-                    f'UBOOT disk not ready (WinError {error.winerror}); '
-                    f'retrying read-only INQUIRY ({attempt + 1}/{len(retries)}).',
-                    flush=True,
-                )
-                time.sleep(retries[attempt])
-                path = wait_for_uboot(find_paths, 1)
-            else:
-                break
-        yield device
-
-
-def start_loader(device):
+def _upload_loader(device):
     import yaml
-    from jltech.uboot import JL_UBOOT, JL_LoaderV2
-    from scsiio.common import SCSIException
+    from jltech.uboot import JL_UBOOT
 
     data = UBOOT_TOOL / 'data'
     spec = yaml.safe_load((data / 'usb-loaders.yaml').read_text(encoding='utf-8'))['br28']
@@ -83,10 +57,18 @@ def start_loader(device):
     rom = JL_UBOOT(device)
     loader_data = (data / spec['file']).read_bytes()
     block_size = spec['block-size']
+    print('Uploading BR28 loader to RAM.', flush=True)
     for offset in range(0, len(loader_data), block_size):
         rom.mem_write(spec['address'] + offset, loader_data[offset:offset + block_size])
-    rom.mem_jump(spec['address'], 1)  # SPI NOR flash
+    return rom, spec['address']
 
+
+def _activate_loader(device, rom, address):
+    from jltech.uboot import JL_LoaderV2
+    from scsiio.common import SCSIException
+
+    print('Starting BR28 loader.', flush=True)
+    rom.mem_jump(address, 1)  # SPI NOR flash
     loader = JL_LoaderV2(device)
     online = loader.online_device()
     if online['type'] != 0x03:
@@ -99,6 +81,32 @@ def start_loader(device):
         raise RuntimeError(f'Invalid loader transfer size: {block_size}')
     print(f'BR28 loader ready. Flash ID {online["id"]:#08x}.', flush=True)
     return loader, block_size
+
+
+@contextmanager
+def open_uboot_loader(path, find_paths, open_device):
+    """Reopen a transiently unavailable UBOOT disk before starting the loader."""
+    retries = (0.25, 0.5, 1.0, 1.5)
+    with ExitStack() as stack:
+        for attempt in range(len(retries) + 1):
+            try:
+                device = stack.enter_context(open_device(path))
+                verify_inquiry(device)
+                uploaded = _upload_loader(device)
+            except Exception as error:
+                stack.close()
+                if getattr(error, 'winerror', None) not in (21, 31, 1167) or attempt == len(retries):
+                    raise
+                print(
+                    f'UBOOT disk not ready (WinError {error.winerror}); '
+                    f'reopening before loader activation ({attempt + 1}/{len(retries)}).',
+                    flush=True,
+                )
+                time.sleep(retries[attempt])
+                path = wait_for_uboot(find_paths, 1)
+            else:
+                break
+        yield _activate_loader(device, *uploaded)
 
 
 def read_flash(loader, start, length, block_size):
@@ -249,15 +257,12 @@ def main():
         print(path, flush=True)
         if args.command == 'enter':
             return 0
-        dumping = args.command == 'dump'
-        connection = open_dump_device(path, find_uboot_paths, WindowsSCSI) if dumping else WindowsSCSI(path)
-        with connection as device:
-            if not dumping:
+        if args.command == 'probe':
+            with WindowsSCSI(path) as device:
                 verify_inquiry(device)
-            if args.command == 'probe':
-                return 0
-            loader, block_size = start_loader(device)
-            if dumping:
+            return 0
+        with open_uboot_loader(path, find_uboot_paths, WindowsSCSI) as (loader, block_size):
+            if args.command == 'dump':
                 dump_flash(loader, block_size, args.output.absolute())
             else:
                 flash_sectors(loader, block_size, sectors, captures)

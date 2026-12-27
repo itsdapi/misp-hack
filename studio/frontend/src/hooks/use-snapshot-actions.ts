@@ -123,7 +123,7 @@ export function useSnapshotActions() {
         useStudioStore.getState().clearViewingSnapshot()
         return
       }
-      void openSnapshotForView(rowId)
+      return openSnapshotForView(rowId)
     }
 
     const replaceWorkspaceFromSnapshot = async (snapshotId: string): Promise<boolean> => {
@@ -182,19 +182,20 @@ export function useSnapshotActions() {
       }
     }
 
-    const deleteSnapshot = async (snapshotId: string): Promise<void> => {
+    const deleteSnapshot = async (snapshotId: string): Promise<boolean> => {
       const store = useStudioStore.getState()
       const protectedPaths = [store.baselinePath, store.sourcePath, store.viewingSnapshot?.baselinePath]
         .filter((p): p is string => Boolean(p))
       const res = await getBackend().request("delete_snapshot", { snapshotId, protectedPaths })
       if (!res.ok) {
         toastError(t("snap.actionFailed"), { description: res.error, duration: 8000 })
-        return
+        return false
       }
       if (useStudioStore.getState().viewingSnapshot?.meta.id === snapshotId) {
         useStudioStore.getState().clearViewingSnapshot()
       }
       await refreshSnapshots()
+      return true
     }
 
     return {

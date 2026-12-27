@@ -93,7 +93,7 @@ export function CloseConfirmDialog() {
           <Button
             type="button"
             size="sm"
-            disabled={saving}
+            loading={saving}
             onClick={async () => {
               setSaving(true)
               try {

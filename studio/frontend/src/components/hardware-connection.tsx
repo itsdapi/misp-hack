@@ -60,6 +60,7 @@ export function HardwareConnectionControl() {
         size="xs"
         className={cn("w-[84px]", checkMode === "background" && "disabled:opacity-100")}
         disabled={checkMode !== null || isBrowser}
+        aria-busy={isProbing}
         onClick={() => void check()}
         title={isBrowser ? t("hw.connection.browserTitle") : t("hw.connection.probeTitle")}
         aria-label={isProbing ? t("hw.connection.probingAria") : t("hw.connection.detectAria")}
@@ -108,6 +109,7 @@ export function HardwareConnectionPanel() {
           variant="outline"
           size="xs"
           disabled={isProbing || isBrowser}
+          aria-busy={isProbing}
           onClick={() => void probeConnection()}
           title={isBrowser ? t("hw.connection.browserTitle") : t("hw.connection.probeTitle")}
         >

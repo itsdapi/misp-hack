@@ -225,7 +225,7 @@ class PreviewSnapshotTests(unittest.TestCase):
         }, "standard")
         self.assertEqual(caps_result["records"], [])
         self.assertEqual(caps_result["skipped"][0]["node"], "AnyNode")
-        self.assertIn("尚未登记", caps_result["skipped"][0]["reason"])
+        self.assertIn("no registered live encoder", caps_result["skipped"][0]["reason"])
         self.assertEqual(caps_result["readonlyNodeCount"], 1)
 
         bad = stock_document()
@@ -311,9 +311,9 @@ class FakeDevicePreviewTests(unittest.TestCase):
             )
         self.assertEqual(result["status"], "partial", result)
         self.assertEqual(result["batches"], {"total": len(planned), "attempted": 4, "applied": 3})
-        self.assertIn(f"第 4/{len(planned)} 批", result["error"])
+        self.assertIn(f"Batch 4/{len(planned)}", result["error"])
         self.assertIn("ER:rejected", result["error"])
-        self.assertIn("部分参数", result["error"])
+        self.assertIn("parameters may already be applied", result["error"])
         self.assertEqual(dev.preview_count, 4)
         self.assertEqual(len(dev.requests), 1 + 4)
         self.assertTrue(dev.closed)
@@ -342,8 +342,8 @@ class FakeDevicePreviewTests(unittest.TestCase):
             result = preview.run_preview(doc, "standard", reply_timeout=0.01, probe_timeout=0.05)
         self.assertEqual(result["status"], "failed", result)
         self.assertEqual(result["batches"], {"total": 14, "attempted": 1, "applied": 0})
-        self.assertIn("无设备应答", result["error"])
-        self.assertIn("部分参数", result["error"])
+        self.assertIn("received no device reply", result["error"])
+        self.assertIn("parameters may already be applied", result["error"])
         self.assertTrue(dev.closed)
 
     def test_connection_failures_are_structured(self):
@@ -351,24 +351,24 @@ class FakeDevicePreviewTests(unittest.TestCase):
         with patch.object(cfg, "find_speaker_ports", lambda: []):
             result = preview.run_preview(doc, "standard")
         self.assertEqual(result["status"], "failed")
-        self.assertIn("未发现普通模式音箱串口", result["error"])
+        self.assertIn("No normal-mode speaker serial port found", result["error"])
 
         with patch.object(cfg, "find_speaker_ports", lambda: ["COM3", "COM4"]):
             result = preview.run_preview(doc, "standard")
-        self.assertIn("发现多个音箱串口", result["error"])
+        self.assertIn("Multiple speaker serial ports found", result["error"])
 
         with patch.object(cfg, "find_speaker_ports", lambda: ["COM3"]), patch.object(
             cfg, "open_port", side_effect=PermissionError("Access is denied")
         ):
             result = preview.run_preview(doc, "standard")
-        self.assertIn("串口被占用或权限不足", result["error"])
+        self.assertIn("Serial port is busy or access is denied", result["error"])
 
         dev = FakeSerialDevice(silent=True)
         p_open, p_ports = patched_device(dev)
         with p_open, p_ports:
             result = preview.run_preview(doc, "standard", reply_timeout=0.01, probe_timeout=0.01)
         self.assertEqual(result["status"], "failed")
-        self.assertIn("未收到设备基础信息", result["error"])
+        self.assertIn("no basic device information was received", result["error"])
         self.assertTrue(dev.closed)
 
     def test_worker_dispatches_preview_without_hardware(self):
@@ -376,7 +376,7 @@ class FakeDevicePreviewTests(unittest.TestCase):
         with patch.object(cfg, "find_speaker_ports", lambda: []):
             result = worker.dispatch({"op": "preview", "payload": {"document": doc, "mode": "standard"}})
         self.assertEqual(result["status"], "failed")
-        self.assertIn("未发现普通模式音箱串口", result["error"])
+        self.assertIn("No normal-mode speaker serial port found", result["error"])
         with self.assertRaisesRegex(ValueError, "unsupported mode"):
             worker.dispatch({"op": "preview", "payload": {"document": doc, "mode": "nope"}})
 

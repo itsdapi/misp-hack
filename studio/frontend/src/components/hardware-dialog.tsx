@@ -18,6 +18,7 @@ import { useI18n } from "@/i18n"
 import { isTauriRuntime } from "@/lib/backend/tauri"
 import { diffDocuments, totalChangeRows } from "@/lib/diff"
 import { useHardwareActions } from "@/hooks/use-hardware-actions"
+import { useStudioTasks } from "@/hooks/use-studio-tasks"
 import { useStudioStore } from "@/store/studio"
 
 type TFunction = ReturnType<typeof useI18n>["t"]
@@ -54,6 +55,7 @@ export function HardwareDialog() {
   const setHardwareTask = useStudioStore((state) => state.setHardwareTask)
   const setSoundFlashBuild = useStudioStore((state) => state.setSoundFlashBuild)
   const actions = useHardwareActions()
+  const submitting = useStudioTasks((state) => Boolean(mode === "extract" ? state.extract : state.confirmFlash))
   const logRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const [errorDismissed, setErrorDismissed] = useState(false)
@@ -63,7 +65,7 @@ export function HardwareDialog() {
   const taskKind = task?.kind ?? null
   const activeTask = task && taskKind === kind ? task : null
   const showFlashProgress = mode === "flash" && activeTask !== null
-  const running = isRunning(activeTask?.stage)
+  const running = isRunning(activeTask?.stage) || submitting
   const desktop = isTauriRuntime()
 
   const summary = useMemo(() => {
@@ -140,8 +142,14 @@ export function HardwareDialog() {
         </DialogHeader>
         <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col items-center gap-2.5 overflow-y-auto px-5 pb-3">
           <SpeakerConnectionIllustration />
-          <ConnectionStepsStepper />
-          <MaintenanceDeviceCheck key={mode} checkOnOpen={isExtract} disabled={running} />
+          {isExtract ? (
+            <ConnectionStepsStepper />
+          ) : (
+            <p className="max-w-[460px] text-center text-xs leading-relaxed text-muted-foreground">
+              {t("hw.dialog.flashConnection")}
+            </p>
+          )}
+          <MaintenanceDeviceCheck key={mode} checkOnOpen={isExtract} forFlash={!isExtract} disabled={running} />
 
           {!isExtract ? (
             <div className="w-full rounded-lg border border-border/80 bg-card/60 px-3 py-2.5 text-left text-[11px]">
@@ -231,11 +239,13 @@ export function HardwareDialog() {
             </div>
           ) : null}
 
-          <p className="max-w-[460px] text-center text-[10px] leading-relaxed text-muted-foreground/80">
-            {t("hw.dialog.toolbarDetectNotice")}
-          </p>
+          {isExtract ? (
+            <p className="max-w-[460px] text-center text-[10px] leading-relaxed text-muted-foreground/80">
+              {t("hw.dialog.toolbarDetectNotice")}
+            </p>
+          ) : null}
           <p className="text-center text-[10.5px] leading-relaxed text-muted-foreground">
-            {t("hw.dialog.uacNotice")}
+            {t(isExtract ? "hw.dialog.uacNotice" : "hw.dialog.flashUacNotice")}
           </p>
         </div>
         <DialogFooter className="shrink-0 items-center justify-between border-t border-border px-5 py-3 sm:flex-row">
@@ -252,6 +262,7 @@ export function HardwareDialog() {
               type="button"
               size="sm"
               disabled={primaryDisabled}
+              loading={running}
               onClick={onPrimary}
               title={
                 !desktop

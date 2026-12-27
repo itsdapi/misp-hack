@@ -99,6 +99,9 @@ export async function chooseDirectory(options: DirectoryDialogOptions): Promise<
     return { cancelled: false, error: t("backend.directoryDialogOnly") }
   }
   try {
+    const { invoke } = await import("@tauri-apps/api/core")
+    const acceptanceDirectory = await invoke<string | null>("hardware_e2e_extract_directory")
+    if (acceptanceDirectory) return { cancelled: false, path: acceptanceDirectory }
     const { open } = await import("@tauri-apps/plugin-dialog")
     const selected = await open({
       title: options.title,

@@ -6,8 +6,8 @@ Used for the acoustic EQ sweep measurements. Requires numpy + sounddevice
 the playback volume can be raised safely step by step.
 
 Default devices on this machine:
-  input : Windows WDM-KS "线路 (Rubix24)" (mono, 48 kHz)
-  output: MME "耳机 (2- Xiaomi Sound Party)" (stereo, 48 kHz)
+  input : Windows WDM-KS "Line (Rubix24)" (mono, 48 kHz)
+  output: MME "Headphones (2- Xiaomi Sound Party)" (stereo, 48 kHz)
 
 The MME/WASAPI input endpoints did not deliver callbacks with PortAudio here,
 while the WDM-KS endpoint did, so input defaults to WDM-KS.

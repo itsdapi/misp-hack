@@ -71,6 +71,7 @@ Write-Host "Tauri externalBin sidecar: $sidecar"
   --workpath (Join-Path $work 'hardware-helper/build') `
   --specpath (Join-Path $work 'hardware-helper') `
   --paths $root `
+  --paths (Join-Path $root 'jl-misctools/firmware') `
   --paths (Join-Path $root 'jl-uboot-tool') `
   --paths (Join-Path $root 'tools/_vendored') `
   --hidden-import tools.windows_uboot `
@@ -82,6 +83,7 @@ Write-Host "Tauri externalBin sidecar: $sidecar"
   --hidden-import scsiio.common `
   --hidden-import scsiio.win32port `
   --hidden-import jltech.uboot `
+  --hidden-import jltech.chipkeybin `
   --hidden-import jltech.cipher `
   --hidden-import jltech.crc `
   --hidden-import jltech.utils `

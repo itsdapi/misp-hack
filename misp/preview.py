@@ -177,8 +177,8 @@ def _classify_open_error(error: BaseException) -> str:
     if isinstance(error, PermissionError) or any(
         token in lower for token in ("access is denied", "permission", "busy", "in use")
     ):
-        return f"串口被占用或权限不足：{text}"
-    return f"无法打开串口：{text}"
+        return f"Serial port is busy or access is denied: {text}"
+    return f"Failed to open serial port: {text}"
 
 
 def _device_summary(info: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -216,23 +216,23 @@ def run_preview(
     }
     if not records:
         base_result["status"] = "noop"
-        base_result["error"] = "当前 Document 没有可实时写入的配置。"
+        base_result["error"] = "The current Document has no configurations that can be written live."
         return base_result
 
     finder = port_finder or cfg.find_speaker_ports
     try:
         ports = list(finder())
     except SystemExit as error:
-        base_result["error"] = str(error.code) if error.code else "USB 串口发现不可用（需要 pyserial）。"
+        base_result["error"] = str(error.code) if error.code else "USB serial port discovery is unavailable (pyserial is required)."
         return base_result
     except Exception as error:
-        base_result["error"] = f"USB 串口发现失败：{error}"
+        base_result["error"] = f"USB serial port discovery failed: {error}"
         return base_result
     if not ports:
-        base_result["error"] = "未发现普通模式音箱串口 3654:4655，请开机并用数据线连接音箱。"
+        base_result["error"] = "No normal-mode speaker serial port found (3654:4655); power on the speaker and connect it with a USB data cable."
         return base_result
     if len(ports) > 1:
-        base_result["error"] = f"发现多个音箱串口（{'、'.join(ports)}），请只保留一个连接后重试。"
+        base_result["error"] = f"Multiple speaker serial ports found ({', '.join(ports)}); keep only one connection and retry."
         return base_result
 
     session = _SerialSession(ports[0])
@@ -251,7 +251,7 @@ def run_preview(
             if info:
                 break
         if not info:
-            base_result["error"] = "串口已打开但未收到设备基础信息；请确认音箱处于普通模式后重试。"
+            base_result["error"] = "Serial port opened but no basic device information was received; make sure the speaker is in normal mode and retry."
             return base_result
         base_result["device"] = _device_summary(info)
         merge_supported = bool(int(info.get("support_node_merge") or 0) & EFF_NODE_MERGE_UPDATE)
@@ -270,8 +270,8 @@ def run_preview(
             if not replies:
                 base_result["status"] = "partial" if base_result["batches"]["applied"] > 0 else "failed"
                 base_result["error"] = (
-                    f"第 {batch_index + 1}/{len(batches)} 批（{len(batch['records'])} 条记录）无设备应答；"
-                    "可能已有部分参数生效，请重新提交完整 Preview。"
+                    f"Batch {batch_index + 1}/{len(batches)} ({len(batch['records'])} records) received no device reply; "
+                    "some parameters may already be applied. Submit the full Preview again."
                 )
                 return base_result
             tags = [_reply_tag(payload) for _ch, _sq, payload in replies]
@@ -279,15 +279,15 @@ def run_preview(
                 rejected = next(tag for tag in tags if tag.startswith("ER"))
                 base_result["status"] = "partial" if base_result["batches"]["applied"] > 0 else "failed"
                 base_result["error"] = (
-                    f"第 {batch_index + 1}/{len(batches)} 批被设备拒绝（{rejected}）；"
-                    "可能已有部分参数生效，请重新提交完整 Preview。"
+                    f"Batch {batch_index + 1}/{len(batches)} was rejected by the device ({rejected}); "
+                    "some parameters may already be applied. Submit the full Preview again."
                 )
                 return base_result
             if not any(tag.startswith("OK") for tag in tags):
                 base_result["status"] = "partial" if base_result["batches"]["applied"] > 0 else "failed"
                 base_result["error"] = (
-                    f"第 {batch_index + 1}/{len(batches)} 批收到无法识别的回复；"
-                    "可能已有部分参数生效，请重新提交完整 Preview。"
+                    f"Batch {batch_index + 1}/{len(batches)} received an unrecognized reply; "
+                    "some parameters may already be applied. Submit the full Preview again."
                 )
                 return base_result
             base_result["batches"]["applied"] += 1
@@ -298,15 +298,15 @@ def run_preview(
             "applied" if base_result["batches"]["applied"] == len(batches) else "partial"
         )
         if base_result["status"] == "partial":
-            base_result["error"] = "部分批次未确认，请重新提交完整 Preview。"
+            base_result["error"] = "Some batches were not acknowledged; submit the full Preview again."
         return base_result
     except Exception as error:
         applied = base_result["batches"]["applied"]
         attempted = base_result["batches"]["attempted"]
         base_result["status"] = "partial" if applied > 0 else "failed"
-        message = f"Preview 串口通信失败：{error}"
+        message = f"Preview serial communication failed: {error}"
         if attempted > applied:
-            message += " 可能已有部分参数生效，请重新提交完整 Preview。"
+            message += " Some parameters may already be applied; submit the full Preview again."
         base_result["error"] = message
         return base_result
     finally:

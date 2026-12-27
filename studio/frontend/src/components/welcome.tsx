@@ -8,6 +8,8 @@ import {
 } from "lucide-react"
 
 import { useProjectActions } from "@/hooks/use-project-actions"
+import { useStudioTasks } from "@/hooks/use-studio-tasks"
+import { LoadingIcon } from "@/components/ui/button"
 import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { useStudioStore } from "@/store/studio"
@@ -96,14 +98,18 @@ interface EntryCardProps {
   icon: ComponentType<{ className?: string }>
   title: string
   recommended?: boolean
+  loading?: boolean
+  disabled?: boolean
   onClick: () => void
 }
 
-function EntryCard({ icon: Icon, title, recommended, onClick }: EntryCardProps) {
+function EntryCard({ icon: Icon, title, recommended, loading, disabled, onClick }: EntryCardProps) {
   const { t } = useI18n()
   return (
     <button
       type="button"
+      disabled={disabled || loading}
+      aria-busy={loading}
       onClick={onClick}
       className={cn(
         "group welcome-card flex min-h-[148px] w-full flex-col items-start gap-2.5 border bg-[#111313] p-4 text-left transition-colors outline-none",
@@ -122,7 +128,7 @@ function EntryCard({ icon: Icon, title, recommended, onClick }: EntryCardProps) 
               : "border-border bg-secondary text-foreground/85 group-hover:text-primary"
           )}
         >
-          <Icon className="size-4.5" />
+          {loading ? <LoadingIcon className="size-4.5" /> : <Icon className="size-4.5" />}
         </span>
       </div>
       <div className="flex flex-col gap-1">
@@ -134,8 +140,8 @@ function EntryCard({ icon: Icon, title, recommended, onClick }: EntryCardProps) 
           recommended ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
         )}
       >
-        {t("welcome.enter")}
-        <ArrowRightIcon className="size-3 transition-transform group-hover:translate-x-0.5" />
+        {t(loading ? "ui.loading" : "welcome.enter")}
+        {!loading && <ArrowRightIcon className="size-3 transition-transform group-hover:translate-x-0.5" />}
       </span>
     </button>
   )
@@ -145,6 +151,8 @@ export function Welcome() {
   const { t } = useI18n()
   const actions = useProjectActions()
   const openHardwareDialog = useStudioStore((state) => state.openHardwareDialog)
+  const importing = useStudioTasks((state) => Boolean(state.importFirmware))
+  const opening = useStudioTasks((state) => Boolean(state.openProject))
 
   return (
     <div className="welcome-surface studio-scroll relative min-h-0 flex-1 overflow-y-auto">
@@ -178,11 +186,15 @@ export function Welcome() {
           <EntryCard
             icon={FileUpIcon}
             title={t("welcome.importFirmware")}
+            loading={importing}
+            disabled={opening}
             onClick={() => void actions.importFirmware()}
           />
           <EntryCard
             icon={FileJsonIcon}
             title={t("welcome.openStudioConfig")}
+            loading={opening}
+            disabled={importing}
             onClick={() => actions.openJsonPicker()}
           />
           <EntryCard

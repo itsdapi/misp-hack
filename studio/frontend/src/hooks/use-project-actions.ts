@@ -12,6 +12,7 @@ import { isTauriRuntime } from "@/lib/backend/tauri"
 import type { PreviewResponse, StudioDocument, UnsavedIntent } from "@/lib/types"
 import { parseDocumentText, validateDocument } from "@/lib/validate"
 import { ensureInitialSnapshotSeed } from "@/hooks/use-snapshot-actions"
+import { runStudioTask, useStudioTasks } from "@/hooks/use-studio-tasks"
 import { selectIsDirty, useStudioStore } from "@/store/studio"
 
 let pendingProceed: (() => unknown) | null = null
@@ -108,7 +109,7 @@ export function useProjectActions() {
     }
 
     const openJsonFile = async (file: File) => {
-      runGuarded({ type: "open-project", label: file.name }, async () => {
+      runGuarded({ type: "open-project", label: file.name }, () => runStudioTask("openProject", async () => {
         useStudioStore.getState().setTask({ key: "project.task.readingFile", params: { name: file.name } })
         useStudioStore.getState().clearError()
         try {
@@ -117,10 +118,10 @@ export function useProjectActions() {
         } catch (error) {
           reportError(t("project.error.readFile"), error instanceof Error ? error.message : String(error))
         }
-      })
+      }))
     }
 
-    const openProjectPath = async (path: string): Promise<boolean> => {
+    const readProject = async (path: string): Promise<boolean> => {
       const store = useStudioStore.getState()
       store.setTask({ key: "project.task.readingFile", params: { name: baseName(path) } })
       store.clearError()
@@ -147,6 +148,9 @@ export function useProjectActions() {
       return true
     }
 
+    const openProjectPath = async (path: string) =>
+      (await runStudioTask("openProject", () => readProject(path))) ?? false
+
     const openProjectPathGuarded = (path: string) => {
       runGuarded({ type: "open-project", label: baseName(path) }, () => openProjectPath(path))
     }
@@ -167,7 +171,7 @@ export function useProjectActions() {
 
     const openJsonPicker = () => {
       runGuarded({ type: "open-project" }, () => {
-        if (isTauriRuntime()) void openProjectDialog()
+        if (isTauriRuntime()) return openProjectDialog()
         else triggerJsonPicker()
       })
     }
@@ -198,7 +202,7 @@ export function useProjectActions() {
       unsupportedFileToast()
     }
 
-    const importFirmwarePath = async (path: string) => {
+    const readFirmware = async (path: string) => {
       const store = useStudioStore.getState()
       store.setTask({ key: "project.task.parsing", params: { name: baseName(path) } })
       store.clearError()
@@ -245,6 +249,8 @@ export function useProjectActions() {
       })
       return true
     }
+
+    const importFirmwarePath = (path: string) => runStudioTask("importFirmware", () => readFirmware(path))
 
     const importFirmwarePathGuarded = (path: string) => {
       runGuarded({ type: "import-firmware" }, () => importFirmwarePath(path))
@@ -323,7 +329,7 @@ export function useProjectActions() {
       return true
     }
 
-    const saveProjectAs = async (): Promise<boolean> => {
+    const pickSaveProject = async (): Promise<boolean> => {
       const doc = validateForSave()
       if (!doc) return false
       const backend = getBackend()
@@ -343,18 +349,25 @@ export function useProjectActions() {
       return writeProject(path, doc)
     }
 
-    const saveProject = async (): Promise<boolean> => {
+    const saveCurrentProject = async (): Promise<boolean> => {
       const state = useStudioStore.getState()
       const doc = validateForSave()
       if (!doc) return false
       const backend = getBackend()
       if (backend.runtime === "browser") return exportBrowserJson(doc)
       const path = state.projectPath
-      if (!path) return saveProjectAs()
+      if (!path) return pickSaveProject()
       return writeProject(path, doc)
     }
 
+    const saveProject = async (): Promise<boolean> =>
+      (await runStudioTask("saveProject", saveCurrentProject, "save")) ?? false
+
+    const saveProjectAs = async (): Promise<boolean> =>
+      (await runStudioTask("saveProject", pickSaveProject, "saveAs")) ?? false
+
     const buildFirmwareCopy = async () => {
+      if (useStudioTasks.getState().buildCopy) return
       const state = useStudioStore.getState()
       const doc = state.document
       if (!doc) return
@@ -385,22 +398,24 @@ export function useProjectActions() {
         reportError(t("project.error.chooseSaveLocation"), picked.error)
         return
       }
-      useStudioStore.getState().setTask({ key: "project.task.buildingCopy" })
-      useStudioStore.getState().clearError()
-      const response = await getBackend().request<unknown>("save_stream", {
-        path: state.sourcePath,
-        output: picked.path,
-        document: check.document,
-      })
-      if (!response.ok) {
-        reportError(t("project.error.buildCopy"), response.error ?? t("project.error.unknownCore"))
-        return
-      }
-      const after = useStudioStore.getState()
-      after.clearError()
-      after.setTask({ key: "project.copyReady" })
-      toast.success(t("project.copyBuilt"), {
-        description: t("project.copyBuiltDesc"),
+      await runStudioTask("buildCopy", async () => {
+        useStudioStore.getState().setTask({ key: "project.task.buildingCopy" })
+        useStudioStore.getState().clearError()
+        const response = await getBackend().request<unknown>("save_stream", {
+          path: state.sourcePath,
+          output: picked.path,
+          document: check.document,
+        })
+        if (!response.ok) {
+          reportError(t("project.error.buildCopy"), response.error ?? t("project.error.unknownCore"))
+          return
+        }
+        const after = useStudioStore.getState()
+        after.clearError()
+        after.setTask({ key: "project.copyReady" })
+        toast.success(t("project.copyBuilt"), {
+          description: t("project.copyBuiltDesc"),
+        })
       })
     }
 

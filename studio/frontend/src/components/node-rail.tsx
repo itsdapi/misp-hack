@@ -123,7 +123,7 @@ export function NodeRail({ diffs }: { diffs: NodeDiff[] }) {
     <aside style={{ width: collapsed ? 46 : railWidth }} className="flex shrink-0 flex-col border-r border-border bg-[#0e1010]">
       <div className="flex h-[42px] shrink-0 items-center justify-between border-b border-border/70 px-2">
         {!collapsed ? <span className="text-[9px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">{t("rail.nodes")}</span> : null}
-        <button type="button" aria-label={collapsed ? `${t("rail.nodes")} — 展开` : `${t("rail.nodes")} — 折叠`} title={collapsed ? "展开处理链" : "折叠处理链"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} className="ml-auto rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground">{collapsed ? <ChevronsRightIcon className="size-3.5" /> : <ChevronsLeftIcon className="size-3.5" />}</button>
+        <button type="button" aria-label={collapsed ? t("rail.expandChain") : t("rail.collapseChain")} title={collapsed ? t("rail.expandChain") : t("rail.collapseChain")} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} className="ml-auto rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground">{collapsed ? <ChevronsRightIcon className="size-3.5" /> : <ChevronsLeftIcon className="size-3.5" />}</button>
       </div>
 
       <div className={cn("studio-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto", collapsed ? "p-1" : "p-1.5")}>

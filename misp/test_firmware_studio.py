@@ -56,7 +56,7 @@ class FirmwareBuildTests(unittest.TestCase):
 
 
 class FakeHardwareTests(unittest.TestCase):
-    def test_dump_reopens_uboot_after_transient_inquiry_error(self):
+    def test_uboot_reopens_after_transient_ram_upload_error(self):
         opened = []
         closed = []
         readiness_error = OSError("disk is not ready")
@@ -71,24 +71,42 @@ class FakeHardwareTests(unittest.TestCase):
                 closed.append(path)
 
         with (
-            patch.object(windows_uboot, "verify_inquiry", side_effect=[readiness_error, None]) as inquiry,
+            patch.object(windows_uboot, "verify_inquiry") as inquiry,
+            patch.object(windows_uboot, "_upload_loader", side_effect=[readiness_error, ("rom", 0)]),
+            patch.object(windows_uboot, "_activate_loader", return_value=("loader", 512)) as activate,
             patch.object(windows_uboot.time, "sleep"),
         ):
-            with windows_uboot.open_dump_device("old-path", lambda: ["ready-path"], open_device) as device:
-                self.assertEqual(device, "ready-path")
+            with windows_uboot.open_uboot_loader("old-path", lambda: ["ready-path"], open_device) as loader:
+                self.assertEqual(loader, ("loader", 512))
                 self.assertEqual(closed, ["old-path"])
             self.assertEqual(inquiry.call_count, 2)
+            activate.assert_called_once_with("ready-path", "rom", 0)
         self.assertEqual(opened, ["old-path", "ready-path"])
         self.assertEqual(closed, opened)
 
-    def test_dump_does_not_retry_an_unexpected_identity(self):
+    def test_uboot_does_not_retry_an_unexpected_identity(self):
         with (
             patch.object(windows_uboot, "verify_inquiry", side_effect=RuntimeError("Unexpected SCSI INQUIRY")) as inquiry,
             patch.object(windows_uboot.time, "sleep") as sleep,
         ):
             with self.assertRaisesRegex(RuntimeError, "Unexpected SCSI INQUIRY"):
-                with windows_uboot.open_dump_device("path", lambda: ["path"], lambda path: nullcontext(path)):
+                with windows_uboot.open_uboot_loader("path", lambda: ["path"], nullcontext):
                     self.fail("unexpected device must never reach the dump")
+            inquiry.assert_called_once()
+            sleep.assert_not_called()
+
+    def test_uboot_does_not_reopen_after_activation_starts(self):
+        error = OSError("connection dropped during activation")
+        error.winerror = 31
+        with (
+            patch.object(windows_uboot, "verify_inquiry") as inquiry,
+            patch.object(windows_uboot, "_upload_loader", return_value=("rom", 0)),
+            patch.object(windows_uboot, "_activate_loader", side_effect=error),
+            patch.object(windows_uboot.time, "sleep") as sleep,
+        ):
+            with self.assertRaisesRegex(OSError, "dropped during activation"):
+                with windows_uboot.open_uboot_loader("path", lambda: ["path"], nullcontext):
+                    self.fail("activation failed")
             inquiry.assert_called_once()
             sleep.assert_not_called()
 
@@ -212,7 +230,7 @@ class FakeHardwareTests(unittest.TestCase):
             # A mismatching readback file must fail verification.
             bad = captures / "readback-119000.bin"
             bad.write_bytes(bytes([bad.read_bytes()[0] ^ 1]) + bad.read_bytes()[1:])
-            with self.assertRaisesRegex(ValueError, "读回"):
+            with self.assertRaisesRegex(ValueError, "readback"):
                 hardware_jobs.flash_finish(str(job_path))
 
     def test_flash_prepare_rejects_changed_artifact_hashes(self):
@@ -224,7 +242,7 @@ class FakeHardwareTests(unittest.TestCase):
                     cfg = doc["configs"][node["config"]["standard"]]["value"]
                     cfg["global_gain"] = float(cfg["global_gain"]) + 1.0
             built = firmware.build_flash(loaded["baseline"]["path"], doc, temp)
-            with self.assertRaisesRegex(ValueError, "发生变化"):
+            with self.assertRaisesRegex(ValueError, "changed"):
                 hardware_jobs.flash_prepare(
                     built["artifactDir"], built["planPath"], "0" * 64,
                     built["baseline"]["sha256"], built["target"]["sha256"],

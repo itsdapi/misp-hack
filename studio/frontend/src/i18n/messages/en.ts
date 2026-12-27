@@ -6,6 +6,7 @@ export const en: Record<MessageKey, string> = {
   "app.dropDescription": ".json Studio projects open against a read-only snapshot baseline.",
   "ui.close": "Close",
   "ui.cancel": "Cancel",
+  "ui.loading": "Working…",
 
   // Language switcher
   "language.label": "Language",
@@ -253,7 +254,8 @@ export const en: Record<MessageKey, string> = {
   "hw.check.connected": "Device connected",
   "hw.check.failed": "No device detected",
   "hw.dialog.errorDetails": "View error details",
-  "hw.check.hint": "Power off and plug in USB, then check again",
+  "hw.check.hint": "Connect the speaker with a USB data cable, then run the connection check",
+  "hw.check.flashTroubleshooting": "Connect the speaker directly with a USB data cable. Make sure it is firmly connected, then select “Check again”. If Windows sees the speaker but Studio does not, view the error details.",
   "hw.check.stateUboot": "UBOOT interface detected",
   "hw.check.stateNormal": "Normal-mode speaker shared ({busid})",
   "hw.check.recheck": "Check again",
@@ -299,6 +301,7 @@ export const en: Record<MessageKey, string> = {
   "hw.dialog.confirmFlash": "Confirm flash",
   "hw.dialog.title.extract": "Extract firmware from speaker",
   "hw.dialog.title.flash": "Flash configuration",
+  "hw.dialog.flashConnection": "You can flash with the speaker on or off. If the USB cable is already connected, leave it plugged in. Keep it connected and avoid pressing the speaker’s power button while flashing.",
   "hw.dialog.toolbarDetectNotice":
     "The toolbar “Check” only checks the live-tuning serial port while powered on; it is not this power-off maintenance flow. Do not run both at once.",
   "hw.dialog.flashBuildVerified": "Flash artifacts built and verified",
@@ -315,6 +318,7 @@ export const en: Record<MessageKey, string> = {
   "hw.dialog.waitingForOutput": "Waiting for task output…",
   "hw.dialog.uacNotice":
     "Admin rights (UAC) are requested when flashing or extracting; keep the USB connection stable and do not press the power button or unplug the cable.",
+  "hw.dialog.flashUacNotice": "Windows requests administrator approval (UAC) after you confirm flashing.",
   "hw.dialog.runningButton": "Operation in progress…",
   "hw.dialog.primaryTitleDesktop": "Hardware extraction and flashing require MISP Studio desktop",
   "hw.dialog.primaryTitleRunning": "Wait for the current hardware task to finish",
@@ -322,7 +326,7 @@ export const en: Record<MessageKey, string> = {
   "hw.dialog.primaryTitleNoBuild": "No verified flash artifacts",
   "hw.dialog.primaryTitleFlash":
     "Admin rights are requested and the speaker written only after user confirmation",
-  "hw.illustration.title": "Speaker powered off with a USB-C cable connected straight into the center of the long edge",
+  "hw.illustration.title": "USB-C data cable connected at the center of the speaker’s long edge",
   "hw.flashScope.title": "Flash scope: only the relevant sound sectors (6 fixed 4K sectors) are written; other sectors are unsupported",
   "hw.flashScope.changed": "These {count} fixed sound sectors ({offsets}) are written this time. Each is erased, fully written and read back as a full 4 KiB sector, so sound parameters match the target exactly with no leftover from prior versions.",
   "hw.flashScope.unsupported": "Every other sector (tones, other resources, code, bootloader, speaker settings VM, etc.) is never written and is not supported in this version.",
@@ -360,6 +364,8 @@ export const en: Record<MessageKey, string> = {
   "rail.nodes": "Nodes",
   "rail.noEditable": "This Document has no editable parameter nodes.",
   "rail.readOnlyNodes": "Read-only nodes · {count}",
+  "rail.expandChain": "Expand node chain",
+  "rail.collapseChain": "Collapse node chain",
 
   // Preview dialog
   "preview.status.sending": "Sending",

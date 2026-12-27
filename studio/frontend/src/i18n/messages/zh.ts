@@ -4,6 +4,7 @@ export const zh = {
   "app.dropDescription": ".json Studio 配置将作为只读快照基准打开",
   "ui.close": "关闭",
   "ui.cancel": "取消",
+  "ui.loading": "处理中…",
 
   // Language switcher
   "language.label": "语言",
@@ -239,7 +240,8 @@ export const zh = {
   "hw.check.connected": "设备已连接",
   "hw.check.failed": "未检测到设备",
   "hw.dialog.errorDetails": "查看错误详情",
-  "hw.check.hint": "关机插好 USB 后，点击右侧按钮重新检测",
+  "hw.check.hint": "用 USB 数据线连接音箱后，点击检测按钮",
+  "hw.check.flashTroubleshooting": "请确认使用 USB 数据线直连电脑。检查插头是否插紧，然后点「重新检测」。如果 Windows 已识别音箱但 Studio 仍找不到，请查看错误详情。",
   "hw.check.stateUboot": "已识别 UBOOT 接口",
   "hw.check.stateNormal": "已共享普通模式音箱（{busid}）",
   "hw.check.recheck": "重新检测",
@@ -282,6 +284,7 @@ export const zh = {
   "hw.dialog.confirmFlash": "确认刷入",
   "hw.dialog.title.extract": "从音箱提取固件",
   "hw.dialog.title.flash": "刷入配置",
+  "hw.dialog.flashConnection": "音箱开机或关机均可刷入。USB 已连接就不用拔插。刷入期间请保持连接，不要按音箱电源键。",
   "hw.dialog.toolbarDetectNotice": "工具栏「检测」只检查开机后的实时调音串口，不代表此关机维护流程；两者不要同时操作。",
   "hw.dialog.flashBuildVerified": "刷入产物已构建并通过验证",
   "hw.dialog.exactHash": "精确绑定哈希",
@@ -296,13 +299,14 @@ export const zh = {
   "hw.dialog.waitingForOutput": "等待任务输出…",
   "hw.dialog.uacNotice":
     "执行刷入或提取时会弹出管理员权限（UAC）请求；请保持 USB 连接稳定，不要按电源键或拔线。",
+  "hw.dialog.flashUacNotice": "确认刷入后，Windows 会请求管理员授权（UAC）。",
   "hw.dialog.runningButton": "操作进行中…",
   "hw.dialog.primaryTitleDesktop": "硬件提取与刷入需要在 MISP Studio 桌面端中运行",
   "hw.dialog.primaryTitleRunning": "请等待当前硬件任务完成",
   "hw.dialog.primaryTitleExtract": "选择保存位置并请求管理员权限后提取固件",
   "hw.dialog.primaryTitleNoBuild": "缺少已验证的刷入产物",
   "hw.dialog.primaryTitleFlash": "用户确认后才请求管理员权限并写入音箱",
-  "hw.illustration.title": "音箱关机，USB-C 线从机身长边中央直连",
+  "hw.illustration.title": "USB-C 数据线连接在音箱机身长边中央",
   "hw.flashScope.title": "刷入范围：当前只刷入相关音效扇区（固定 6 个 4K 扇区），其他扇区暂不支持刷入",
   "hw.flashScope.changed": "本次将写入这 {count} 个固定音效扇区（{offsets}）；每个扇区按完整 4 KiB 擦除、写满并读回校验，刷后音效参数与目标完全一致（不残留上一版）。",
   "hw.flashScope.unsupported": "除上述 6 个扇区外的所有其他扇区（提示音、其他资源、代码区、bootloader、音箱设置区 VM 等）均不写入，当前版本不支持刷入。",
@@ -340,6 +344,8 @@ export const zh = {
   "rail.nodes": "节点",
   "rail.noEditable": "此 Document 没有可编辑的参数节点。",
   "rail.readOnlyNodes": "只读节点 · {count}",
+  "rail.expandChain": "展开处理链",
+  "rail.collapseChain": "折叠处理链",
 
   // Preview dialog
   "preview.status.sending": "提交中",

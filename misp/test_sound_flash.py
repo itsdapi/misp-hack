@@ -394,7 +394,7 @@ class SoundFlashJobIntegrationTests(unittest.TestCase):
             # 1. Live helper lock blocks prepare even with valid target.
             with patch.object(sound_flash, "has_running_sound_flash_helper", return_value=4321):
                 with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True}):
-                    with self.assertRaisesRegex(ValueError, "仍在运行"):
+                    with self.assertRaisesRegex(ValueError, "still running"):
                         hardware_jobs.sound_flash_prepare(
                             str(target_path), built["targetSha256"], built["baselinePath"], doc, work_root_dir=temp / "jobs"
                         )
@@ -403,7 +403,7 @@ class SoundFlashJobIntegrationTests(unittest.TestCase):
             jobs_dir = temp / "jobs"
             before_jobs = list(jobs_dir.iterdir()) if jobs_dir.exists() else []
             with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True}):
-                with self.assertRaisesRegex(ValueError, "哈希不符"):
+                with self.assertRaisesRegex(ValueError, "hash mismatch"):
                     hardware_jobs.sound_flash_prepare(
                         str(target_path), "0" * 64, built["baselinePath"], doc, work_root_dir=temp / "jobs"
                     )
