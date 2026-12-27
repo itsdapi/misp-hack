@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { CheckCircle2Icon, LoaderCircleIcon, ShieldAlertIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { TooltipHint } from "@/components/ui/tooltip"
 import {
   Dialog,
   DialogClose,
@@ -201,9 +202,11 @@ export function HardwareDialog() {
                   {stageLabel(t, activeTask.stage)}
                 </span>
                 {activeTask.jobPath ? (
-                  <span className="max-w-[260px] truncate font-mono text-[9.5px] text-muted-foreground" title={activeTask.jobPath}>
-                    {activeTask.jobPath}
-                  </span>
+                  <TooltipHint content={activeTask.jobPath}>
+                    <span className="max-w-[260px] truncate font-mono text-[9.5px] text-muted-foreground">
+                      {activeTask.jobPath}
+                    </span>
+                  </TooltipHint>
                 ) : null}
               </div>
               {activeTask.message ? (
@@ -258,13 +261,8 @@ export function HardwareDialog() {
                 {running ? t("hw.dialog.runningButton") : finished || failed ? t("hw.dialog.close") : t("ui.cancel")}
               </Button>
             </DialogClose>
-            <Button
-              type="button"
-              size="sm"
-              disabled={primaryDisabled}
-              loading={running}
-              onClick={onPrimary}
-              title={
+            <TooltipHint
+              content={
                 !desktop
                   ? t("hw.dialog.primaryTitleDesktop")
                   : running
@@ -275,9 +273,18 @@ export function HardwareDialog() {
                         ? t("hw.dialog.primaryTitleNoBuild")
                         : t("hw.dialog.primaryTitleFlash")
               }
+              disabled={primaryDisabled}
             >
-              {primaryLabel}
-            </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={primaryDisabled}
+                loading={running}
+                onClick={onPrimary}
+              >
+                {primaryLabel}
+              </Button>
+            </TooltipHint>
           </div>
         </DialogFooter>
         <HardwareErrorDialog

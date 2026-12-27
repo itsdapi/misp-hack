@@ -66,7 +66,7 @@ export const VBASS_KEYS: VBassField[] = ["is_bypass", "ratio", "boost", "fc", "k
 
 export const VBASS_DEFAULTS: VBassConfig = {
   is_bypass: 1,
-  ratio: 35,
+  ratio: 5,
   boost: 0,
   fc: 50,
   keep_low_freq: 1,

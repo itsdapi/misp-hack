@@ -11,9 +11,40 @@ export const en: Record<MessageKey, string> = {
   // Language switcher
   "language.label": "Language",
   "settings.autoUsbRefresh": "Automatically refresh device status",
-  "settings.testErrorCopy": "Test error copying",
-  "settings.testErrorTitle": "Test error",
-  "settings.testErrorDescription": "This is a test message for verifying the clipboard.",
+  "settings.exportLogs": "Export logs",
+  "settings.exportLogsDialogTitle": "Save log archive",
+  "settings.exportLogsFilterName": "ZIP archive",
+  "settings.exportLogsSuccess": "Logs exported",
+  "settings.exportLogsSuccessDesc": "Saved to {path} ({count} files)",
+  "settings.exportLogsFailed": "Log export failed",
+  "settings.exportLogsDesktopOnly": "Exporting log archives is only available in the desktop app.",
+  "settings.eqBandLabel": "Show floating EQ band values",
+
+  // User guide
+  "userGuide.title": "Before You Start",
+  "userGuide.description": "Please read the following notes before using the editor for the first time. After you confirm, this dialog will not appear automatically again; you can reopen it from Settings.",
+  "userGuide.contentAria": "User guide document",
+  "userGuide.docTitle": "How to use",
+  "userGuide.riskTitle": "Risk notice",
+  "userGuide.riskBody":
+    "By using this software, you acknowledge that modifying firmware may brick your device, and the author accepts no responsibility for any damage. This software is still in testing and has only been tested by the author; PRs from anyone interested in contributing are welcome.\n\nMuch of this software was developed with the assistance of LLMs, and the author is not an embedded development expert. Please keep this in mind before using it.",
+  "userGuide.scopeTitle": "Supported features",
+  "userGuide.scopeBody":
+    "This version can only modify existing DSP nodes. Adding, removing, or changing node topology is not supported yet. Only some nodes are currently editable, such as EQ and VBASS nodes; other nodes are still under development.",
+  "userGuide.usageTitle": "How to use",
+  "userGuide.usageBody":
+    "1. Select the mode you want to adjust at the top, such as Standard or BASS.\n2. When you finish adjusting, click Preview to check your changes. Preview temporarily writes the current settings to device memory; you cannot switch device modes during preview, and the previous state is restored when preview ends.\n3. Once you are satisfied, click Flash to build the firmware and write it to the device.\n4. Reading and flashing firmware both require administrator permissions, so you will need to confirm once when prompted.\n5. Snapshots record each flashed firmware so you can continue from any snapshot later.\n\nNote: The device can be flashed whether it is on or off, but preview requires the device to be on. Preview does not power off the device; flashing will power it off, and after flashing completes you need to start the device manually.",
+  "userGuide.tuningTitle": "Tuning tips",
+  "userGuide.tuningBody":
+    "• For bass adjustments, start with EQ80Media.\n• For treble adjustments, start with EQ74Media.\n• Use the Preview button in the top-right corner to check your changes while tuning.\n• Hold Alt while adjusting a knob to increase precision.",
+  "userGuide.openSourceTitle": "Open source",
+  "userGuide.openSourceBody":
+    "This software is open source under the MIT License and is completely free. It is not affiliated with Xiaomi or any other company. You are welcome to review the source code yourself to verify that it is safe.",
+  "userGuide.reopenHint": "You can reopen this guide anytime from the Settings menu.",
+  "userGuide.feedbackHint":
+    "If you encounter any issues, click “Export logs” in Settings and send the logs to the author, or open an issue in the repository.",
+  "userGuide.confirm": "OK",
+  "userGuide.reopen": "User guide",
   "language.switch": "Switch language",
 
   // Mode / baseline labels
@@ -88,7 +119,15 @@ export const en: Record<MessageKey, string> = {
   "welcome.extractFirmware": "Extract firmware from speaker",
   "welcome.importFirmware": "Import local firmware",
   "welcome.openStudioConfig": "Open Studio project",
+  "welcome.startFromSnapshot": "Start from snapshot",
   "welcome.loadDemo": "Load demo",
+
+  // Start from snapshot dialog
+  "snapshotStart.title": "Start from snapshot",
+  "snapshotStart.description": "Choose a local firmware snapshot to start a workspace with its configuration and baseline.",
+  "snapshotStart.sortLabel": "Sort",
+  "snapshotStart.sortAsc": "Date · ascending",
+  "snapshotStart.sortDesc": "Date · descending",
 
   // Status bar
   "status.ready": "Ready",
@@ -156,6 +195,7 @@ export const en: Record<MessageKey, string> = {
     "Restore this node's parameters in all modes to the current baseline state. Local and undoable only; nothing is sent to or flashed on the speaker.",
   "eq.resetInitialInvalid":
     "Cannot reset to initial: configs referenced by this node are missing or do not match the baseline. Nothing was changed.",
+  "eq.resetInitialConfirm": "Reset",
   "eq.noVBassConfig": "This node has no virtual bass config available.",
   "eq.noEditableConfig": "This node has no editable config in the current mode.",
   "eq.modeConfigRef": "{mode} config reference",
@@ -356,6 +396,7 @@ export const en: Record<MessageKey, string> = {
   "mods.totalCount": "{count} changes",
   "mods.resetAllTitle": "Reset all configs to baseline (undoable; leaves project name unchanged)",
   "mods.resetAll": "Reset all to baseline",
+  "mods.resetAllConfirm": "Reset all",
 
   // Node rail
   "rail.modifiedRowsTitle": "{count} modified items",
@@ -710,7 +751,7 @@ export const en: Record<MessageKey, string> = {
   "history.bannerText": "Viewing snapshot \"{name}\" (read-only) · current workspace changes preserved",
   "history.backToWorkspace": "Back to workspace",
   "history.openList": "Snapshots",
-  "history.editThisVersion": "Edit this version",
+  "history.editThisVersion": "Overwrite current workspace",
   "history.overwriteTitle": "Overwrite current workspace?",
   "history.overwriteDesc": "The current workspace has changes not yet saved as a snapshot. Replace it with this version and continue editing? Cancel keeps your current workspace (Ctrl+Z also undoes a replacement).",
   "history.cancel": "Cancel",
@@ -733,11 +774,19 @@ export const en: Record<MessageKey, string> = {
   "snap.targetShaLabel": "Target hash",
   "snap.baselineShaLabel": "Baseline hash",
   "snap.selectHint": "Select an item to view (last row is pinned to workspace)",
-  "snap.editThisVersion": "Replace workspace with this version",
+  "snap.editThisVersion": "Overwrite current workspace",
   "snap.backToWorkspace": "View current workspace",
   "snap.deleteSnapshot": "Delete this snapshot",
   "snap.deleteConfirmTitle": "Delete local snapshot?",
   "snap.deleteConfirmDesc": "Deletes the snapshot files for \"{name}\" from this computer (does not affect what is already flashed on the speaker or other snapshots).",
+  "snap.clearSnapshots": "Clear snapshots",
+  "snap.clearAll": "Clear all",
+  "snap.clearConfirmTitle": "Clear all flash snapshots?",
+  "snap.clearConfirmDesc": "Deletes {count} local flash snapshots except the initial backup. The speaker's current contents are not affected. Snapshots currently in use are kept.",
+  "snap.clearConfirm": "Clear snapshots",
+  "snap.clearedToast": "Flash snapshots cleared",
+  "snap.clearedDesc": "Deleted {count} flash snapshots; the initial backup is kept.",
+  "snap.clearedDescSkipped": "Deleted {count} flash snapshots; kept {skipped} currently in use.",
   "snap.overwriteTitle": "Overwrite current workspace?",
   "snap.overwriteDesc": "The current workspace has changes not yet saved as a snapshot. Replace it with the selected version and continue editing? Cancel keeps your current workspace.",
   "snap.cancel": "Cancel",
@@ -748,6 +797,8 @@ export const en: Record<MessageKey, string> = {
   "snap.savedDesc": "Added to the local snapshot list (not flashed to the speaker)",
   "snap.replacedToast": "Workspace replaced with snapshot",
   "snap.replacedDesc": "You can edit now; press Ctrl+Z to undo this replacement.",
+  "snap.startedToast": "Workspace started from snapshot",
+  "snap.startedDesc": "You can keep editing, compare differences, or flash this snapshot.",
   "snap.browserOnly": "Browser preview does not read/write local snapshots; desktop can save and manage them.",
   "snap.actionFailed": "Snapshot operation failed",
   "snap.needBaseline": "A matching 2 MiB source firmware backup is required to build a target image offline.",

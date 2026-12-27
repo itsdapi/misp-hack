@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 
 import { HardwareConnectionControl } from "@/components/hardware-connection"
+import { TooltipHint } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 import { diffDocuments, totalChangeRows } from "@/lib/diff"
 import { modeLabel } from "@/lib/types"
@@ -50,26 +51,21 @@ export function StatusBar() {
 
   return (
     <footer className="flex h-[27px] shrink-0 items-center gap-2 border-t border-border bg-[#101212] px-3 text-[9px] text-muted-foreground">
-      <span className="min-w-0 max-w-[150px] truncate" title={doc.device.model}>{doc.device.model}</span>
-      <span className="hidden min-w-0 max-w-[280px] truncate border-l border-border pl-2 sm:inline" title={fileTitle}>
-        {fileLabel}
-      </span>
+      <TooltipHint content={doc.device.model}>
+        <span className="min-w-0 max-w-[150px] truncate">{doc.device.model}</span>
+      </TooltipHint>
+      <TooltipHint content={fileTitle}>
+        <span className="hidden min-w-0 max-w-[280px] truncate border-l border-border pl-2 sm:inline">
+          {fileLabel}
+        </span>
+      </TooltipHint>
       <span className="hidden shrink-0 border-l border-border pl-2 md:inline">{modeLabel(mode)}</span>
       <span className="shrink-0 border-l border-border pl-2 tabular-nums">
         {t("status.modifiedCount", { count: changeCount })}
       </span>
       {lastPreview ? (
-        <span
-          className={`hidden shrink-0 border-l border-border pl-2 md:inline ${
-            lastPreview.stale
-              ? "text-warning"
-              : lastPreview.status === "failed"
-                ? "text-destructive"
-                : lastPreview.status === "partial"
-                  ? "text-warning"
-                  : "text-success"
-          }`}
-          title={
+        <TooltipHint
+          content={
             lastPreview.error
               ? t("status.previewTitle", {
                   mode: modeLabel(lastPreview.mode),
@@ -85,33 +81,48 @@ export function StatusBar() {
                 })
           }
         >
-          {t("status.previewPrefix")}
-          {lastPreview.status === "applied"
-            ? t("status.previewApplied")
-            : lastPreview.status === "partial"
-              ? t("status.previewPartial")
-              : lastPreview.status === "noop"
-                ? t("status.previewNoop")
-                : t("status.previewFailed")}
-          {lastPreview.stale ? t("status.previewStaleSuffix") : ""}
-        </span>
+          <span
+            className={`hidden shrink-0 border-l border-border pl-2 md:inline ${
+              lastPreview.stale
+                ? "text-warning"
+                : lastPreview.status === "failed"
+                  ? "text-destructive"
+                  : lastPreview.status === "partial"
+                    ? "text-warning"
+                    : "text-success"
+            }`}
+          >
+            {t("status.previewPrefix")}
+            {lastPreview.status === "applied"
+              ? t("status.previewApplied")
+              : lastPreview.status === "partial"
+                ? t("status.previewPartial")
+                : lastPreview.status === "noop"
+                  ? t("status.previewNoop")
+                  : t("status.previewFailed")}
+            {lastPreview.stale ? t("status.previewStaleSuffix") : ""}
+          </span>
+        </TooltipHint>
       ) : null}
       {projectPath ? <span className={`shrink-0 border-l border-border pl-2 ${isDirty ? "text-primary" : ""}`}>{isDirty ? t("status.unsaved") : t("status.saved")}</span> : isDirty ? <span className="shrink-0 border-l border-border pl-2 text-primary">{t("status.unsaved")}</span> : null}
       {error ? (
-        <span
-          className="min-w-0 flex-1 truncate border-l border-border pl-2 text-destructive"
-          title={error}
-          role="alert"
-        >
-          {t("status.error", { error })}
-        </span>
+        <TooltipHint content={error}>
+          <span
+            className="min-w-0 flex-1 truncate border-l border-border pl-2 text-destructive"
+            role="alert"
+          >
+            {t("status.error", { error })}
+          </span>
+        </TooltipHint>
       ) : (
         <span className="min-w-0 flex-1" />
       )}
       {taskText ? (
-        <span className="min-w-0 max-w-[180px] truncate text-right" title={taskText}>
-          {taskText}
-        </span>
+        <TooltipHint content={taskText}>
+          <span className="min-w-0 max-w-[180px] truncate text-right">
+            {taskText}
+          </span>
+        </TooltipHint>
       ) : null}
       <HardwareConnectionControl />
     </footer>

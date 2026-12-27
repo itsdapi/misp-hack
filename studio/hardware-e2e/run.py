@@ -228,7 +228,7 @@ def change_gain(window, before, target_gain=None):
     wait_for("标准模式已选中", lambda: window.find(
         'header button[data-state="on"]', ("标准", "Standard"),
     ))
-    window.click(f'button[title="{NODE}"][aria-pressed]')
+    window.click(f'button[data-node-protocol="{NODE}"][aria-pressed]')
     slider = wait_for("全局增益控件", lambda: window.find(GAIN))
     current = float(window.script("return Number(arguments[0].getAttribute('aria-valuenow'))", slider))
     if not math.isclose(current, before, abs_tol=0.051):

@@ -453,6 +453,26 @@ class SaveListLoadTests(SnapshotTestCase):
         with self.assertRaises(ValueError):
             snapshots.delete_snapshot("s-20260101-000000-deadbeef", root_dir=self.root)
 
+    def test_clear_keeps_initial_and_protected_flash_snapshots(self):
+        initial = self._save(kind="initial")
+        first = self._save(kind="flash", target_image=_image(3))
+        second = self._save(kind="flash", target_image=_image(4))
+        protected_file = Path(second["dirPath"]) / "baseline.bin"
+        result = snapshots.clear_snapshots(
+            protected_paths=[protected_file], root_dir=self.root
+        )
+        self.assertEqual(result, {"deleted": [first["id"]], "skipped": [second["id"]]})
+        self.assertTrue(Path(initial["dirPath"]).is_dir())
+        self.assertFalse(Path(first["dirPath"]).exists())
+        self.assertTrue(Path(second["dirPath"]).is_dir())
+
+        result = snapshots.clear_snapshots(root_dir=self.root)
+        self.assertEqual(result, {"deleted": [second["id"]], "skipped": []})
+        self.assertEqual(
+            [entry["id"] for entry in snapshots.list_snapshots(root_dir=self.root)],
+            [initial["id"]],
+        )
+
     def test_update_note_missing_snapshot(self):
         with self.assertRaises(ValueError):
             snapshots.update_note("s-20260101-000000-deadbeef", "x", root_dir=self.root)

@@ -60,6 +60,10 @@ export function SnapshotDrawerHost() {
       deleteSnapshot: t("snap.deleteSnapshot"),
       deleteConfirmTitle: t("snap.deleteConfirmTitle"),
       deleteConfirmDesc: (name: string) => t("snap.deleteConfirmDesc", { name }),
+      clearSnapshots: t("snap.clearSnapshots"),
+      clearConfirmTitle: t("snap.clearConfirmTitle"),
+      clearConfirmDesc: (count: number) => t("snap.clearConfirmDesc", { count }),
+      clearConfirm: t("snap.clearConfirm"),
       overwriteTitle: t("snap.overwriteTitle"),
       overwriteDesc: t("snap.overwriteDesc"),
       cancel: t("snap.cancel"),
@@ -93,6 +97,9 @@ export function SnapshotDrawerHost() {
       onUpdateNote={(id, note) => void actions.updateNote(id, note)}
       onDeleteSnapshot={async (id) =>
         Boolean(await runStudioTask("snapshotAction", () => actions.deleteSnapshot(id), "delete"))
+      }
+      onClearSnapshots={async () =>
+        Boolean(await runStudioTask("snapshotAction", () => actions.clearSnapshots(), "clear"))
       }
       labels={labels}
     />

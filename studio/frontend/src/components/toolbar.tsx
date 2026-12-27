@@ -31,7 +31,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { TooltipHint } from "@/components/ui/tooltip"
 import { useHardwareActions } from "@/hooks/use-hardware-actions"
 import { isHardwareTaskActive } from "@/lib/device-guard"
 import { useProjectActions } from "@/hooks/use-project-actions"
@@ -127,19 +127,20 @@ export function Toolbar() {
   return (
     <header className="flex h-[55px] shrink-0 items-center gap-2 overflow-x-auto border-b border-border bg-[#0e1010] px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {/* Brand */}
-      <button
-        type="button"
-        onClick={requestClose}
-        title={t("toolbar.brandTitle")}
-        className="flex shrink-0 items-center gap-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-      >
-        <span className="flex size-7 items-center justify-center bg-transparent text-success">
-          <AudioWaveformIcon className="size-4" />
-        </span>
-        <span className="text-[13px] font-semibold tracking-[0.06em] text-foreground">
-          MISP Studio
-        </span>
-      </button>
+      <TooltipHint content={t("toolbar.brandTitle")}>
+        <button
+          type="button"
+          onClick={requestClose}
+          className="flex shrink-0 items-center gap-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <span className="flex size-7 items-center justify-center bg-transparent text-success">
+            <AudioWaveformIcon className="size-4" />
+          </span>
+          <span className="text-[13px] font-semibold tracking-[0.06em] text-foreground">
+            MISP Studio
+          </span>
+        </button>
+      </TooltipHint>
 
       <Separator orientation="vertical" className="mx-1 h-full self-stretch" />
 
@@ -181,22 +182,26 @@ export function Toolbar() {
               {t("toolbar.saveAs")}
               <DropdownMenuShortcut>Ctrl Shift S</DropdownMenuShortcut>
             </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={!sourcePath || buildingCopy}
-              aria-busy={buildingCopy}
-              onSelect={() => void actions.buildFirmwareCopy()}
-              title={
+            <TooltipHint
+              content={
                 sourcePath
                   ? t("toolbar.buildFirmwareCopyTitleReady")
                   : t("toolbar.buildFirmwareCopyTitleDisabled")
               }
+              wrapperClassName="block w-full"
             >
-              {buildingCopy ? <LoadingIcon /> : <FileOutputIcon />}
-              {t("toolbar.buildFirmwareCopy")}
-              <span className="ml-auto text-[9.5px] text-muted-foreground">
-                {t("toolbar.localFileOnly")}
-              </span>
-            </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!sourcePath || buildingCopy}
+                aria-busy={buildingCopy}
+                onSelect={() => void actions.buildFirmwareCopy()}
+              >
+                {buildingCopy ? <LoadingIcon /> : <FileOutputIcon />}
+                {t("toolbar.buildFirmwareCopy")}
+                <span className="ml-auto text-[9.5px] text-muted-foreground">
+                  {t("toolbar.localFileOnly")}
+                </span>
+              </DropdownMenuItem>
+            </TooltipHint>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
@@ -214,89 +219,89 @@ export function Toolbar() {
 
       {/* Project name */}
       <div className="flex min-w-0 shrink items-center gap-1.5">
-        <Input
-          value={draftName}
-          onChange={(event) => setDraftName(event.target.value)}
-          onBlur={commitName}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault()
-              event.currentTarget.blur()
-            } else if (event.key === "Escape") {
-              setDraftName(doc.name)
-              event.currentTarget.blur()
-            }
-          }}
-          maxLength={80}
-          aria-label={t("toolbar.projectNameAria")}
-          title={t("toolbar.projectNameTitle", {
+        <TooltipHint
+          content={t("toolbar.projectNameTitle", {
             path: projectPath ?? t("toolbar.notSavedToFile"),
           })}
-          className="h-8 w-[118px] border-transparent bg-transparent px-1.5 text-xs font-medium shadow-none hover:border-border xl:w-[168px]"
-        />
+        >
+          <Input
+            value={draftName}
+            onChange={(event) => setDraftName(event.target.value)}
+            onBlur={commitName}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault()
+                event.currentTarget.blur()
+              } else if (event.key === "Escape") {
+                setDraftName(doc.name)
+                event.currentTarget.blur()
+              }
+            }}
+            maxLength={80}
+            aria-label={t("toolbar.projectNameAria")}
+            className="h-8 w-[118px] border-transparent bg-transparent px-1.5 text-xs font-medium shadow-none hover:border-border xl:w-[168px]"
+          />
+        </TooltipHint>
       </div>
 
       <div className="flex h-full shrink-0 items-center self-stretch border-l border-border pl-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={!canUndo}
-              onClick={undo}
-              aria-label={t("toolbar.undo")}
-            >
-              <Undo2Icon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("toolbar.undoTooltip")}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={!canRedo}
-              onClick={redo}
-              aria-label={t("toolbar.redo")}
-            >
-              <Redo2Icon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("toolbar.redoTooltip")}</TooltipContent>
-        </Tooltip>
+        <TooltipHint content={t("toolbar.undoTooltip")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={!canUndo}
+            onClick={undo}
+            aria-label={t("toolbar.undo")}
+          >
+            <Undo2Icon />
+          </Button>
+        </TooltipHint>
+        <TooltipHint content={t("toolbar.redoTooltip")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={!canRedo}
+            onClick={redo}
+            aria-label={t("toolbar.redo")}
+          >
+            <Redo2Icon />
+          </Button>
+        </TooltipHint>
       </div>
 
       <div className="min-w-4 flex-1" />
 
       {/* Snapshots drawer (pure local list; never flashes from drawer) */}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="shrink-0"
-        onClick={() => setSnapshotDrawerOpen(true)}
-        title={t("toolbar.snapshotsTitle")}
-      >
-        <span>{t("toolbar.snapshots")}</span>
-      </Button>
+      <TooltipHint content={t("toolbar.snapshotsTitle")}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="shrink-0"
+          onClick={() => setSnapshotDrawerOpen(true)}
+        >
+          <span>{t("toolbar.snapshots")}</span>
+        </Button>
+      </TooltipHint>
 
       {/* Modifications drawer */}
-      <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setModSheetOpen(true)} title={t("toolbar.modificationsTitle")}>
-        <span>{t("toolbar.modifications")}</span>
-        <span
-          className={cn(
-            "border-l border-border pl-1.5 text-[9.5px] font-medium tabular-nums",
-            changeCount > 0
-              ? "bg-primary/15 text-primary"
-              : "bg-muted text-muted-foreground"
-          )}
-        >
-          {changeCount > 99 ? "99+" : changeCount}
-        </span>
-      </Button>
+      <TooltipHint content={t("toolbar.modificationsTitle")}>
+        <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setModSheetOpen(true)}>
+          <span>{t("toolbar.modifications")}</span>
+          <span
+            className={cn(
+              "border-l border-border pl-1.5 text-[9.5px] font-medium tabular-nums",
+              changeCount > 0
+                ? "bg-primary/15 text-primary"
+                : "bg-muted text-muted-foreground"
+            )}
+          >
+            {changeCount > 99 ? "99+" : changeCount}
+          </span>
+        </Button>
+      </TooltipHint>
 
       {/* Mode */}
       <ToggleGroup
@@ -311,13 +316,11 @@ export function Toolbar() {
         }}
       >
         {doc.modes.map((mode) => (
-          <ToggleGroupItem
-            key={mode}
-            value={mode}
-            title={t("toolbar.modeTitle", { mode: modeLabel(mode) })}
-          >
-            {modeLabel(mode)}
-          </ToggleGroupItem>
+          <TooltipHint key={mode} content={t("toolbar.modeTitle", { mode: modeLabel(mode) })}>
+            <ToggleGroupItem value={mode}>
+              {modeLabel(mode)}
+            </ToggleGroupItem>
+          </TooltipHint>
         ))}
       </ToggleGroup>
 
@@ -333,50 +336,61 @@ export function Toolbar() {
           if (value) setCompare(value as CompareMode)
         }}
       >
-        <ToggleGroupItem value="A" title={t("toolbar.compareATitle")}>
-          A<span className="hidden xl:inline">{t("toolbar.compareALabel")}</span>
-        </ToggleGroupItem>
-        <ToggleGroupItem value="B" title={t("toolbar.compareBTitle")}>
-          B<span className="hidden xl:inline">{t("toolbar.compareBLabel")}</span>
-        </ToggleGroupItem>
+        <TooltipHint content={t("toolbar.compareATitle")}>
+          <ToggleGroupItem value="A">
+            A<span className="hidden xl:inline">{t("toolbar.compareALabel")}</span>
+          </ToggleGroupItem>
+        </TooltipHint>
+        <TooltipHint content={t("toolbar.compareBTitle")}>
+          <ToggleGroupItem value="B">
+            B<span className="hidden xl:inline">{t("toolbar.compareBLabel")}</span>
+          </ToggleGroupItem>
+        </TooltipHint>
       </ToggleGroup>
 
       {/* Save JSON */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#79bd87] bg-transparent px-3 text-[#b4e7be] hover:bg-accent"
-            onClick={() => void actions.saveProject()}
-            loading={Boolean(saving)}
-            aria-label={t("toolbar.saveJsonAria")}
-          >
-            {!saving && <SaveIcon data-icon="inline-start" />}
-            <span className="hidden xl:inline">{t("toolbar.save")}</span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          {t("toolbar.saveTooltip", { path: projectPath ? ` · ${projectPath}` : "" })}
-        </TooltipContent>
-      </Tooltip>
+      <TooltipHint
+        content={t("toolbar.saveTooltip", { path: projectPath ? ` · ${projectPath}` : "" })}
+      >
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#79bd87] bg-transparent px-3 text-[#b4e7be] hover:bg-accent"
+          onClick={() => void actions.saveProject()}
+          loading={Boolean(saving)}
+          aria-label={t("toolbar.saveJsonAria")}
+        >
+          {!saving && <SaveIcon data-icon="inline-start" />}
+          <span className="hidden xl:inline">{t("toolbar.save")}</span>
+        </Button>
+      </TooltipHint>
 
       {/* Flash */}
       <Popover.Root>
-        <Popover.Trigger asChild>
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#7a612a] bg-transparent px-3 text-[#f1c55a] hover:bg-accent"
-            disabled={previewRunning || hardwareBusy}
-            loading={preparingFlash}
-            title={preparingFlash ? t("hw.task.buildingFlash") : previewRunning || hardwareBusy ? t("hw.error.deviceBusyDesc") : t("toolbar.flashTitle")}
-          >
-            {!preparingFlash && <HardDriveDownloadIcon data-icon="inline-start" />}
-            {t(preparingFlash ? "hw.task.buildingFlash" : "toolbar.flash")}
-          </Button>
-        </Popover.Trigger>
+        <TooltipHint
+          content={
+            preparingFlash
+              ? t("hw.task.buildingFlash")
+              : previewRunning || hardwareBusy
+                ? t("hw.error.deviceBusyDesc")
+                : t("toolbar.flashTitle")
+          }
+          disabled={previewRunning || hardwareBusy}
+        >
+          <Popover.Trigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 shrink-0 rounded-none border border-[#414844] border-b-2 border-b-[#7a612a] bg-transparent px-3 text-[#f1c55a] hover:bg-accent"
+              disabled={previewRunning || hardwareBusy}
+              loading={preparingFlash}
+            >
+              {!preparingFlash && <HardDriveDownloadIcon data-icon="inline-start" />}
+              {t(preparingFlash ? "hw.task.buildingFlash" : "toolbar.flash")}
+            </Button>
+          </Popover.Trigger>
+        </TooltipHint>
         <Popover.Portal>
           <Popover.Content
             ref={flashPanel}
@@ -390,7 +404,7 @@ export function Toolbar() {
               event.preventDefault()
               flashPanel.current?.focus()
             }}
-            className="z-50 w-72 max-w-[calc(100vw-24px)] space-y-2.5 rounded-md border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg"
+            className="z-50 w-72 max-w-[calc(100vw-24px)] origin-(--radix-popover-content-transform-origin) space-y-2.5 rounded-md border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2"
           >
             <p className="font-semibold">{t("toolbar.flash")}</p>
             <p className="text-muted-foreground">{t("toolbar.flashPrepareDesc")}</p>
@@ -412,33 +426,37 @@ export function Toolbar() {
       </Popover.Root>
       {/* Preview */}
       <Popover.Root>
-        <Popover.Trigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 shrink-0 rounded-none border-[#547a5b] bg-[#91d7a0] px-3 font-semibold text-[#111711] hover:bg-[#a9e6b4]"
-            disabled={hardwareBusy || preparingFlash}
-            aria-busy={previewRunning}
-            aria-label={t("toolbar.previewAria")}
-            title={
-              hardwareBusy
-                ? t("hw.error.deviceBusyDesc")
-                : previewRunning
-                  ? t("toolbar.previewRunningTitle")
-                  : ui.compare === "A"
-                    ? t("toolbar.previewSideATitle")
-                    : t("toolbar.previewTitle")
-            }
-          >
-            {previewRunning ? (
-              <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
-            ) : (
-              <PlayIcon data-icon="inline-start" />
-            )}
-            {previewRunning ? t("toolbar.previewRunning") : t("toolbar.preview")}
-          </Button>
-        </Popover.Trigger>
+        <TooltipHint
+          content={
+            hardwareBusy
+              ? t("hw.error.deviceBusyDesc")
+              : previewRunning
+                ? t("toolbar.previewRunningTitle")
+                : ui.compare === "A"
+                  ? t("toolbar.previewSideATitle")
+                  : t("toolbar.previewTitle")
+          }
+          disabled={hardwareBusy || preparingFlash}
+        >
+          <Popover.Trigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 shrink-0 rounded-none border-[#547a5b] bg-[#91d7a0] px-3 font-semibold text-[#111711] hover:bg-[#a9e6b4]"
+              disabled={hardwareBusy || preparingFlash}
+              aria-busy={previewRunning}
+              aria-label={t("toolbar.previewAria")}
+            >
+              {previewRunning ? (
+                <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />
+              ) : (
+                <PlayIcon data-icon="inline-start" />
+              )}
+              {previewRunning ? t("toolbar.previewRunning") : t("toolbar.preview")}
+            </Button>
+          </Popover.Trigger>
+        </TooltipHint>
         <Popover.Portal>
           <Popover.Content
             ref={previewPanel}
@@ -452,7 +470,7 @@ export function Toolbar() {
               event.preventDefault()
               previewPanel.current?.focus()
             }}
-            className="z-50 w-72 max-w-[calc(100vw-24px)] space-y-2.5 rounded-md border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg"
+            className="z-50 w-72 max-w-[calc(100vw-24px)] origin-(--radix-popover-content-transform-origin) space-y-2.5 rounded-md border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2"
           >
             <p className="font-semibold">{t("toolbar.preview")}</p>
             {previewRunning ? (

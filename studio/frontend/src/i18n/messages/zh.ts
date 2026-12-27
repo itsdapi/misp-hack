@@ -9,9 +9,40 @@ export const zh = {
   // Language switcher
   "language.label": "语言",
   "settings.autoUsbRefresh": "自动刷新设备状态",
-  "settings.testErrorCopy": "测试错误复制",
-  "settings.testErrorTitle": "测试错误",
-  "settings.testErrorDescription": "这是一条用于验证剪贴板的测试消息。",
+  "settings.exportLogs": "导出当前日志",
+  "settings.exportLogsDialogTitle": "保存日志压缩包",
+  "settings.exportLogsFilterName": "ZIP 压缩包",
+  "settings.exportLogsSuccess": "日志导出成功",
+  "settings.exportLogsSuccessDesc": "已保存到 {path}（{count} 个文件）",
+  "settings.exportLogsFailed": "日志导出失败",
+  "settings.exportLogsDesktopOnly": "仅桌面端支持导出日志压缩包。",
+  "settings.eqBandLabel": "显示 EQ 频段浮动数值",
+
+  // User guide
+  "userGuide.title": "用户必读",
+  "userGuide.description": "首次进入编辑器前请阅读以下说明。点击「确定」后本提示不再自动弹出，可在「设置」中重新打开。",
+  "userGuide.contentAria": "用户必读说明文档",
+  "userGuide.docTitle": "使用说明",
+  "userGuide.riskTitle": "风险提示",
+  "userGuide.riskBody":
+    "使用本软件即表示您已了解：固件修改存在导致设备变砖的风险，作者对此概不负责。目前本软件仍处于测试阶段，仅由作者进行测试；欢迎有兴趣参与开发的用户提交 PR。\n\n本软件大量使用 LLM 辅助开发，作者并非嵌入式开发专家，请您在使用前知悉这一点。",
+  "userGuide.scopeTitle": "功能范围",
+  "userGuide.scopeBody":
+    "当前版本仅支持修改已有的 DSP 节点，暂不支持新增、删除或调整节点拓扑。现阶段仅开放了部分节点的编辑功能，例如 EQ 和 VBASS 节点，其他节点仍有待后续开发。",
+  "userGuide.usageTitle": "使用方法",
+  "userGuide.usageBody":
+    "1. 先在顶部选择需要调整的模式，例如「标准」或「BASS」。\n2. 调整完成后，可以点击「试听」按钮校验当前改动。试听会将当前设置临时写入设备内存；试听期间无法切换设备模式，试听结束后会恢复为修改前的状态。\n3. 确认效果后，点击「刷入」按钮，构建固件并刷入设备。\n4. 固件读取与刷入都需要管理员权限，届时您需要点击一次确认。\n5. 「快照」功能会记录每次刷入的固件，您可以基于任意快照继续之前的工作。\n\n注意：设备在开机或关机状态下均可刷入，试听则需要在开机状态下进行。试听不会使设备关机；刷入会使设备关机，刷入完成后需要手动重新启动设备。",
+  "userGuide.tuningTitle": "调音建议",
+  "userGuide.tuningBody":
+    "• 低音调整建议从 EQ80Media 入手。\n• 高音调整建议从 EQ74Media 入手。\n• 调整过程中可以点击右上角的「试听」按钮校验当前改动。\n• 调整旋钮时按住 Alt 键，可以提高调节精度。",
+  "userGuide.openSourceTitle": "开源说明",
+  "userGuide.openSourceBody":
+    "本软件遵循 MIT 协议开源且完全免费，与小米等公司均无任何关联。您可以自行审查源码，确认软件不存在任何危险行为。",
+  "userGuide.reopenHint": "本说明可在「设置」菜单中再次打开阅览。",
+  "userGuide.feedbackHint":
+    "如遇到任何问题，可在「设置」中点击「导出当前日志」，将日志一并发送给作者，或在仓库中提交 Issue。",
+  "userGuide.confirm": "确定",
+  "userGuide.reopen": "用户必读",
   "language.switch": "切换语言",
 
   // Mode / baseline labels
@@ -84,7 +115,15 @@ export const zh = {
   "welcome.extractFirmware": "从音箱提取固件",
   "welcome.importFirmware": "导入本地固件",
   "welcome.openStudioConfig": "打开 Studio 配置",
+  "welcome.startFromSnapshot": "从快照启动",
   "welcome.loadDemo": "加载示例",
+
+  // Start from snapshot dialog
+  "snapshotStart.title": "从快照启动",
+  "snapshotStart.description": "选择一个本地固件快照，以该快照的配置和基准启动工作区。",
+  "snapshotStart.sortLabel": "排序",
+  "snapshotStart.sortAsc": "日期升序",
+  "snapshotStart.sortDesc": "日期降序",
 
   // Status bar
   "status.ready": "就绪",
@@ -145,6 +184,7 @@ export const zh = {
   "eq.resetInitialTooltip": "将该节点所有模式的参数恢复到最初导入固件时的值；只改本地配置（可撤销），不会发送或刷写设备。",
   "eq.resetInitialSnapshotTooltip": "将该节点所有模式的参数恢复到当前基准状态；只改本地配置（可撤销），不会发送或刷写设备。",
   "eq.resetInitialInvalid": "无法恢复初始：当前节点引用的配置与基准不匹配（缺失、类型或段数不同）。未做任何修改。",
+  "eq.resetInitialConfirm": "确认恢复",
   "eq.noVBassConfig": "此节点没有可用的虚拟低音配置。",
   "eq.noEditableConfig": "此节点在当前模式下没有可编辑的配置。",
   "eq.modeConfigRef": "{mode} 配置引用",
@@ -336,6 +376,7 @@ export const zh = {
   "mods.totalCount": "{count} 项修改",
   "mods.resetAllTitle": "将所有配置恢复为基准值（可撤销；不改变工程名）",
   "mods.resetAll": "全部恢复基准",
+  "mods.resetAllConfirm": "确认恢复",
 
   // Node rail
   "rail.modifiedRowsTitle": "已修改 {count} 项",
@@ -675,7 +716,7 @@ export const zh = {
   "history.bannerText": "正在只读查看快照「{name}」· 当前工作区改动已保留",
   "history.backToWorkspace": "返回当前工作区",
   "history.openList": "快照列表",
-  "history.editThisVersion": "修改此版本",
+  "history.editThisVersion": "覆盖当前工作区",
   "history.overwriteTitle": "覆盖当前工作区？",
   "history.overwriteDesc": "当前工作区还有未存成快照的改动。要用当前查看的版本替换工作区并继续编辑吗？点「取消」可保留当前工作区（替换后也可按 Ctrl+Z 撤回）。",
   "history.cancel": "取消",
@@ -698,11 +739,19 @@ export const zh = {
   "snap.targetShaLabel": "目标哈希",
   "snap.baselineShaLabel": "源基线哈希",
   "snap.selectHint": "选择列表项查看（最后一项固定为当前工作区）",
-  "snap.editThisVersion": "以此版本替换工作区并编辑",
+  "snap.editThisVersion": "覆盖当前工作区",
   "snap.backToWorkspace": "查看当前工作区",
   "snap.deleteSnapshot": "删除这份快照",
   "snap.deleteConfirmTitle": "删除本地快照？",
   "snap.deleteConfirmDesc": "将从电脑上删除「{name}」的快照文件（不影响音箱当前已刷入的内容，也不影响其他快照）。",
+  "snap.clearSnapshots": "清理快照",
+  "snap.clearAll": "清理全部",
+  "snap.clearConfirmTitle": "清理所有刷入快照？",
+  "snap.clearConfirmDesc": "将删除除「初始备份」外的 {count} 份本地刷入快照，不影响音箱上已刷入的内容。当前正在使用的快照会被保留。",
+  "snap.clearConfirm": "确认清理",
+  "snap.clearedToast": "已清理刷入快照",
+  "snap.clearedDesc": "已删除 {count} 份刷入快照；初始备份始终保留。",
+  "snap.clearedDescSkipped": "已删除 {count} 份刷入快照；{skipped} 份当前正在使用，已保留。",
   "snap.overwriteTitle": "覆盖当前工作区？",
   "snap.overwriteDesc": "当前工作区还有未存成快照的改动。要用选中的这个版本替换工作区并继续编辑吗？点「取消」可保留当前工作区。",
   "snap.cancel": "取消",
@@ -713,6 +762,8 @@ export const zh = {
   "snap.savedDesc": "已保存到本地快照列表（未写入音箱）",
   "snap.replacedToast": "已用该快照替换当前工作区",
   "snap.replacedDesc": "现在可以直接编辑；按 Ctrl+Z 可撤回这次替换。",
+  "snap.startedToast": "已从快照启动工作区",
+  "snap.startedDesc": "现在可以继续编辑、比较差异或刷入该快照。",
   "snap.browserOnly": "浏览器预览不读写本地快照目录；桌面端可保存并管理刷入快照。",
   "snap.actionFailed": "快照操作失败",
   "snap.needBaseline": "需要匹配的 2 MiB 源固件备份才能离线构建目标镜像。",

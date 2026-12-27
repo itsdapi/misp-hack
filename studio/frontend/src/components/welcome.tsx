@@ -1,16 +1,20 @@
-import type { ComponentType } from "react"
+import { useState, type ComponentType } from "react"
 import {
   ArrowRightIcon,
   FileJsonIcon,
   FileUpIcon,
+  HistoryIcon,
   SparklesIcon,
   UsbIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 
+import { SnapshotStartDialog } from "@/components/snapshot-start-dialog"
 import { useProjectActions } from "@/hooks/use-project-actions"
 import { useStudioTasks } from "@/hooks/use-studio-tasks"
 import { LoadingIcon } from "@/components/ui/button"
 import { useI18n } from "@/i18n"
+import { getBackend } from "@/lib/backend"
 import { cn } from "@/lib/utils"
 import { useStudioStore } from "@/store/studio"
 
@@ -153,6 +157,15 @@ export function Welcome() {
   const openHardwareDialog = useStudioStore((state) => state.openHardwareDialog)
   const importing = useStudioTasks((state) => Boolean(state.importFirmware))
   const opening = useStudioTasks((state) => Boolean(state.openProject))
+  const [snapshotDialogOpen, setSnapshotDialogOpen] = useState(false)
+
+  const openSnapshotStart = () => {
+    if (getBackend().runtime !== "tauri") {
+      toast.info(t("snap.browserOnly"))
+      return
+    }
+    setSnapshotDialogOpen(true)
+  }
 
   return (
     <div className="welcome-surface studio-scroll relative min-h-0 flex-1 overflow-y-auto">
@@ -176,8 +189,8 @@ export function Welcome() {
           <HeroVisual />
         </div>
 
-        {/* Four entry points */}
-        <div className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
+        {/* Entry points */}
+        <div className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-5">
           <EntryCard
             icon={UsbIcon}
             title={t("welcome.extractFirmware")}
@@ -198,6 +211,12 @@ export function Welcome() {
             onClick={() => actions.openJsonPicker()}
           />
           <EntryCard
+            icon={HistoryIcon}
+            title={t("welcome.startFromSnapshot")}
+            disabled={importing || opening}
+            onClick={openSnapshotStart}
+          />
+          <EntryCard
             icon={SparklesIcon}
             title={t("welcome.loadDemo")}
             recommended
@@ -206,6 +225,7 @@ export function Welcome() {
         </div>
 
       </div>
+      <SnapshotStartDialog open={snapshotDialogOpen} onOpenChange={setSnapshotDialogOpen} />
     </div>
   )
 }

@@ -3,17 +3,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@font-face {
-  font-family: "FZYXJF";
-  src: url("./assets/FZYXJF_2.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
 :root,
 .dark {
-  --app-font-sans: "FZYXJF", "Inter", "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --app-font-sans: "Inter", "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --app-font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
   --background: #090a0a;

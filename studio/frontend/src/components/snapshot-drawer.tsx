@@ -19,7 +19,14 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button, LoadingIcon } from "@/components/ui/button"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
 import { Input } from "@/components/ui/input"
+import { TooltipHint } from "@/components/ui/tooltip"
 import {
   Sheet,
   SheetContent,
@@ -58,6 +65,7 @@ export interface SnapshotDrawerProps {
   onReplaceWorkspaceWith: (snapshotId: string) => Promise<boolean>
   onUpdateNote: (snapshotId: string, note: string) => void
   onDeleteSnapshot: (snapshotId: string) => Promise<boolean>
+  onClearSnapshots: () => Promise<boolean>
   labels: SnapshotLabels
 }
 
@@ -75,6 +83,7 @@ export function SnapshotDrawer({
   onReplaceWorkspaceWith,
   onUpdateNote,
   onDeleteSnapshot,
+  onClearSnapshots,
   labels,
 }: SnapshotDrawerProps) {
   const rows = useMemo(() => buildSnapshotRows(snapshots), [snapshots])
@@ -87,8 +96,10 @@ export function SnapshotDrawer({
 
   const [overwriteOpen, setOverwriteOpen] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [clearOpen, setClearOpen] = useState(false)
   const [noteDraft, setNoteDraft] = useState("")
   const busy = Boolean(pendingAction)
+  const flashSnapshotCount = historyRows.filter((row) => row.kind === "flash").length
 
   useEffect(() => {
     setNoteDraft(selectedSnapshot?.note ?? "")
@@ -105,9 +116,8 @@ export function SnapshotDrawer({
     const loading = pendingAction === `view:${row.id}`
     const time = snapshot ? formatSnapshotTime(snapshot.createdAt) : ""
 
-    return (
+    const rowButton = (
       <button
-        key={row.id}
         type="button"
         disabled={busy || (!row.isWorkspace && !row.valid)}
         aria-busy={loading}
@@ -160,6 +170,26 @@ export function SnapshotDrawer({
         ) : null}
       </button>
     )
+
+    if (row.isWorkspace) return rowButton
+
+    return (
+      <ContextMenu key={row.id}>
+        <ContextMenuTrigger asChild>{rowButton}</ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem
+            variant="destructive"
+            disabled={busy || !row.canDelete}
+            onSelect={() => {
+              if (row.canDelete) setDeleteId(row.id)
+            }}
+          >
+            <Trash2Icon />
+            {labels.deleteSnapshot}
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+    )
   }
 
   return (
@@ -172,10 +202,24 @@ export function SnapshotDrawer({
 
         <div className="studio-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
           <section className="flex flex-col gap-2 p-4" aria-busy={loadingList}>
-            <span className="flex items-center gap-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">
-              {loadingList && <LoadingIcon className="size-3.5" />}
-              {labels.selectHint}
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">
+                {loadingList && <LoadingIcon className="size-3.5" />}
+                {labels.selectHint}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="shrink-0 text-destructive hover:text-destructive"
+                disabled={busy || loadingList || flashSnapshotCount === 0}
+                loading={pendingAction === "clear"}
+                onClick={() => setClearOpen(true)}
+              >
+                {pendingAction !== "clear" && <Trash2Icon data-icon="inline-start" />}
+                {labels.clearSnapshots}
+              </Button>
+            </div>
             {historyRows.length === 0 && !loadingList ? (
               <p className="rounded-md border border-dashed border-border/80 px-3 py-2 text-[11px] text-muted-foreground">
                 {labels.emptyHint}
@@ -245,19 +289,17 @@ export function SnapshotDrawer({
                     {formatSnapshotTime(selectedSnapshot.createdAt) || "—"}
                   </dd>
                   <dt className="text-muted-foreground">{labels.targetShaLabel}</dt>
-                  <dd
-                    className="truncate text-right font-mono text-foreground"
-                    title={selectedSnapshot.targetSha256}
-                  >
-                    {shortSha(selectedSnapshot.targetSha256)}
-                  </dd>
+                  <TooltipHint content={selectedSnapshot.targetSha256}>
+                    <dd className="truncate text-right font-mono text-foreground">
+                      {shortSha(selectedSnapshot.targetSha256)}
+                    </dd>
+                  </TooltipHint>
                   <dt className="text-muted-foreground">{labels.baselineShaLabel}</dt>
-                  <dd
-                    className="truncate text-right font-mono text-foreground"
-                    title={selectedSnapshot.baselineSha256}
-                  >
-                    {shortSha(selectedSnapshot.baselineSha256)}
-                  </dd>
+                  <TooltipHint content={selectedSnapshot.baselineSha256}>
+                    <dd className="truncate text-right font-mono text-foreground">
+                      {shortSha(selectedSnapshot.baselineSha256)}
+                    </dd>
+                  </TooltipHint>
                 </dl>
 
                 <label className="flex flex-col gap-1">
@@ -337,6 +379,40 @@ export function SnapshotDrawer({
                 }}
               >
                 {labels.overwriteConfirm}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog
+          open={clearOpen}
+          onOpenChange={(next) => {
+            if (!next && !busy) setClearOpen(false)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{labels.clearConfirmTitle}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {labels.clearConfirmDesc(flashSnapshotCount)}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel asChild>
+                <Button type="button" variant="outline" size="sm" disabled={busy}>
+                  {labels.cancel}
+                </Button>
+              </AlertDialogCancel>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                loading={pendingAction === "clear"}
+                onClick={async () => {
+                  if (await onClearSnapshots()) setClearOpen(false)
+                }}
+              >
+                {labels.clearConfirm}
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

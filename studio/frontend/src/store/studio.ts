@@ -36,12 +36,30 @@ import { isValidVBassValue } from "@/lib/vbass"
 const HISTORY_LIMIT = 100
 const READY_TASK: LocalizedMessage = { key: "status.ready" }
 const AUTO_USB_REFRESH_KEY = "misp-studio.auto-usb-refresh"
+const EQ_BAND_LABEL_KEY = "misp-studio.eq-band-label"
+const USER_GUIDE_SEEN_KEY = "misp-studio.user-guide-seen"
 
 function readAutoUsbRefresh() {
   try {
     return typeof window === "undefined" || window.localStorage.getItem(AUTO_USB_REFRESH_KEY) !== "false"
   } catch {
     return true
+  }
+}
+
+function readEqBandLabel() {
+  try {
+    return typeof window === "undefined" || window.localStorage.getItem(EQ_BAND_LABEL_KEY) !== "false"
+  } catch {
+    return true
+  }
+}
+
+function readUserGuideSeen() {
+  try {
+    return typeof window === "undefined" || window.localStorage.getItem(USER_GUIDE_SEEN_KEY) === "true"
+  } catch {
+    return false
   }
 }
 
@@ -98,6 +116,9 @@ export interface StudioState {
   usbDeviceCheck: UsbDeviceCheck | null
   usbCheckMode: "foreground" | "background" | null
   autoUsbRefresh: boolean
+  showEqBandLabel: boolean
+  userGuideOpen: boolean
+  userGuideSeen: boolean
   hardwareTask: HardwareTask | null
   soundFlashBuild: SoundFlashBuild | null
   snapshots: SnapshotSummary[]
@@ -143,6 +164,9 @@ export interface StudioState {
   probeConnection: () => Promise<void>
   checkUsbDevice: (background?: boolean) => Promise<UsbDeviceCheck | null>
   setAutoUsbRefresh: (enabled: boolean) => void
+  setShowEqBandLabel: (show: boolean) => void
+  openUserGuide: () => void
+  dismissUserGuide: () => void
   setHardwareTask: (task: HardwareTask | null) => void
   patchHardwareTask: (patch: Partial<HardwareTask>) => void
   setSoundFlashBuild: (build: SoundFlashBuild | null) => void
@@ -292,6 +316,9 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   usbDeviceCheck: null,
   usbCheckMode: null,
   autoUsbRefresh: readAutoUsbRefresh(),
+  showEqBandLabel: readEqBandLabel(),
+  userGuideOpen: false,
+  userGuideSeen: readUserGuideSeen(),
   hardwareTask: null,
   soundFlashBuild: null,
   snapshots: [],
@@ -759,6 +786,28 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     } catch {
       // The setting still applies in this session if storage is unavailable.
     }
+  },
+
+  setShowEqBandLabel: (show) => {
+    set({ showEqBandLabel: show })
+    try {
+      if (typeof window !== "undefined") window.localStorage.setItem(EQ_BAND_LABEL_KEY, String(show))
+    } catch {
+      // The setting still applies in this session if storage is unavailable.
+    }
+  },
+
+  openUserGuide: () => {
+    set({ userGuideOpen: true })
+  },
+
+  dismissUserGuide: () => {
+    try {
+      if (typeof window !== "undefined") window.localStorage.setItem(USER_GUIDE_SEEN_KEY, "true")
+    } catch {
+      // The dialog still stays dismissed for this session if storage is unavailable.
+    }
+    set({ userGuideOpen: false, userGuideSeen: true })
   },
 
   setHardwareTask: (task) => {

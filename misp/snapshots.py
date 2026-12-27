@@ -39,6 +39,57 @@ _MANIFEST_HASH_KEYS = ("baselineSha256", "targetSha256", "sourceStreamSha256")
 # Library root
 # ---------------------------------------------------------------------------
 
+def _windows_local_appdata() -> Path | None:
+    """Resolve the real per-user Local AppData folder, ignoring env overrides.
+
+    Build scripts may temporarily point ``LOCALAPPDATA`` at a repo-local cache
+    directory; snapshots must still live in the user's actual library so they
+    stay visible across normal builds, dev runs and installed builds.
+    """
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        import uuid
+        from ctypes import wintypes
+
+        class _Guid(ctypes.Structure):
+            _fields_ = [
+                ("Data1", wintypes.DWORD),
+                ("Data2", wintypes.WORD),
+                ("Data3", wintypes.WORD),
+                ("Data4", ctypes.c_ubyte * 8),
+            ]
+
+        # FOLDERID_LocalAppData
+        guid = _Guid.from_buffer_copy(
+            uuid.UUID("F1B32785-6FBA-4FCF-9D55-7B8E7F157091").bytes_le
+        )
+        folder = ctypes.c_wchar_p()
+        shell32 = ctypes.windll.shell32
+        ole32 = ctypes.windll.ole32
+        shell32.SHGetKnownFolderPath.argtypes = [
+            ctypes.POINTER(_Guid),
+            wintypes.DWORD,
+            wintypes.HANDLE,
+            ctypes.POINTER(ctypes.c_wchar_p),
+        ]
+        shell32.SHGetKnownFolderPath.restype = ctypes.c_long
+        ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+        ole32.CoTaskMemFree.restype = None
+        result = shell32.SHGetKnownFolderPath(
+            ctypes.byref(guid), 0, None, ctypes.byref(folder)
+        )
+        if result != 0 or not folder.value:
+            return None
+        try:
+            return Path(folder.value)
+        finally:
+            ole32.CoTaskMemFree(folder)
+    except Exception:
+        return None
+
+
 def get_library_root(root_dir=None) -> Path:
     """Resolve (and create) the snapshot library root as a :class:`Path`.
 
@@ -52,8 +103,13 @@ def get_library_root(root_dir=None) -> Path:
         configured = os.environ.get(ENV_SNAPSHOT_DIR)
         if configured and configured.strip():
             root = Path(configured).expanduser()
-        elif os.name == "nt" and os.environ.get("LOCALAPPDATA"):
-            root = Path(os.environ["LOCALAPPDATA"]) / "MISPStudio" / "snapshots"
+        elif os.name == "nt":
+            base = _windows_local_appdata()
+            if base is None and os.environ.get("LOCALAPPDATA"):
+                base = Path(os.environ["LOCALAPPDATA"])
+            root = (base / "MISPStudio" / "snapshots") if base is not None else (
+                Path.home() / ".misp-studio" / "snapshots"
+            )
         else:
             root = Path.home() / ".misp-studio" / "snapshots"
     # Inherit the default ACLs of the parent directory; no custom DACL here.
@@ -593,6 +649,14 @@ def update_note(snapshot_id: str, note: str, root_dir=None) -> dict:
     return entry
 
 
+def _protected_path_resolved(protected: Any) -> Path:
+    protected_path = Path(protected).expanduser()
+    try:
+        return protected_path.resolve()
+    except OSError:
+        return protected_path.absolute()
+
+
 def delete_snapshot(snapshot_id: str, *, protected_paths=(), root_dir=None) -> dict:
     """Delete one flash snapshot directory after protection checks."""
     snapshot_id = _validate_snapshot_id(snapshot_id)
@@ -612,11 +676,7 @@ def delete_snapshot(snapshot_id: str, *, protected_paths=(), root_dir=None) -> d
 
     resolved = dir_path.resolve()
     for protected in protected_paths:
-        protected_path = Path(protected).expanduser()
-        try:
-            protected_resolved = protected_path.resolve()
-        except OSError:
-            protected_resolved = protected_path.absolute()
+        protected_resolved = _protected_path_resolved(protected)
         if _is_within(protected_resolved, resolved):
             raise ValueError(
                 f"snapshot {snapshot_id} contains a protected path and cannot be deleted: {protected_resolved}"
@@ -624,6 +684,32 @@ def delete_snapshot(snapshot_id: str, *, protected_paths=(), root_dir=None) -> d
 
     shutil.rmtree(dir_path)
     return {"deleted": snapshot_id}
+
+
+def clear_snapshots(*, protected_paths=(), root_dir=None) -> dict:
+    """Delete all flash snapshots, preserving the initial backup and protected snapshots."""
+    root = get_library_root(root_dir)
+    protected = [_protected_path_resolved(path) for path in protected_paths]
+    deleted: list[str] = []
+    skipped: list[str] = []
+    for entry in list_snapshots(root):
+        if entry.get("kind") != "flash":
+            continue
+        snapshot_id = entry["id"]
+        try:
+            _validate_snapshot_id(snapshot_id)
+        except ValueError:
+            continue
+        dir_path = root / snapshot_id
+        if not dir_path.is_dir():
+            continue
+        resolved = dir_path.resolve()
+        if any(_is_within(path, resolved) for path in protected):
+            skipped.append(snapshot_id)
+            continue
+        shutil.rmtree(dir_path)
+        deleted.append(snapshot_id)
+    return {"deleted": deleted, "skipped": skipped}
 
 
 # ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import {
   LockIcon,
   RotateCcwIcon,
 } from "lucide-react"
+import { Popover } from "radix-ui"
 
 import { BandInspector, BandSelector } from "@/components/band-inspector"
 import { VBassEditor } from "@/components/vbass-editor"
@@ -12,7 +13,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Separator } from "@/components/ui/separator"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { TooltipHint } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 import { isSharedNode, type NodeDiff } from "@/lib/diff"
 import {
@@ -109,44 +110,80 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
             )}
           </div>
           <div className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate text-[13px] font-semibold tracking-tight text-foreground" title={activeNode.id}>
-              {label}
-            </span>
+            <TooltipHint content={activeNode.id}>
+              <span className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+                {label}
+              </span>
+            </TooltipHint>
             <span className="hidden truncate text-[9px] text-muted-foreground md:inline">
               {meta.role} · {modeLabel(ui.mode)}
             </span>
           </div>
           <Separator orientation="vertical" className="mx-0.5 h-4" />
           {shared ? (
-            <Badge variant="amber" title={t("eq.sharedBadgeTitle")}>
-              <Link2Icon />
-              {t("eq.sharedBadge")}
-            </Badge>
+            <TooltipHint content={t("eq.sharedBadgeTitle")}>
+              <Badge variant="amber">
+                <Link2Icon />
+                {t("eq.sharedBadge")}
+              </Badge>
+            </TooltipHint>
           ) : null}
           {readOnly && !isViewingHistory ? <Badge variant="outline">{t("eq.baselineBadge")}</Badge> : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
           {editable ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={readOnly || !hasBaseline || changeRows === 0}
-                  onClick={() => resetNodeToInitial(activeNode.id)}
+            <Popover.Root>
+              <TooltipHint
+                content={
+                  baselineKind === "firmware"
+                    ? t("eq.resetInitialTooltip")
+                    : t("eq.resetInitialSnapshotTooltip")
+                }
+                disabled={readOnly || !hasBaseline || changeRows === 0}
+              >
+                <Popover.Trigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={readOnly || !hasBaseline || changeRows === 0}
+                  >
+                    <RotateCcwIcon data-icon="inline-start" />
+                    {t("eq.resetInitial")}
+                  </Button>
+                </Popover.Trigger>
+              </TooltipHint>
+              <Popover.Portal>
+                <Popover.Content
+                  side="bottom"
+                  align="end"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  aria-label={t("eq.resetInitial")}
+                  tabIndex={-1}
+                  className="z-50 w-72 max-w-[calc(100vw-24px)] origin-(--radix-popover-content-transform-origin) space-y-2.5 rounded-md border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2"
                 >
-                  <RotateCcwIcon data-icon="inline-start" />
-                  {t("eq.resetInitial")}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {baselineKind === "firmware"
-                  ? t("eq.resetInitialTooltip")
-                  : t("eq.resetInitialSnapshotTooltip")}
-              </TooltipContent>
-            </Tooltip>
+                  <p className="font-semibold">{t("eq.resetInitial")}</p>
+                  <p className="text-muted-foreground">
+                    {baselineKind === "firmware"
+                      ? t("eq.resetInitialTooltip")
+                      : t("eq.resetInitialSnapshotTooltip")}
+                  </p>
+                  <div className="flex justify-end">
+                    <Popover.Close asChild>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => resetNodeToInitial(activeNode.id)}
+                      >
+                        {t("eq.resetInitialConfirm")}
+                      </Button>
+                    </Popover.Close>
+                  </div>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
           ) : null}
         </div>
       </div>

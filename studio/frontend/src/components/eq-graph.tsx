@@ -70,6 +70,7 @@ export function EqGraph({
   showReference,
 }: EqGraphProps) {
   const { t } = useI18n()
+  const showEqBandLabel = useStudioStore((state) => state.showEqBandLabel)
   const [measureRef, size] = useElementSize<HTMLDivElement>()
   const graphRef = useRef<HTMLDivElement | null>(null)
   const attachRef = useCallback(
@@ -534,7 +535,7 @@ export function EqGraph({
               </g>
             )
           })}
-          {selectedBand && isComputedBand(selectedBand) ? (
+          {showEqBandLabel && selectedBand && isComputedBand(selectedBand) ? (
             (() => {
               const x = xForFreq(selectedBand.freq)
               const y = yForDb(bandHandleDb(selectedBand))
@@ -542,28 +543,40 @@ export function EqGraph({
               const pillW = 114
               const pillH = 19
               const px = clamp(x - pillW / 2, MARGIN.left + 2, MARGIN.left + plotW - pillW - 2)
-              const above = y - 16 - pillH >= MARGIN.top
+              const canFitAbove = y - 16 - pillH >= MARGIN.top
+              const canFitBelow = y + 16 + pillH <= MARGIN.top + plotH
+              const preferAbove = selectedBand.gain_db >= 0
+              const above =
+                preferAbove
+                  ? canFitAbove || !canFitBelow
+                  : !canFitBelow && canFitAbove
               const py = above ? y - 16 - pillH : y + 16
               return (
-                <g pointerEvents="none">
-                  <rect
-                    x={px}
-                    y={py}
-                    width={pillW}
-                    height={pillH}
-                    fill="var(--primary)"
-                  />
-                  <text
-                    x={px + pillW / 2}
-                    y={py + 12.6}
-                    textAnchor="middle"
-                    fontSize={9.2}
-                    fontWeight={750}
-                    fill="var(--primary-foreground)"
-                    className="tabular-nums"
-                  >
-                    {label}
-                  </text>
+                <g
+                  pointerEvents="none"
+                  className="transition-transform duration-100 ease-out"
+                  style={{ transform: `translate(${px}px, ${py}px)` }}
+                >
+                  <g className="animate-in fade-in-0 duration-150">
+                    <rect
+                      x={0}
+                      y={0}
+                      width={pillW}
+                      height={pillH}
+                      fill="var(--primary)"
+                    />
+                    <text
+                      x={pillW / 2}
+                      y={12.6}
+                      textAnchor="middle"
+                      fontSize={9.2}
+                      fontWeight={750}
+                      fill="var(--primary-foreground)"
+                      className="tabular-nums"
+                    >
+                      {label}
+                    </text>
+                  </g>
                 </g>
               )
             })()

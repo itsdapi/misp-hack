@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon, LockIcon } from "lucide-react"
 
+import { TooltipHint } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 import { isSharedNode, type NodeDiff } from "@/lib/diff"
 import { modeLabel } from "@/lib/types"
@@ -23,62 +24,72 @@ interface RailItemProps {
 function RailItem({ node, editable, shared, selected, modifiedRows, collapsed, kind, onSelect }: RailItemProps) {
   const { t } = useI18n()
   const meta = nodeMetaFor(node)
+  const protocol = node.protocolName || node.id
+  const modifiedTitle = modifiedRows > 0 ? t("rail.modifiedRowsTitle", { count: modifiedRows }) : null
+  const hint = modifiedTitle ? (
+    <span className="block">
+      <span className="block font-medium text-foreground">{protocol}</span>
+      <span className="block text-muted-foreground">{modifiedTitle}</span>
+    </span>
+  ) : protocol
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      title={node.protocolName || node.id}
-      onClick={onSelect}
-      className={cn(
-        "group relative flex h-[42px] w-full items-center gap-2 border-l-2 px-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-        selected
-          ? "border-l-primary bg-[#1b1d1d]"
-          : "border-l-transparent hover:bg-accent/55"
-      )}
-    >
-      <span
+    <TooltipHint content={hint} side="right">
+      <button
+        type="button"
+        aria-pressed={selected}
+        data-node-protocol={protocol}
+        onClick={onSelect}
         className={cn(
-          "flex size-[23px] shrink-0 items-center justify-center",
+          "group relative flex h-[42px] w-full items-center gap-2 border-l-2 px-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
           selected
-            ? "text-primary"
-            : editable ? "text-foreground/75" : "text-muted-foreground/70"
+            ? "border-l-primary bg-[#1b1d1d]"
+            : "border-l-transparent hover:bg-accent/55"
         )}
       >
-        {kind === "readonly" ? (
-          <LockIcon className="size-3" />
-        ) : (
-          <span className="font-mono text-[8px] font-semibold">{kind === "vbass" ? "VB" : "EQ"}</span>
-        )}
-      </span>
-      {!collapsed ? <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-1.5">
-          <span
-            className={cn(
-              "truncate text-[12px] leading-tight font-medium",
-              selected ? "text-primary" : "text-foreground/90"
-            )}
-          >
-            {nodeLabel(node)}
-          </span>
+        <span
+          className={cn(
+            "flex size-[23px] shrink-0 items-center justify-center",
+            selected
+              ? "text-primary"
+              : editable ? "text-foreground/75" : "text-muted-foreground/70"
+          )}
+        >
+          {kind === "readonly" ? (
+            <LockIcon className="size-3" />
+          ) : (
+            <span className="font-mono text-[8px] font-semibold">{kind === "vbass" ? "VB" : "EQ"}</span>
+          )}
         </span>
-        <span className="flex w-full items-center gap-1 text-[9.5px] leading-tight text-muted-foreground">
-          <span className="truncate">{meta.role}</span>
-          {editable ? (
+        {!collapsed ? <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex items-center gap-1.5">
             <span
               className={cn(
-                "ml-auto shrink-0 rounded-sm border px-1 py-px text-[8.5px] leading-none",
-                shared
-                  ? "border-primary/30 text-primary/90"
-                  : "border-border text-muted-foreground"
+                "truncate text-[12px] leading-tight font-medium",
+                selected ? "text-primary" : "text-foreground/90"
               )}
             >
-              {shared ? t("rail.shared") : t("rail.perMode")}
+              {nodeLabel(node)}
             </span>
-          ) : null}
-        </span>
-      </span> : null}
-      {modifiedRows > 0 ? <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" title={t("rail.modifiedRowsTitle", { count: modifiedRows })} aria-label={t("rail.modifiedRowsTitle", { count: modifiedRows })} /> : null}
-    </button>
+          </span>
+          <span className="flex w-full items-center gap-1 text-[9.5px] leading-tight text-muted-foreground">
+            <span className="truncate">{meta.role}</span>
+            {editable ? (
+              <span
+                className={cn(
+                  "ml-auto shrink-0 rounded-sm border px-1 py-px text-[8.5px] leading-none",
+                  shared
+                    ? "border-primary/30 text-primary/90"
+                    : "border-border text-muted-foreground"
+                )}
+              >
+                {shared ? t("rail.shared") : t("rail.perMode")}
+              </span>
+            ) : null}
+          </span>
+        </span> : null}
+        {modifiedTitle ? <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" aria-label={modifiedTitle} /> : null}
+      </button>
+    </TooltipHint>
   )
 }
 
@@ -123,7 +134,9 @@ export function NodeRail({ diffs }: { diffs: NodeDiff[] }) {
     <aside style={{ width: collapsed ? 46 : railWidth }} className="flex shrink-0 flex-col border-r border-border bg-[#0e1010]">
       <div className="flex h-[42px] shrink-0 items-center justify-between border-b border-border/70 px-2">
         {!collapsed ? <span className="text-[9px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">{t("rail.nodes")}</span> : null}
-        <button type="button" aria-label={collapsed ? t("rail.expandChain") : t("rail.collapseChain")} title={collapsed ? t("rail.expandChain") : t("rail.collapseChain")} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} className="ml-auto rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground">{collapsed ? <ChevronsRightIcon className="size-3.5" /> : <ChevronsLeftIcon className="size-3.5" />}</button>
+        <TooltipHint content={collapsed ? t("rail.expandChain") : t("rail.collapseChain")} side="right">
+          <button type="button" aria-label={collapsed ? t("rail.expandChain") : t("rail.collapseChain")} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} className="ml-auto rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground">{collapsed ? <ChevronsRightIcon className="size-3.5" /> : <ChevronsLeftIcon className="size-3.5" />}</button>
+        </TooltipHint>
       </div>
 
       <div className={cn("studio-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto", collapsed ? "p-1" : "p-1.5")}>
@@ -152,7 +165,7 @@ export function NodeRail({ diffs }: { diffs: NodeDiff[] }) {
         )}
 
         </> : groups.editable.map((node) => <RailItem key={node.id} node={node} editable shared={isSharedNode(node, doc.modes)} selected={node.id === ui.selectedNodeId} modifiedRows={rowsFor(node.id)} collapsed kind={resolveNodeConfig(doc, node, ui.mode).kind} onSelect={() => selectNode(node.id)} />)}
-        {collapsed && groups.readOnly.length > 0 ? <div className="mt-1 border-t border-border pt-1"><button type="button" aria-label={t("rail.readOnlyNodes", { count: groups.readOnly.length })} title={t("rail.readOnlyNodes", { count: groups.readOnly.length })} aria-expanded={readOnlyOpen} onClick={() => setReadOnlyOpen((open) => !open)} className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent"><LockIcon className="size-3.5" /></button>{readOnlyOpen && groups.readOnly.map((node) => <RailItem key={node.id} node={node} editable={false} shared={false} selected={node.id === ui.selectedNodeId} modifiedRows={rowsFor(node.id)} collapsed kind="readonly" onSelect={() => selectNode(node.id)} />)}</div> : null}
+        {collapsed && groups.readOnly.length > 0 ? <div className="mt-1 border-t border-border pt-1"><TooltipHint content={t("rail.readOnlyNodes", { count: groups.readOnly.length })} side="right"><button type="button" aria-label={t("rail.readOnlyNodes", { count: groups.readOnly.length })} aria-expanded={readOnlyOpen} onClick={() => setReadOnlyOpen((open) => !open)} className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent"><LockIcon className="size-3.5" /></button></TooltipHint>{readOnlyOpen && groups.readOnly.map((node) => <RailItem key={node.id} node={node} editable={false} shared={false} selected={node.id === ui.selectedNodeId} modifiedRows={rowsFor(node.id)} collapsed kind="readonly" onSelect={() => selectNode(node.id)} />)}</div> : null}
         {!collapsed && groups.readOnly.length > 0 ? (
           <div className="mt-2 border-t border-border/60 pt-1.5">
             <button

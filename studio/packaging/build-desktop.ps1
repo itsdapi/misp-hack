@@ -26,6 +26,9 @@ Initialize-MispBuildEnv -Root $root
 
 $tauri = Join-Path $root 'studio/tauri.ps1'
 if ($Mode -eq 'dev') {
+  # Dev runs are normal app sessions: use the real per-user LocalAppData so
+  # snapshots and flash history are shared with installed builds.
+  $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
   & $tauri dev @ExtraArgs
   exit $LASTEXITCODE
 }

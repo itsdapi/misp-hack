@@ -128,6 +128,7 @@ export function useSnapshotActions() {
 
     const replaceWorkspaceFromSnapshot = async (snapshotId: string): Promise<boolean> => {
       try {
+        const hadWorkspace = useStudioStore.getState().document !== null
         const loaded = await loadValidatedSnapshot(snapshotId)
         useStudioStore.getState().replaceWorkspaceWithLoaded({
           document: loaded.document,
@@ -135,7 +136,11 @@ export function useSnapshotActions() {
           sourcePath: loaded.sourcePath,
           baselinePath: loaded.baselinePath,
         })
-        toast.success(t("snap.replacedToast"), { description: t("snap.replacedDesc") })
+        if (hadWorkspace) {
+          toast.success(t("snap.replacedToast"), { description: t("snap.replacedDesc") })
+        } else {
+          toast.success(t("snap.startedToast"), { description: t("snap.startedDesc") })
+        }
         return true
       } catch (error) {
         toastError(t("snap.actionFailed"), { description: messageOf(error), duration: 8000 })
@@ -198,6 +203,30 @@ export function useSnapshotActions() {
       return true
     }
 
+    const clearSnapshots = async (): Promise<boolean> => {
+      const store = useStudioStore.getState()
+      const protectedPaths = [store.baselinePath, store.sourcePath, store.viewingSnapshot?.baselinePath]
+        .filter((p): p is string => Boolean(p))
+      const res = await getBackend().request<{ deleted: string[]; skipped: string[] }>(
+        "clear_snapshots",
+        { protectedPaths }
+      )
+      if (!res.ok || !res.data) {
+        toastError(t("snap.actionFailed"), { description: res.error, duration: 8000 })
+        return false
+      }
+      const deleted = res.data.deleted ?? []
+      const skipped = res.data.skipped ?? []
+      await refreshSnapshots()
+      toast.success(t("snap.clearedToast"), {
+        description:
+          skipped.length > 0
+            ? t("snap.clearedDescSkipped", { count: deleted.length, skipped: skipped.length })
+            : t("snap.clearedDesc", { count: deleted.length }),
+      })
+      return true
+    }
+
     return {
       refreshSnapshots,
       openSnapshotForView,
@@ -206,6 +235,7 @@ export function useSnapshotActions() {
       saveWorkspaceAsSnapshot,
       updateNote,
       deleteSnapshot,
+      clearSnapshots,
     }
   }, [])
 }

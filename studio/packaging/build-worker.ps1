@@ -42,6 +42,7 @@ $ErrorActionPreference = 'Stop'
   --hidden-import misp.stream_model `
   --hidden-import misp.sound_flash `
   --hidden-import misp.snapshots `
+  --hidden-import misp.log_export `
   --hidden-import tools.build_tuning `
   --hidden-import tools.build_stream_patch `
   --hidden-import tools.build_sector_patch `

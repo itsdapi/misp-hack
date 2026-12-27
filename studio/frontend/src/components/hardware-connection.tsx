@@ -2,6 +2,7 @@ import { LoaderCircleIcon, RefreshCwIcon, UsbIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { TooltipHint } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 import { getBackend } from "@/lib/backend"
 import {
@@ -47,37 +48,39 @@ export function HardwareConnectionControl() {
 
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <Badge
-        variant={connectionBadgeVariant(phase)}
-        className="gap-1.5 border-transparent bg-transparent px-2 py-1 text-[10.5px] font-normal"
-        title={hint}
-      >
-        <span>{label}</span>
-      </Badge>
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        className={cn("w-[84px]", checkMode === "background" && "disabled:opacity-100")}
-        disabled={checkMode !== null || isBrowser}
-        aria-busy={isProbing}
-        onClick={() => void check()}
-        title={isBrowser ? t("hw.connection.browserTitle") : t("hw.connection.probeTitle")}
-        aria-label={isProbing ? t("hw.connection.probingAria") : t("hw.connection.detectAria")}
-      >
-        {isProbing ? (
-          <LoaderCircleIcon className="size-3 animate-spin" />
-        ) : (
-          <RefreshCwIcon className="size-3" />
-        )}
-        <span>
-          {isProbing
-            ? t("hw.connection.probingAction")
-            : phase === "idle"
-              ? t("hw.connection.detectAction")
-              : t("hw.connection.retryAction")}
-        </span>
-      </Button>
+      <TooltipHint content={hint}>
+        <Badge
+          variant={connectionBadgeVariant(phase)}
+          className="gap-1.5 border-transparent bg-transparent px-2 py-1 text-[10.5px] font-normal"
+        >
+          <span>{label}</span>
+        </Badge>
+      </TooltipHint>
+      <TooltipHint content={isBrowser ? t("hw.connection.browserTitle") : t("hw.connection.probeTitle")}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className={cn("w-[84px]", checkMode === "background" && "disabled:opacity-100")}
+          disabled={checkMode !== null || isBrowser}
+          aria-busy={isProbing}
+          onClick={() => void check()}
+          aria-label={isProbing ? t("hw.connection.probingAria") : t("hw.connection.detectAria")}
+        >
+          {isProbing ? (
+            <LoaderCircleIcon className="size-3 animate-spin" />
+          ) : (
+            <RefreshCwIcon className="size-3" />
+          )}
+          <span>
+            {isProbing
+              ? t("hw.connection.probingAction")
+              : phase === "idle"
+                ? t("hw.connection.detectAction")
+                : t("hw.connection.retryAction")}
+          </span>
+        </Button>
+      </TooltipHint>
     </div>
   )
 }
@@ -104,26 +107,27 @@ export function HardwareConnectionPanel() {
           <UsbIcon className="size-3" />
           <span>{connectionLabel(connection.phase)}</span>
         </Badge>
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          disabled={isProbing || isBrowser}
-          aria-busy={isProbing}
-          onClick={() => void probeConnection()}
-          title={isBrowser ? t("hw.connection.browserTitle") : t("hw.connection.probeTitle")}
-        >
-          {isProbing ? (
-            <LoaderCircleIcon className="size-3 animate-spin" />
-          ) : (
-            <RefreshCwIcon className="size-3" />
-          )}
-          {isProbing
-            ? t("hw.connection.probingAction")
-            : connection.phase === "idle"
-              ? t("hw.connection.detectButton")
-              : t("hw.connection.retryButton")}
-        </Button>
+        <TooltipHint content={isBrowser ? t("hw.connection.browserTitle") : t("hw.connection.probeTitle")}>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={isProbing || isBrowser}
+            aria-busy={isProbing}
+            onClick={() => void probeConnection()}
+          >
+            {isProbing ? (
+              <LoaderCircleIcon className="size-3 animate-spin" />
+            ) : (
+              <RefreshCwIcon className="size-3" />
+            )}
+            {isProbing
+              ? t("hw.connection.probingAction")
+              : connection.phase === "idle"
+                ? t("hw.connection.detectButton")
+                : t("hw.connection.retryButton")}
+          </Button>
+        </TooltipHint>
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground" role="status">
         {connectionHint(connection)}

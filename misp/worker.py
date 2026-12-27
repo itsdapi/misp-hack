@@ -680,6 +680,21 @@ def dispatch(request: dict[str, Any]) -> Any:
             protected_paths=payload.get("protectedPaths", []),
             root_dir=payload.get("rootDir"),
         )
+    if operation == "clear_snapshots":
+        from misp import snapshots
+
+        return snapshots.clear_snapshots(
+            protected_paths=payload.get("protectedPaths", []),
+            root_dir=payload.get("rootDir"),
+        )
+    if operation == "export_logs":
+        from misp.log_export import export_logs
+
+        return export_logs(
+            payload["path"],
+            app_data_dir=payload.get("appDataDir"),
+            misp_data_dir=payload.get("mispDataDir"),
+        )
     raise ValueError("unknown operation")
 
 

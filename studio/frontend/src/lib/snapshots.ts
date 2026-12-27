@@ -61,6 +61,10 @@ export interface SnapshotLabels {
   deleteSnapshot: string
   deleteConfirmTitle: string
   deleteConfirmDesc: (name: string) => string
+  clearSnapshots: string
+  clearConfirmTitle: string
+  clearConfirmDesc: (count: number) => string
+  clearConfirm: string
   overwriteTitle: string
   overwriteDesc: string
   cancel: string

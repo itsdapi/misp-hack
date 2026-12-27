@@ -22,7 +22,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { TooltipHint } from "@/components/ui/tooltip"
 import { t, useI18n } from "@/i18n"
 import { diffByNode, isSharedNode, type NodeDiff } from "@/lib/diff"
 import { formatSigned } from "@/lib/format"
@@ -50,49 +50,50 @@ type CanvasFlowNode = SignalFlowNode | LaneLabelFlowNode
 function SignalNodeView({ data }: NodeProps<SignalFlowNode>) {
   const { t } = useI18n()
   return (
-    <div
-      title={data.fullTitle}
-      data-selected={data.selected || undefined}
-      data-editable={data.editable || undefined}
-      className={cn(
-        "group relative flex h-[46px] w-[148px] items-center gap-2 border bg-card px-2 transition-colors",
-        data.selected
-          ? "border-primary bg-primary text-primary-foreground ring-1 ring-primary/30"
-          : "border-border/85 hover:border-muted-foreground/45"
-      )}
-    >
-      <Handle
-        type="target"
-        position={Position.Left}
-        isConnectable={false}
-        className="!left-[-4px] !size-[7px] !border-background !bg-muted-foreground/70"
-      />
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-        <div className="flex items-center gap-1">
-          <span
-            className={cn(
-              "truncate text-[10.5px] leading-none font-semibold tracking-tight",
-              data.selected ? "text-primary-foreground" : "text-foreground/95",
-              !data.editable && !data.selected && "text-foreground/75"
-            )}
-          >
-            {data.label}
+    <TooltipHint content={data.fullTitle}>
+      <div
+        data-selected={data.selected || undefined}
+        data-editable={data.editable || undefined}
+        className={cn(
+          "group relative flex h-[46px] w-[148px] items-center gap-2 border bg-card px-2 transition-colors",
+          data.selected
+            ? "border-primary bg-primary text-primary-foreground ring-1 ring-primary/30"
+            : "border-border/85 hover:border-muted-foreground/45"
+        )}
+      >
+        <Handle
+          type="target"
+          position={Position.Left}
+          isConnectable={false}
+          className="!left-[-4px] !size-[7px] !border-background !bg-muted-foreground/70"
+        />
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+          <div className="flex items-center gap-1">
+            <span
+              className={cn(
+                "truncate text-[10.5px] leading-none font-semibold tracking-tight",
+                data.selected ? "text-primary-foreground" : "text-foreground/95",
+                !data.editable && !data.selected && "text-foreground/75"
+              )}
+            >
+              {data.label}
+            </span>
+            {data.modified ? (
+              <span className={cn("size-1.5 shrink-0 rounded-full", data.selected ? "bg-primary-foreground" : "bg-primary")} aria-label={t("signal.modifiedAria")} />
+            ) : null}
+          </div>
+          <span className={cn("truncate text-[8.5px] leading-none", data.selected ? "text-primary-foreground/80" : "text-muted-foreground")}>
+            {data.subtitle}
           </span>
-          {data.modified ? (
-            <span className={cn("size-1.5 shrink-0 rounded-full", data.selected ? "bg-primary-foreground" : "bg-primary")} aria-label={t("signal.modifiedAria")} />
-          ) : null}
         </div>
-        <span className={cn("truncate text-[8.5px] leading-none", data.selected ? "text-primary-foreground/80" : "text-muted-foreground")}>
-          {data.subtitle}
-        </span>
+        <Handle
+          type="source"
+          position={Position.Right}
+          isConnectable={false}
+          className="!right-[-4px] !size-[7px] !border-background !bg-muted-foreground/70"
+        />
       </div>
-      <Handle
-        type="source"
-        position={Position.Right}
-        isConnectable={false}
-        className="!right-[-4px] !size-[7px] !border-background !bg-muted-foreground/70"
-      />
-    </div>
+    </TooltipHint>
   )
 }
 
@@ -361,12 +362,11 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
         </div>
         <div className="ml-auto flex min-w-0 shrink items-center justify-end gap-1 overflow-hidden">
           {hiddenCount > 0 ? (
-            <span
-              className="hidden text-[10px] text-muted-foreground lg:inline"
-              title={t("signal.hiddenEdgesTitle")}
-            >
-              {t("signal.hiddenEdges", { count: hiddenCount })}
-            </span>
+            <TooltipHint content={t("signal.hiddenEdgesTitle")}>
+              <span className="hidden text-[10px] text-muted-foreground lg:inline">
+                {t("signal.hiddenEdges", { count: hiddenCount })}
+              </span>
+            </TooltipHint>
           ) : null}
           <span className="hidden truncate text-[9px] text-muted-foreground tabular-nums 2xl:inline">
             {showAllNodes || visibleNodeCount === doc.topology.nodes.length
@@ -377,34 +377,40 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
                   total: doc.topology.nodes.length,
                 })}
           </span>
-          <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={() => focusSelectedNode(200)} title={t("signal.focusSelectedTitle")}>
-            {t("signal.focusSelected")}
-          </Button>
-          <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={() => fitOverview(260)} title={t("signal.fitAllTitle")}>
-            {t("signal.fitAll")}
-          </Button>
+          <TooltipHint content={t("signal.focusSelectedTitle")}>
+            <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={() => focusSelectedNode(200)}>
+              {t("signal.focusSelected")}
+            </Button>
+          </TooltipHint>
+          <TooltipHint content={t("signal.fitAllTitle")}>
+            <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={() => fitOverview(260)}>
+              {t("signal.fitAll")}
+            </Button>
+          </TooltipHint>
           {doc.topology.nodes.length > visibleNodeCount ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]"
-              onClick={() => setShowAllNodes(true)}
-              title={t("signal.showAllTitle")}
-            >
-              {t("signal.showAll")}
-            </Button>
+            <TooltipHint content={t("signal.showAllTitle")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]"
+                onClick={() => setShowAllNodes(true)}
+              >
+                {t("signal.showAll")}
+              </Button>
+            </TooltipHint>
           ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]"
-              onClick={() => setShowAllNodes(false)}
-              title={t("signal.mediaOnlyTitle")}
-            >
-              {t("signal.mediaOnly")}
-            </Button>
+            <TooltipHint content={t("signal.mediaOnlyTitle")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]"
+                onClick={() => setShowAllNodes(false)}
+              >
+                {t("signal.mediaOnly")}
+              </Button>
+            </TooltipHint>
           )}
           <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={handleResetLayout}>
             {t("signal.resetLayout")}
@@ -441,48 +447,39 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
             color="var(--border)"
           />
           <Panel position="bottom-right" className="!m-2 flex flex-col gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon-xs"
-                  aria-label={t("signal.zoomInAria")}
-                  onClick={() => void zoomIn({ duration: 140 })}
-                >
-                  <PlusIcon />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="left">{t("signal.zoomIn")}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon-xs"
-                  aria-label={t("signal.zoomOutAria")}
-                  onClick={() => void zoomOut({ duration: 140 })}
-                >
-                  <MinusIcon />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="left">{t("signal.zoomOut")}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon-xs"
-                  aria-label={t("signal.fitCanvasAria")}
-                  onClick={() => void fitView({ padding: 0.12, duration: 220 })}
-                >
-                  <Maximize2Icon />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="left">{t("signal.fitCanvas")}</TooltipContent>
-            </Tooltip>
+            <TooltipHint content={t("signal.zoomIn")} side="left">
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon-xs"
+                aria-label={t("signal.zoomInAria")}
+                onClick={() => void zoomIn({ duration: 140 })}
+              >
+                <PlusIcon />
+              </Button>
+            </TooltipHint>
+            <TooltipHint content={t("signal.zoomOut")} side="left">
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon-xs"
+                aria-label={t("signal.zoomOutAria")}
+                onClick={() => void zoomOut({ duration: 140 })}
+              >
+                <MinusIcon />
+              </Button>
+            </TooltipHint>
+            <TooltipHint content={t("signal.fitCanvas")} side="left">
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon-xs"
+                aria-label={t("signal.fitCanvasAria")}
+                onClick={() => void fitView({ padding: 0.12, duration: 220 })}
+              >
+                <Maximize2Icon />
+              </Button>
+            </TooltipHint>
           </Panel>
         </ReactFlow>
       </div>

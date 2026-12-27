@@ -3,6 +3,7 @@ import { RefreshCwIcon, UsbIcon } from "lucide-react"
 
 import { HardwareErrorDialog } from "@/components/hardware-error-dialog"
 import { Button } from "@/components/ui/button"
+import { TooltipHint } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 import { getBackend } from "@/lib/backend"
 import { usbDeviceCheckDetail } from "@/lib/hardware"
@@ -82,22 +83,23 @@ export function MaintenanceDeviceCheck({
           </span>
         ) : null}
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="xs"
-        className={cn("w-[94px]", checkMode === "background" && !disabled && "disabled:opacity-100")}
-        disabled={checkMode !== null || disabled || !desktop}
-        loading={checking}
-        onClick={async () => {
-          const updated = await check()
-          if (updated?.state === "error") setError(updated.error)
-        }}
-        title={desktop ? undefined : t("hw.check.desktopTitle")}
-      >
-        {!checking && <RefreshCwIcon className="size-3" />}
-        {checking ? t("hw.check.checkingAction") : t("hw.check.recheck")}
-      </Button>
+      <TooltipHint content={desktop ? undefined : t("hw.check.desktopTitle")}>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          className={cn("w-[94px]", checkMode === "background" && !disabled && "disabled:opacity-100")}
+          disabled={checkMode !== null || disabled || !desktop}
+          loading={checking}
+          onClick={async () => {
+            const updated = await check()
+            if (updated?.state === "error") setError(updated.error)
+          }}
+        >
+          {!checking && <RefreshCwIcon className="size-3" />}
+          {checking ? t("hw.check.checkingAction") : t("hw.check.recheck")}
+        </Button>
+      </TooltipHint>
       <HardwareErrorDialog
         title={t("hw.check.failed")}
         error={error}

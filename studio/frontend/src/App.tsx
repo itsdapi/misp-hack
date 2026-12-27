@@ -9,6 +9,7 @@ import { StudioWorkspace } from "@/components/studio-workspace"
 import { Toolbar } from "@/components/toolbar"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
+import { UserGuideDialog } from "@/components/user-guide-dialog"
 import { Welcome } from "@/components/welcome"
 import {
   isNativeCloseAllowed,
@@ -33,12 +34,19 @@ export default function App() {
   const { t } = useI18n()
   const hasDocument = useStudioStore((state) => state.document !== null)
   const autoUsbRefresh = useStudioStore((state) => state.autoUsbRefresh)
+  const userGuideSeen = useStudioStore((state) => state.userGuideSeen)
   const actions = useProjectActions()
   const jsonInputRef = useRef<HTMLInputElement>(null)
   const [dragActive, setDragActive] = useState(false)
   const dragDepth = useRef(0)
 
   useEffect(() => registerJsonPicker(() => jsonInputRef.current?.click()), [])
+
+  // Show the mandatory user guide the first time the editor workspace opens.
+  useEffect(() => {
+    if (!hasDocument || userGuideSeen) return
+    useStudioStore.getState().openUserGuide()
+  }, [hasDocument, userGuideSeen])
 
   useEffect(() => {
     if (!autoUsbRefresh || !isTauriRuntime()) return
@@ -67,7 +75,7 @@ export default function App() {
       const isTextEntry =
         tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(target?.isContentEditable)
       const state = useStudioStore.getState()
-      if (state.unsavedIntent || state.ui.hardwareDialog || state.previewRunning) return
+      if (state.unsavedIntent || state.ui.hardwareDialog || state.previewRunning || state.userGuideOpen) return
 
       if (key === "s") {
         event.preventDefault()
@@ -217,6 +225,7 @@ export default function App() {
         <SnapshotDrawerHost />
         <HardwareDialog />
         <CloseConfirmDialog />
+        <UserGuideDialog />
         <Toaster />
       </div>
     </TooltipProvider>

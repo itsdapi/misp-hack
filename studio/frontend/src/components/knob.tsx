@@ -2,12 +2,14 @@ import * as React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { cn, clamp } from "@/lib/utils"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipHint, TooltipTrigger } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 
 const START_DEG = -135
 const END_DEG = 135
 const SWEEP_DEG = END_DEG - START_DEG
+// Vertical mouse travel (px) needed to sweep the full range at normal speed.
+const DRAG_RANGE_PX = 340
 
 function polar(cx: number, cy: number, radius: number, deg: number) {
   const rad = (deg * Math.PI) / 180
@@ -160,8 +162,8 @@ export function Knob({
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
     if (!drag) return
-    const fine = event.shiftKey ? 0.25 : 1
-    const deltaNorm = ((drag.startY - event.clientY) / 170) * fine
+    const fine = (event.shiftKey ? 0.25 : 1) * (event.altKey ? 0.5 : 1)
+    const deltaNorm = ((drag.startY - event.clientY) / DRAG_RANGE_PX) * fine
     const next = fromNorm(clamp(drag.startNorm + deltaNorm, 0, 1))
     if (Math.abs(next - drag.lastValue) < 1e-12) return
     if (!drag.moved) {
@@ -189,7 +191,7 @@ export function Knob({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return
     let next: number | null = null
-    const fine = event.shiftKey ? 0.1 : 1
+    const fine = (event.shiftKey ? 0.1 : 1) * (event.altKey ? 0.5 : 1)
     if (event.key === "ArrowUp" || event.key === "ArrowRight") {
       next = log ? fromNorm(norm + 0.02 * fine) : snapToStep(safeValue + step * fine, min, max, step)
     } else if (event.key === "ArrowDown" || event.key === "ArrowLeft") {
@@ -308,25 +310,26 @@ export function Knob({
             onDoubleClick={(event) => event.stopPropagation()}
           />
         ) : (
-          <button
-            type="button"
-            tabIndex={-1}
-            disabled={disabled}
-            title={t("knob.doubleClickEdit")}
-            className={cn(
-              "inline-flex h-5 items-center gap-1 border border-border bg-[#151716] px-1.5 text-[10px] font-medium tabular-nums transition-[color,background-color,border-color,opacity] duration-150 ease-out hover:bg-accent active:brightness-110 outline-none motion-reduce:transition-none",
-              "text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
-              disabled && "pointer-events-none"
-            )}
-            onDoubleClick={(event) => {
-              event.stopPropagation()
-              beginEdit()
-            }}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <span>{format(safeValue)}</span>
-            {unit ? <span className="text-[9px] font-medium text-muted-foreground">{unit}</span> : null}
-          </button>
+          <TooltipHint content={t("knob.doubleClickEdit")}>
+            <button
+              type="button"
+              tabIndex={-1}
+              disabled={disabled}
+              className={cn(
+                "inline-flex h-5 items-center gap-1 border border-border bg-[#151716] px-1.5 text-[10px] font-medium tabular-nums transition-[color,background-color,border-color,opacity] duration-150 ease-out hover:bg-accent active:brightness-110 outline-none motion-reduce:transition-none",
+                "text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50",
+                disabled && "pointer-events-none"
+              )}
+              onDoubleClick={(event) => {
+                event.stopPropagation()
+                beginEdit()
+              }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <span>{format(safeValue)}</span>
+              {unit ? <span className="text-[9px] font-medium text-muted-foreground">{unit}</span> : null}
+            </button>
+          </TooltipHint>
         )}
       </div>
 
