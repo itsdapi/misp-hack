@@ -47,14 +47,6 @@ export function speakerConnectionInstruction(): string {
   return t("hw.instruction.speaker")
 }
 
-export function powerOffInstruction(): string {
-  return t("hw.powerOff.instruction")
-}
-
-export function powerOffDetails(): string {
-  return t("hw.powerOff.details")
-}
-
 export function readOnlyProbeNotice(): string {
   return t("hw.probe.readOnlyNotice")
 }

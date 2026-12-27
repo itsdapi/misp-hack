@@ -230,9 +230,6 @@ export const zh = {
   "hw.connection.vid": "VID：",
   "hw.instruction.speaker":
     "请先开机，使用支持数据传输的 USB 线连接音箱；保持连接后即可进行实时调音。此检测不用于关机维护、提取或刷入。",
-  "hw.powerOff.instruction": "请先关闭音箱，保持 USB 数据线连接",
-  "hw.powerOff.details":
-    "请将音箱关机，用 USB 数据线直连电脑。如果已经接好，请保持连接。操作完成前请勿按电源键或拔线。",
   "hw.flow.aria": "关机维护连接步骤",
   "hw.flow.powerOff": "关闭电源",
   "hw.flow.plugUsb": "插上 USB",

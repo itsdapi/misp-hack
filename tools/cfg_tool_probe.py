@@ -139,6 +139,20 @@ def find_speaker_ports() -> list[str]:
     })
 
 
+def wait_for_normal_mode(timeout: float = 12.0) -> bool:
+    """Wait until the ordinary USB serial speaker interface reappears."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            if find_speaker_ports():
+                return True
+        except Exception:
+            pass
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.25)
+
+
 class Cdc:
     def __init__(self, port: str):
         self.rx, self.tx, self.close = open_port(port)

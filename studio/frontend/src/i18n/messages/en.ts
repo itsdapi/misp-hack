@@ -244,9 +244,6 @@ export const en: Record<MessageKey, string> = {
   "hw.connection.vid": "VID: ",
   "hw.instruction.speaker":
     "Power on the speaker and connect it with a data-capable USB cable; keep it connected for live tuning. This check is not for power-off maintenance, extraction, or flashing.",
-  "hw.powerOff.instruction": "Power off the speaker and keep the USB data cable connected",
-  "hw.powerOff.details":
-    "Power off the speaker and connect it directly to the computer with a USB data cable. If already connected, keep it connected. Do not press the power button or unplug the cable until the operation completes.",
   "hw.flow.aria": "Power-off maintenance connection steps",
   "hw.flow.powerOff": "Power off",
   "hw.flow.plugUsb": "Plug in USB",

@@ -28,6 +28,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
+from tools.cfg_tool_probe import wait_for_normal_mode
+
 _TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
 if str(_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_TOOLS_DIR))
@@ -272,24 +274,6 @@ def _default_session_factory(progress: TextIO):
         yield _DefaultSession(device, loader, block_size)
 
 
-def default_normal_mode_check(timeout: float = 12.0) -> bool:
-    import time as _time
-
-    _prepare_module_paths()
-    deadline = _time.monotonic() + timeout
-    while True:
-        try:
-            from tools.cfg_tool_probe import find_speaker_ports
-
-            if find_speaker_ports():
-                return True
-        except Exception:
-            pass
-        if _time.monotonic() >= deadline:
-            return False
-        _time.sleep(0.25)
-
-
 def run_sound_flash_session(
     job_dir: Path,
     target_image: bytes,
@@ -424,7 +408,7 @@ def run_sound_flash_session(
 
     warnings: list[str] = []
     normal_restored: bool | None = None
-    check = normal_mode_check or default_normal_mode_check
+    check = normal_mode_check or wait_for_normal_mode
     try:
         normal_restored = bool(check())
     except Exception:

@@ -17,6 +17,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
+from tools.cfg_tool_probe import wait_for_normal_mode
+
 JOB_VERSION = 1
 MAX_JOB_BYTES = 256 * 1024
 EXTRACT_JOB_FOLDER = ".misp-jobs"
@@ -154,22 +156,6 @@ def run_windows_uboot(args: list[str], progress: TextIO) -> int:
             sys.stdout = old_stdout
             sys.stderr = old_stderr
     return code
-
-
-def wait_for_normal_mode(timeout: float = 12.0) -> bool:
-    """Wait until the ordinary USB serial speaker interface reappears."""
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            from tools.cfg_tool_probe import find_speaker_ports
-
-            if find_speaker_ports():
-                return True
-        except Exception:
-            pass
-        if time.monotonic() >= deadline:
-            return False
-        time.sleep(0.25)
 
 
 def _validate_job(job_path: Path) -> tuple[Path, dict[str, Any]]:
