@@ -20,7 +20,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 $ErrorActionPreference = 'Stop'
 
-# Unprivileged worker: offline parsing/validation/saving and flash artifact build.
+# Unprivileged worker: document I/O, job preparation and independent verification.
 & $Python -m PyInstaller --noconfirm --clean --onefile `
   --name misp-worker `
   --distpath $dist `
@@ -64,14 +64,15 @@ Copy-Item -Force $built $sidecar
 Write-Host "Worker bundle: $built"
 Write-Host "Tauri externalBin sidecar: $sidecar"
 
-# Elevated hardware helper: wraps the unchanged tools/windows_uboot.py CLI.
-# It contains only hardware transaction code, never document/build logic.
+# Elevated hardware helper: extracts firmware and runs device-bound tuning jobs.
+# The helper also builds the tuning against the firmware read in its loader session.
 & $Python -m PyInstaller --noconfirm --clean --onefile `
   --name misp-hardware-helper `
   --distpath $dist `
   --workpath (Join-Path $work 'hardware-helper/build') `
   --specpath (Join-Path $work 'hardware-helper') `
   --paths $root `
+  --paths (Join-Path $root 'tools') `
   --paths (Join-Path $root 'jl-misctools/firmware') `
   --paths (Join-Path $root 'jl-uboot-tool') `
   --paths (Join-Path $root 'tools/_vendored') `
@@ -81,6 +82,7 @@ Write-Host "Tauri externalBin sidecar: $sidecar"
   --hidden-import tools.windows_usbip `
   --hidden-import tools.cfg_tool_probe `
   --hidden-import misp.sound_flash `
+  --hidden-import misp.firmware `
   --hidden-import scsiio.common `
   --hidden-import scsiio.win32port `
   --hidden-import jltech.uboot `

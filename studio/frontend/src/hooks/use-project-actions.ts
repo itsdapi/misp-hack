@@ -11,7 +11,6 @@ import { openJsonPicker as triggerJsonPicker } from "@/lib/json-picker"
 import { isTauriRuntime } from "@/lib/backend/tauri"
 import type { PreviewResponse, StudioDocument, UnsavedIntent } from "@/lib/types"
 import { parseDocumentText, validateDocument } from "@/lib/validate"
-import { ensureInitialSnapshotSeed } from "@/hooks/use-snapshot-actions"
 import { runStudioTask, useStudioTasks } from "@/hooks/use-studio-tasks"
 import { selectIsDirty, useStudioStore } from "@/store/studio"
 
@@ -100,7 +99,6 @@ export function useProjectActions() {
         baseline: result.document,
         projectPath,
         sourcePath: null,
-        baselinePath: null,
       })
       toast.success(t("project.openedNamed", { name: result.document.name || label }), {
         description: t("project.openedSnapshotDesc"),
@@ -140,7 +138,6 @@ export function useProjectActions() {
         baseline: validation.document,
         projectPath: path,
         sourcePath: null,
-        baselinePath: null,
       })
       toast.success(t("project.openedNamed", { name: validation.document.name || baseName(path) }), {
         description: t("project.openedCurrentFileDesc", { path }),
@@ -209,7 +206,6 @@ export function useProjectActions() {
       const response = await getBackend().request<{
         document: unknown
         source: { path: string; kind: "image" | "stream"; size: number; sha256: string }
-        baseline: { path: string; size: number; sha256: string } | null
         streamPath: string
       }>("load_firmware", { path })
       if (!response.ok) {
@@ -227,15 +223,12 @@ export function useProjectActions() {
         return false
       }
       const doc = validation.document
-      const baselinePath = payload.baseline?.path ?? null
       useStudioStore.getState().loadDocument(doc, {
         baselineKind: "firmware",
         baseline: doc,
         sourcePath: payload.streamPath ?? path,
-        baselinePath,
         projectPath: null,
       })
-      if (baselinePath) ensureInitialSnapshotSeed(baselinePath, doc)
       toast.success(t("project.firmwareParsed"), {
         description: t("project.firmwareParsedDesc", {
           model: doc.device.model,
@@ -244,7 +237,6 @@ export function useProjectActions() {
             payload.source?.kind === "image"
               ? t("project.sourceImage")
               : t("project.sourceStream"),
-          baseline: baselinePath ? t("project.baselineSaved") : t("project.baselineMissing"),
         }),
       })
       return true
@@ -439,7 +431,7 @@ export function useProjectActions() {
         const mode = state.ui.mode
         const side: "A" | "B" = state.ui.compare === "A" ? "A" : "B"
         // Immutable snapshot at click time: later edits only affect the next Preview.
-        const snapshot = side === "A" && state.baseline ? state.baseline : state.document
+        const snapshot = state.viewingSnapshot?.document ?? (side === "A" && state.baseline ? state.baseline : state.document)
         const validation = validateDocument(snapshot)
         state.startPreview({ mode, side })
         const finishFailed = (message: string) => {

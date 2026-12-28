@@ -67,7 +67,6 @@ function loadFirmwareDoc(doc: StudioDocument) {
     baselineKind: "firmware",
     baseline: cloneDoc(doc),
     sourcePath: "C:\\fw\\stream.bin",
-    baselinePath: "C:\\fw\\baseline.bin",
   })
 }
 
@@ -346,31 +345,22 @@ test("viewing a snapshot is read-only and does not touch workspace, then replace
 
   const snapDoc = cloneDoc(ws)
   snapDoc.configs["eq-s"] = { kind: "eq", value: makeEq(-3, -2) }
-  const snapBase = cloneDoc(ws)
   useStudioStore.getState().setViewingSnapshot({
     meta: {
       id: "s-test-1",
       kind: "flash",
       createdAt: 1000,
       note: "V-old",
-      baselineSha256: "b".repeat(64),
-      targetSha256: "c".repeat(64),
-      sourceStreamSha256: ws.device.sourceSha256,
       model: ws.device.model,
-      dirPath: "C:\\snaps\\s-test-1",
       valid: true,
     },
     document: snapDoc,
-    baselineDocument: snapBase,
-    baselinePath: "C:\\snaps\\s-test-1\\baseline.bin",
-    sourcePath: "C:\\snaps\\s-test-1\\source-stream.bin",
-    targetImagePath: "C:\\snaps\\s-test-1\\firmware.bin",
   })
 
   const viewingState = useStudioStore.getState()
   assert.equal(viewingState.document, workspaceBeforeView, "workspace document untouched while viewing")
   assert.equal(selectDisplayedDocument(viewingState), snapDoc)
-  assert.equal(selectDisplayedBaseline(viewingState), snapBase)
+  assert.equal(selectDisplayedBaseline(viewingState), snapDoc)
   assert.equal(selectCanUndo(viewingState), false, "undo disabled while viewing history")
 
   viewingState.applyConfigEdit("eq-s", (draft) => {
@@ -382,12 +372,7 @@ test("viewing a snapshot is read-only and does not touch workspace, then replace
   assert.equal(useStudioStore.getState().document, workspaceBeforeView, "workspace preserved against silent edits")
 
   const cur = useStudioStore.getState()
-  cur.replaceWorkspaceWithLoaded({
-    document: snapDoc,
-    baselineDocument: snapBase,
-    sourcePath: "C:\\snaps\\s-test-1\\source-stream.bin",
-    baselinePath: "C:\\snaps\\s-test-1\\baseline.bin",
-  })
+  cur.replaceWorkspaceWithLoaded(snapDoc)
   const replaced = useStudioStore.getState()
   assert.equal(replaced.viewingSnapshot, null)
   assert.equal(replaced.document, snapDoc)

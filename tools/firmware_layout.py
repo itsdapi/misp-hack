@@ -44,6 +44,10 @@ TOP_HEADER_KEY = 0xFFFF
 TOP_HEADER_SIZE = 32
 ENTRY_HEADER_SIZE = 32
 RESOURCE_NAMES = ("tone_en", "cfg_tool.bin", "p11_code.bin", "stream.bin")
+# Runtime VM / settings state is rewritten by the speaker itself and is not part
+# of the firmware identity. It may legitimately differ from an earlier backup.
+RUNTIME_STATE_START = 0x123000
+RUNTIME_STATE_END = 0x125000
 
 
 @dataclass(frozen=True)
@@ -229,6 +233,90 @@ def parse_image_layout(image: bytes, layout: FirmwareLayout | None = None) -> Im
     if layout is not None and info.layout != layout:
         raise ValueError("firmware layout differs from expected layout")
     return info
+
+
+def find_unexpected_differences(
+    device: bytes,
+    target: bytes,
+    layout: FirmwareLayout,
+    *,
+    tuning_start: int | None = None,
+    tuning_end: int | None = None,
+) -> dict:
+    """Describe differences outside the tuning area and runtime state region.
+
+    ``device`` is the image extracted from the speaker and ``target`` is the
+    image about to be flashed. Differences inside the tuning area are expected
+    (that is what gets written); differences in the runtime VM / settings region
+    are ignored because the speaker updates them itself.
+    """
+    if len(device) != IMAGE_SIZE or len(target) != IMAGE_SIZE:
+        raise ValueError("device and target images must each be exactly 2 MiB")
+    start = layout.stream_entry_start if tuning_start is None else tuning_start
+    end = layout.stream_entry_end if tuning_end is None else tuning_end
+    if not (0 <= start <= end <= IMAGE_SIZE):
+        raise ValueError("invalid tuning range")
+
+    ignored = sorted([(start, end), (RUNTIME_STATE_START, RUNTIME_STATE_END)])
+    merged: list[tuple[int, int]] = []
+    for range_start, range_end in ignored:
+        if range_start < 0 or range_end > IMAGE_SIZE or range_start > range_end:
+            raise ValueError("invalid ignored range")
+        if merged and range_start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(range_end, merged[-1][1]))
+        else:
+            merged.append((range_start, range_end))
+
+    count = 0
+    first = None
+    last = None
+    sectors: set[int] = set()
+    pos = 0
+    for range_start, range_end in [*merged, (IMAGE_SIZE, IMAGE_SIZE)]:
+        if pos < range_start:
+            left = device[pos:range_start]
+            right = target[pos:range_start]
+            if left != right:
+                for index, (left_byte, right_byte) in enumerate(zip(left, right), pos):
+                    if left_byte != right_byte:
+                        count += 1
+                        if first is None:
+                            first = index
+                        last = index
+                        sectors.add(index // SECTOR_SIZE)
+        pos = max(pos, range_end)
+    return {
+        "count": count,
+        "first": first,
+        "last": last,
+        "sectors": sorted(sectors),
+    }
+
+
+def validate_device_matches_target(
+    device: bytes,
+    target: bytes,
+    layout: FirmwareLayout,
+    *,
+    tuning_start: int | None = None,
+    tuning_end: int | None = None,
+) -> dict:
+    """Reject flashing when the device differs from target outside the tuning area."""
+    diff = find_unexpected_differences(
+        device,
+        target,
+        layout,
+        tuning_start=tuning_start,
+        tuning_end=tuning_end,
+    )
+    if diff["count"]:
+        raise ValueError(
+            "Current device firmware does not match the firmware to be flashed outside the tuning region: "
+            f"{diff['count']} byte(s) differ across {len(diff['sectors'])} sector(s) "
+            f"(first at {diff['first']:#x}, last at {diff['last']:#x}). "
+            "No sectors were erased or written."
+        )
+    return diff
 
 
 def validate_change_scope(

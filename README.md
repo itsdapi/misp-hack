@@ -226,7 +226,7 @@ Keep the speaker in the [same USB-only starting state](#windows-hardware-prerequ
 python tools/windows_uboot.py flash --switch builds/tuning/eq77_low_cut_sectors/eq77_low_cut_flash_plan.json
 ```
 
-Before erasing anything, the command compares all target sectors with the baseline. It then erases, writes and immediately verifies each changed 4 KiB sector before continuing. The EQ77 example changed two sectors in the hardware test. A successful flash reports `PASS: baseline and readback verified for every planned sector.` Verify that the speaker returns to ordinary USB mode before using the serial port.
+Before erasing anything, the command extracts the current device firmware with two matching 2 MiB reads and checks that it matches the firmware about to be flashed outside the tuning region. Any mismatch (for example a firmware built from a different regional backup) stops immediately with an error and no sector is erased; runtime VM / settings state is ignored. It then compares all target sectors with the baseline, erases, writes and immediately verifies each changed 4 KiB sector before continuing. The EQ77 example changed two sectors in the hardware test. A successful flash reports `PASS: baseline and readback verified for every planned sector.` Verify that the speaker returns to ordinary USB mode before using the serial port.
 
 To check the persisted configuration after reboot:
 

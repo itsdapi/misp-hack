@@ -20,7 +20,6 @@ export function StatusBar() {
   const error = useStudioStore((state) => state.error)
   const projectPath = useStudioStore((state) => state.projectPath)
   const sourcePath = useStudioStore((state) => state.sourcePath)
-  const baselinePath = useStudioStore((state) => state.baselinePath)
   const lastPreview = useStudioStore((state) => state.lastPreview)
   const isDirty = useStudioStore(selectIsDirty)
 
@@ -38,7 +37,7 @@ export function StatusBar() {
     )
   }
 
-  const firmwarePath = baselinePath ?? sourcePath
+  const firmwarePath = sourcePath
   const fileLabel = projectPath
     ? baseName(projectPath)
     : firmwarePath

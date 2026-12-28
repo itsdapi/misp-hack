@@ -10,7 +10,6 @@ import errno
 import hashlib
 import json
 import os
-import re
 import stat
 import sys
 import tempfile
@@ -26,169 +25,11 @@ from tools.cfg_tool_probe import (
     frame,
     parse_reply,
 )
-from misp import codecs, profile
-from misp.stream_model import (
-    DOCUMENT_FORMAT,
-    DOCUMENT_VERSION,
-    build_projection,
-    topology_signature,
-)
-from tools.stream_tool import StreamFile
+from misp.tuning import apply_tuning, document_bytes, load_stream, normalize_document, validate
 
-MODES = profile.MODE_IDS
 MAX_PROJECT_BYTES = 16 * 1024 * 1024
-MAX_SOURCE_STREAM_BYTES = 8 * 1024 * 1024
 SPEAKER_PROBE_TIMEOUT = 1.2
 SPEAKER_MAX_REPLY_BYTES = 64 * 1024
-_HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
-
-
-def load_stream(path: str) -> dict[str, Any]:
-    if not isinstance(path, (str, os.PathLike)):
-        raise ValueError("stream path must be a string")
-    source = Path(path)
-    raw = source.read_bytes()
-    document, _source_map = build_projection(StreamFile(raw), source.stem, raw)
-    return document
-
-
-def _is_int(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def normalize_document(document: Any) -> dict[str, Any]:
-    """Validate a Document against the single supported Studio schema."""
-    validate(document)
-    return document
-
-
-def validate(document: dict[str, Any]) -> dict[str, Any]:
-    if not isinstance(document, dict):
-        raise ValueError("document must be a JSON object")
-    if document.get("format") != DOCUMENT_FORMAT or document.get("version") != DOCUMENT_VERSION:
-        raise ValueError("unsupported document format/version")
-    if not isinstance(document.get("name"), str):
-        raise ValueError("name must be a string")
-    device = document.get("device")
-    if not isinstance(device, dict):
-        raise ValueError("device must be an object")
-    if not isinstance(device.get("model"), str) or not device["model"].strip():
-        raise ValueError("device.model must be a non-empty string")
-    digest = device.get("sourceSha256")
-    if not isinstance(digest, str) or not _HEX64.match(digest):
-        raise ValueError("device.sourceSha256 must be a 64-character hex SHA-256 string")
-    modes = document.get("modes")
-    if not isinstance(modes, list) or not modes or any(not isinstance(m, str) or not m.strip() for m in modes):
-        raise ValueError("modes must be a non-empty array of strings")
-    if len(set(modes)) != len(modes):
-        raise ValueError("modes must not contain duplicates")
-    configs = document.get("configs")
-    if not isinstance(configs, dict):
-        raise ValueError("configs must be an object")
-
-    for config_id, entry in configs.items():
-        where = f"configs[{config_id}]"
-        if not isinstance(entry, dict):
-            raise ValueError(f"{where}: config entry must be an object")
-        kind = entry.get("kind")
-        if not isinstance(kind, str):
-            raise ValueError(f"{where}: kind must be a string")
-        codecs.validate_value(kind, entry.get("value"), where)
-
-    topology = document.get("topology")
-    if not isinstance(topology, dict):
-        raise ValueError("topology must be an object")
-    nodes = topology.get("nodes")
-    if not isinstance(nodes, list) or not nodes:
-        raise ValueError("topology.nodes must be a non-empty array")
-    edges = topology.get("edges")
-    if not isinstance(edges, list):
-        raise ValueError("topology.edges must be an array")
-
-    node_ids: set[str] = set()
-    for node in nodes:
-        if not isinstance(node, dict):
-            raise ValueError("each topology node must be an object")
-        node_id = node.get("id")
-        if not isinstance(node_id, str) or not node_id.strip():
-            raise ValueError("node id must be a non-empty string")
-        if node_id in node_ids:
-            raise ValueError(f"duplicate node id {node_id}")
-        node_ids.add(node_id)
-        node_type = node.get("type")
-        if not isinstance(node_type, str) or not node_type.strip():
-            raise ValueError(f"{node_id}: node type must be a non-empty string")
-        if not isinstance(node.get("protocolName"), str):
-            raise ValueError(f"{node_id}: protocolName must be a string")
-        if "uuid" in node and not _is_int(node["uuid"]):
-            raise ValueError(f"{node_id}: uuid must be an integer")
-        if "subid" in node and not _is_int(node["subid"]):
-            raise ValueError(f"{node_id}: subid must be an integer")
-        mapping = node.get("config")
-        if not isinstance(mapping, dict):
-            raise ValueError(f"{node_id}: config must be a mode-to-config map")
-        for mode, config_id in mapping.items():
-            if not isinstance(mode, str) or mode not in modes:
-                raise ValueError(f"{node_id}: config references unknown mode {mode}")
-            if not isinstance(config_id, str) or not config_id.strip():
-                raise ValueError(f"{node_id}: invalid config reference for mode {mode}")
-            if config_id not in configs:
-                raise ValueError(f"missing config {config_id}")
-        if mapping:
-            if set(mapping) != set(modes):
-                raise ValueError(f"{node_id}: config references required for every document mode")
-            if not node["protocolName"].strip():
-                raise ValueError(f"{node_id}: config-bound nodes require a protocolName")
-
-    for index, edge in enumerate(edges):
-        if not isinstance(edge, dict):
-            raise ValueError(f"topology.edges[{index}] must be an object")
-        if not isinstance(edge.get("source"), str) or not edge["source"].strip():
-            raise ValueError(f"topology.edges[{index}].source must be a non-empty string")
-        if not isinstance(edge.get("target"), str) or not edge["target"].strip():
-            raise ValueError(f"topology.edges[{index}].target must be a non-empty string")
-        if edge["source"] not in node_ids or edge["target"] not in node_ids:
-            raise ValueError(f"topology.edges[{index}] references an unknown node")
-
-    expected_configs = {
-        config_id
-        for node in nodes
-        for config_id in node["config"].values()
-    }
-    if set(configs) != expected_configs:
-        raise ValueError("configs contain unreferenced entries")
-
-    refs = sum(len(node["config"]) for node in nodes)
-    return {"valid": True, "configs": len(configs), "references": refs}
-
-
-def _writable_ranges_for_spans(raw: bytes, changed: bytes, spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Return contiguous changed byte ranges, failing on writes outside ``spans``."""
-    merged_spans: list[tuple[int, int]] = []
-    for start, end in sorted(spans):
-        if start < 0 or end > len(raw) or start > end:
-            raise ValueError("invalid write span")
-        if merged_spans and start <= merged_spans[-1][1]:
-            merged_spans[-1] = (merged_spans[-1][0], max(end, merged_spans[-1][1]))
-        else:
-            merged_spans.append((start, end))
-
-    changed_ranges: list[tuple[int, int]] = []
-    diff_start: int | None = None
-    for index in range(len(raw)):
-        if raw[index] != changed[index]:
-            if diff_start is None:
-                diff_start = index
-        elif diff_start is not None:
-            changed_ranges.append((diff_start, index))
-            diff_start = None
-    if diff_start is not None:
-        changed_ranges.append((diff_start, len(raw)))
-
-    for start, end in changed_ranges:
-        if not any(s <= start and end <= e for s, e in merged_spans):
-            raise ValueError(f"bytes modified outside declared config blocks: [{start:#x}, {end:#x})")
-    return changed_ranges
 
 
 def save_stream(path: str, output: str, document: dict[str, Any]) -> dict[str, Any]:
@@ -201,69 +42,15 @@ def save_stream(path: str, output: str, document: dict[str, Any]) -> dict[str, A
     """
     if not isinstance(path, (str, os.PathLike)) or not isinstance(output, (str, os.PathLike)):
         raise ValueError("stream paths must be strings")
-    document = normalize_document(document)
     source = Path(path)
     destination = Path(output)
     if source.resolve() == destination.resolve():
         raise ValueError("output must differ from source stream")
     raw = source.read_bytes()
-    digest = hashlib.sha256(raw).hexdigest()
-    if document.get("device", {}).get("sourceSha256") != digest:
+    if normalize_document(document)["device"]["sourceSha256"] != hashlib.sha256(raw).hexdigest():
         raise ValueError("source stream SHA-256 does not match document")
-
-    sf = StreamFile(raw)
-    baseline, source_map = build_projection(sf, source.stem, raw)
-    if topology_signature(document) != topology_signature(baseline):
-        raise ValueError("topology or config references differ from source baseline; topology edits are not supported")
-
-    write_spans: list[tuple[int, int]] = []
-    changed_values: dict[str, dict[str, Any]] = {}
-    for cid, entry in document["configs"].items():
-        base_entry = baseline["configs"][cid]
-        kind = entry["kind"]
-        if kind != base_entry["kind"]:
-            raise ValueError(f"{cid}: config kind differs from baseline")
-        target_value = entry["value"]
-        if target_value == base_entry["value"]:
-            continue
-        blocks = source_map["configBlocks"].get(cid) or []
-        if not blocks:
-            raise ValueError(f"{cid}: no physical block bound to this config")
-        for block in blocks:
-            off, size = int(block["offset"]), int(block["size"])
-            if off < 0 or size <= 0 or off + size > len(raw):
-                raise ValueError(f"{cid}: physical block outside stream bounds")
-            raw_block = raw[off:off + size]
-            patched_block = codecs.patch_block(kind, raw_block, base_entry["value"], target_value)
-            if len(patched_block) != size:
-                raise ValueError(f"{cid}: patched block size changed")
-            sf.data[off:off + size] = patched_block
-            write_spans.append((off, off + size))
-        changed_values[cid] = target_value
-
-    result = sf.validate()
-    if len(sf.data) != len(raw):
-        raise ValueError("stream size changed")
-    changed_ranges = _writable_ranges_for_spans(raw, bytes(sf.data), write_spans)
-    if not changed_values and changed_ranges:
-        raise ValueError("unexpected stream changes with no modified configs")
-
-    # Semantic reload check: every changed config decodes back to its quantized target.
-    reloaded_sf = StreamFile(bytes(sf.data))
-    for cid in changed_values:
-        entry = document["configs"][cid]
-        kind = entry["kind"]
-        for block in source_map["configBlocks"][cid]:
-            off, size = int(block["offset"]), int(block["size"])
-            decoded = codecs.decode_value(kind, bytes(reloaded_sf.data[off:off + size]))
-            if not codecs.values_match(kind, decoded, changed_values[cid]):
-                raise ValueError(f"{cid}: reloaded config values do not match requested values")
-
-    # Keep the source stream untouched and write the new image atomically.
-    _atomic_write(destination, sf.data, restrict=True)
-    result = dict(result)
-    result["changedConfigCount"] = len(changed_values)
-    result["changedByteRanges"] = len(changed_ranges)
+    data, _, result = apply_tuning(raw, document)
+    _atomic_write(destination, data, restrict=True)
     return result
 
 
@@ -360,11 +147,7 @@ def write_project(path: str, document: dict[str, Any]) -> dict[str, Any]:
             _read_project_file(target)
         except ValueError:
             raise ValueError("refusing to overwrite an existing file that is not a valid Studio project") from None
-    try:
-        text = json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
-    except (TypeError, ValueError) as error:
-        raise ValueError(f"document is not serializable: {error}") from None
-    _atomic_write(target, text.encode("utf-8"), restrict=True)
+    _atomic_write(target, document_bytes(document), restrict=True)
     return {"path": str(target)}
 
 
@@ -558,15 +341,6 @@ def dispatch(request: dict[str, Any]) -> Any:
         from misp.firmware import load_firmware
 
         return load_firmware(payload["path"])
-    if operation == "build_flash":
-        from misp.firmware import build_flash
-
-        return build_flash(
-            payload["baselinePath"],
-            payload["document"],
-            payload["outputDir"],
-            payload.get("name"),
-        )
     if operation == "extract_prepare":
         from misp.hardware_jobs import extract_prepare
 
@@ -575,20 +349,6 @@ def dispatch(request: dict[str, Any]) -> Any:
         from misp.hardware_jobs import extract_finish
 
         return extract_finish(payload["jobPath"])
-    if operation == "flash_prepare":
-        from misp.hardware_jobs import flash_prepare
-
-        return flash_prepare(
-            payload["artifactDir"],
-            payload["planPath"],
-            payload["planSha256"],
-            payload["baselineSha256"],
-            payload["targetSha256"],
-        )
-    if operation == "flash_finish":
-        from misp.hardware_jobs import flash_finish
-
-        return flash_finish(payload["jobPath"])
     if operation == "job_progress":
         from misp.hardware_jobs import read_progress
 
@@ -597,25 +357,10 @@ def dispatch(request: dict[str, Any]) -> Any:
         from misp.preview import run_preview
 
         return run_preview(payload["document"], payload["mode"])
-    if operation == "build_sound_target":
-        from misp.firmware import build_sound_target
-
-        return build_sound_target(
-            payload["baselinePath"],
-            payload["document"],
-            payload.get("outputDir"),
-            payload.get("name"),
-        )
     if operation == "sound_flash_prepare":
-        from misp.hardware_jobs import sound_flash_prepare
+        from misp.hardware_jobs import prepare_device_tuning
 
-        return sound_flash_prepare(
-            payload["targetImagePath"],
-            payload["targetSha256"],
-            payload["baselineImagePath"],
-            payload["document"],
-            payload.get("workRootDir"),
-        )
+        return prepare_device_tuning(payload["document"], payload.get("workRootDir"))
     if operation == "sound_flash_finish":
         from misp.hardware_jobs import sound_flash_finish
 
@@ -624,46 +369,10 @@ def dispatch(request: dict[str, Any]) -> Any:
         from misp import snapshots
 
         return snapshots.list_snapshots(payload.get("rootDir"))
-    if operation == "ensure_initial_snapshot":
-        from misp import snapshots
-
-        raw = Path(payload["baselinePath"]).read_bytes()
-        return snapshots.save_snapshot(
-            target_image=raw,
-            baseline_image=raw,
-            document=payload["document"],
-            kind="initial",
-            note=payload.get("note", ""),
-            root_dir=payload.get("rootDir"),
-        )
-    if operation == "save_workspace_snapshot":
-        from misp import snapshots
-        from misp.firmware import build_sound_target
-
-        built = build_sound_target(payload["baselinePath"], payload["document"])
-        target_bytes = Path(built["targetImagePath"]).read_bytes()
-        baseline_bytes = Path(payload["baselinePath"]).read_bytes()
-        return snapshots.save_snapshot(
-            target_image=target_bytes,
-            baseline_image=baseline_bytes,
-            document=payload["document"],
-            kind="flash",
-            note=payload.get("note", ""),
-            root_dir=payload.get("rootDir"),
-        )
     if operation == "load_snapshot":
         from misp import snapshots
 
-        loaded = snapshots.load_snapshot(payload["snapshotId"], root_dir=payload.get("rootDir"))
-        baseline_doc = load_stream(loaded["paths"]["sourceStream"])
-        return {
-            "meta": loaded["meta"],
-            "document": loaded["document"],
-            "baselineDocument": baseline_doc,
-            "baselinePath": loaded["paths"]["baselineImage"],
-            "sourcePath": loaded["paths"]["sourceStream"],
-            "targetImagePath": loaded["paths"]["targetImage"],
-        }
+        return snapshots.load_snapshot(payload["snapshotId"], root_dir=payload.get("rootDir"))
     if operation == "update_snapshot_note":
         from misp import snapshots
 
@@ -677,14 +386,12 @@ def dispatch(request: dict[str, Any]) -> Any:
 
         return snapshots.delete_snapshot(
             payload["snapshotId"],
-            protected_paths=payload.get("protectedPaths", []),
             root_dir=payload.get("rootDir"),
         )
     if operation == "clear_snapshots":
         from misp import snapshots
 
         return snapshots.clear_snapshots(
-            protected_paths=payload.get("protectedPaths", []),
             root_dir=payload.get("rootDir"),
         )
     if operation == "export_logs":

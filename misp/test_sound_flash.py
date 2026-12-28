@@ -5,15 +5,15 @@ against an in-memory FakeLoader — no hardware, serial or USB access.
 """
 from __future__ import annotations
 
+import copy
 import json
 import tempfile
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from tools import windows_uboot
-from tools.build_stream_patch import build_full_image
 from tools.firmware_layout import detect_image_layout
 
 from misp import sound_flash
@@ -23,6 +23,7 @@ STOCK_IMAGE = STOCK_DUMP.read_bytes()
 STOCK_INFO = detect_image_layout(STOCK_IMAGE)
 STOCK_LAYOUT = STOCK_INFO.layout
 SOUND_SECTORS = sound_flash.sectors_for_layout(STOCK_LAYOUT)
+CHINA_DUMP = STOCK_DUMP.parents[2] / "builds" / "china-backup" / "backup1.bin"
 
 
 class FakeLoaderDev:
@@ -97,28 +98,6 @@ class SoundFlashPureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sound_flash.sector_write_tuples(partial, b"\0" * sound_flash.IMAGE_SIZE, STOCK_LAYOUT)
 
-    def test_target_builds_fixed_layout_for_real_stock(self):
-        stock = Path("reference/dumps/xiaomi_sound_party_stock_dump1.bin").resolve()
-        if not stock.is_file():
-            self.skipTest("stock 2 MiB dump not available")
-        from misp import firmware
-
-        stream = firmware.load_firmware(str(stock))["document"]
-        with tempfile.TemporaryDirectory() as temp:
-            built = firmware.build_sound_target(str(stock), stream, temp)
-            target = Path(built["targetImagePath"]).read_bytes()
-            # Extract embedded stream from the complete target image and verify layout.
-            from tools.build_tuning import extract_stock_stream_bytes
-            from tools.stream_tool import StreamFile
-
-            embedded = extract_stock_stream_bytes(target)
-            self.assertEqual(embedded, Path(built["targetStreamPath"]).read_bytes())
-            target_stream = firmware.load_stream(built["targetStreamPath"])
-            self.assertEqual(target_stream["device"]["sourceSha256"], built["sourceStreamSha256"])
-            self.assertEqual(len(target), sound_flash.IMAGE_SIZE)
-            self.assertIsNotNone(StreamFile(embedded).validate())
-
-
 class SoundFlashSessionTests(unittest.TestCase):
     def setUp(self):
         self._lock_tmp = tempfile.TemporaryDirectory()
@@ -129,327 +108,205 @@ class SoundFlashSessionTests(unittest.TestCase):
         self._lock_patch.start()
         self.addCleanup(self._lock_patch.stop)
 
-    def _make_env(self, temp_dir: Path):
-        # Start from a real, structurally valid international image and change
-        # bytes inside the stream entry so every sound sector differs.
-        before_flash = bytearray(STOCK_IMAGE)
-        before_flash[0x124000:0x124100] = b"\x11" * 256
-        target_stream = bytearray(STOCK_INFO.stream)
-        data_start = STOCK_LAYOUT.stream_entry_start + 32
-        for i, off in enumerate(SOUND_SECTORS):
-            lo = max(off, data_start)
-            hi = min(off + 4096, STOCK_LAYOUT.stream_entry_end)
-            pos = (lo + hi) // 2 - data_start
-            target_stream[pos:pos + 8] = bytes([0x30 + i]) * 8
-        target_bytes = build_full_image(STOCK_IMAGE, bytes(target_stream))
-        target_sha = sound_flash.sha256_hex(target_bytes)
-        loader = FakeLoader(bytes(before_flash))
-        resets: list[int] = []
-
-        class Session:
-            def __init__(self, ld):
-                self.loader = ld
-                self.block_size = 512
-
-            def reset(self):
-                self.loader.reset_calls += 1
-                resets.append(1)
+    def _apply_device_tuning(self, root, loader, document, *, restored=True):
+        from misp import hardware_helper, hardware_jobs, worker
 
         @contextmanager
         def factory(progress):
-            yield Session(loader)
+            def reset():
+                loader.reset_calls += 1
 
-        job_dir = temp_dir / "job"
-        job_dir.mkdir()
-        progress_path = job_dir / "progress.log"
-        return target_bytes, target_sha, loader, resets, factory, job_dir, progress_path
+            yield SimpleNamespace(loader=loader, block_size=512, reset=reset)
 
-    def test_happy_path_uses_real_flash_sectors_and_writes_only_6_sectors(self):
+        with patch.object(hardware_jobs, "_preflight_device"):
+            job = worker.dispatch({"op": "sound_flash_prepare", "payload": {
+                "document": document, "workRootDir": str(root / "jobs"),
+            }})
+        self.assertFalse((Path(job["jobDir"]) / "target.bin").exists())
+        result = hardware_helper.run_sound_flash_job(
+            Path(job["jobPath"]), session_factory=factory, normal_mode_check=lambda: restored,
+        )
+        lines = hardware_jobs.read_progress(job["jobPath"])["lines"]
+        for line in lines:
+            self.assertRegex(line, r"^\[\d\d:\d\d:\d\d\.\d{3}\] ")
+        if result["success"]:
+            self.assertTrue(any("Pre-reading sector" in line for line in lines))
+            self.assertTrue(any("Requesting device reset" in line for line in lines))
+        else:
+            self.assertIn("[error]", lines[-1])
+        return job, result
+
+    def _assert_complete_tuning_round_trip(self, source, device_image):
+        from misp import hardware_jobs, snapshots
+        from misp.firmware import load_firmware
+        from misp.stream_model import build_projection
+        from tools.stream_tool import StreamFile
+
         with tempfile.TemporaryDirectory() as td:
-            target, tsha, loader, resets, factory, job_dir, ppath = self._make_env(Path(td))
-            with ppath.open("w", encoding="utf-8") as progress:
-                result = sound_flash.run_sound_flash_session(
-                    job_dir,
-                    target,
-                    tsha,
-                    "job-abc",
-                    progress,
-                    session_factory=factory,
-                    normal_mode_check=lambda: True,
-                )
+            root = Path(td)
+            loader = FakeLoader(device_image)
+            layout = detect_image_layout(device_image).layout
+            original = load_firmware(source)["document"]
+            edited = copy.deepcopy(original)
+            eq_ids = [key for key, value in edited["configs"].items() if value["kind"] == "eq"]
+            for index, key in enumerate(eq_ids[:2], start=1):
+                edited["configs"][key]["value"]["global_gain"] += index
+
+            job, result = self._apply_device_tuning(root, loader, edited)
             self.assertTrue(result["success"], result)
-            self.assertEqual(result["status"], "written")
-            self.assertEqual(result["jobId"], "job-abc")
-            self.assertEqual(result["offsets"], list(SOUND_SECTORS))
-            # Exactly the detected sectors erased once each; VM sector 0x124000 NOT erased.
-            self.assertEqual(loader.erase_calls, list(SOUND_SECTORS))
-            self.assertNotIn(0x124000, loader.erase_calls)
-            # VM byte change between device and target must NOT be written.
-            self.assertEqual(loader.data[0x124000:0x124100], b"\x11" * 256)
-            # Resets exactly once after writes.
-            self.assertEqual(len(resets), 1)
-            self.assertEqual(loader.reset_calls, 1)
+            self.assertGreater(len(loader.erase_calls), 0)
+            self.assertLess(len(loader.erase_calls), len(sound_flash.sectors_for_layout(layout)))
+            self.assertEqual(bytes(loader.data[:layout.stream_entry_start]), device_image[:layout.stream_entry_start])
+            self.assertEqual(bytes(loader.data[layout.stream_entry_end:]), device_image[layout.stream_entry_end:])
+            stream = detect_image_layout(bytes(loader.data)).stream
+            applied, _ = build_projection(StreamFile(stream), "readback", stream)
+            self.assertEqual(applied["configs"], edited["configs"])
+            library = root / "snapshots"
+            finished = hardware_jobs.sound_flash_finish(job["jobPath"], snapshots_root=library)
+            self.assertTrue(finished["snapshotSaved"], finished)
+            snapshot = snapshots.load_snapshot(finished["snapshotId"], root_dir=library)
+            self.assertEqual(snapshot["document"]["configs"], edited["configs"])
+            self.assertEqual((Path(job["jobDir"]) / "baseline.bin").read_bytes(), device_image)
+            self.assertFalse(list(library.rglob("*.bin")))
+            self.assertEqual(hardware_jobs.sound_flash_finish(job["jobPath"], library)["snapshotId"], finished["snapshotId"])
 
-            captures = job_dir / "sound-captures"
-            for off in SOUND_SECTORS:
-                back = (captures / f"readback-{off:06x}.bin").read_bytes()
-                self.assertEqual(len(back), 4096)
-            # Reconstruct full stream entry region equals target's entry bytes.
-            entry_got = bytearray()
-            for off in SOUND_SECTORS:
-                s = loader.data[off : off + 4096]
-                ov_s, ov_e = max(off, STOCK_LAYOUT.stream_entry_start), min(off + 4096, STOCK_LAYOUT.stream_entry_end)
-                entry_got.extend(s[ov_s - off : ov_e - off])
-            self.assertEqual(bytes(entry_got), target[STOCK_LAYOUT.stream_entry_start : STOCK_LAYOUT.stream_entry_end])
-            log = ppath.read_text(encoding="utf-8")
-            self.assertIn(sound_flash.PASS_MARKER, log)
+            loader.erase_calls.clear()
+            job, result = self._apply_device_tuning(root, loader, edited)
+            self.assertEqual(result["status"], "unchanged", result)
+            self.assertEqual(loader.erase_calls, [])
+            finished = hardware_jobs.sound_flash_finish(job["jobPath"], snapshots_root=library)
+            self.assertEqual(finished["sectorCount"], 0)
+            self.assertFalse(finished["snapshotSaved"])
+            self.assertEqual(len(snapshots.list_snapshots(library)), 1)
 
-    def test_write_failure_stops_without_retry_and_without_reset(self):
+            job, result = self._apply_device_tuning(root, loader, original)
+            self.assertTrue(result["success"], result)
+            self.assertGreater(len(loader.erase_calls), 0)
+            restored = detect_image_layout(bytes(loader.data)).stream
+            applied, _ = build_projection(StreamFile(restored), "restored", restored)
+            self.assertEqual(applied["configs"], original["configs"])
+            self.assertEqual(bytes(loader.data[:layout.stream_entry_start]), device_image[:layout.stream_entry_start])
+            self.assertEqual(bytes(loader.data[layout.stream_entry_end:]), device_image[layout.stream_entry_end:])
+            self.assertEqual(loader.reset_calls, 3)
+
+    def test_device_tuning_restores_all_defaults_and_reapplying_is_zero_writes(self):
+        self._assert_complete_tuning_round_trip(STOCK_DUMP, STOCK_IMAGE)
+
+    @unittest.skipUnless(CHINA_DUMP.is_file(), "Local China firmware sample unavailable")
+    def test_device_tuning_uses_connected_layout_in_both_directions(self):
+        self._assert_complete_tuning_round_trip(CHINA_DUMP, STOCK_IMAGE)
+        self._assert_complete_tuning_round_trip(STOCK_DUMP, CHINA_DUMP.read_bytes())
+
+    def test_device_tuning_refuses_mismatched_configuration_before_erase(self):
+        from misp.firmware import load_firmware
+
         with tempfile.TemporaryDirectory() as td:
-            target, tsha, loader, resets, factory, job_dir, ppath = self._make_env(Path(td))
-            loader.fail_erase_at = SOUND_SECTORS[2]
-            with ppath.open("w", encoding="utf-8") as progress:
-                result = sound_flash.run_sound_flash_session(
-                    job_dir, target, tsha, "job-fail", progress,
-                    session_factory=factory, normal_mode_check=lambda: True,
-                )
-            self.assertFalse(result["success"])
-            self.assertEqual(result["status"], "failed")
-            self.assertEqual(result["exitCode"], 1)
-            # Erased sector 0 and 1 succeeded before failure at sector 2; sector 2 raised once (no retry).
-            self.assertEqual(loader.erase_calls[:2], list(SOUND_SECTORS[:2]))
-            self.assertEqual(loader.erase_calls.count(SOUND_SECTORS[2]), 0, "erase raised before appending")
-            self.assertEqual(len(resets), 0, "no reset on mid-write failure (matches verified CLI)")
-            saved = json.loads((job_dir / "result.json").read_text(encoding="utf-8"))
-            self.assertEqual(saved["jobId"], "job-fail")
-            self.assertFalse(saved["success"])
-            self.assertNotIn(sound_flash.PASS_MARKER, ppath.read_text(encoding="utf-8"))
+            doc = load_firmware(STOCK_DUMP)["document"]
+            next(iter(doc["topology"]["pipelines"]))["name"] = "different pipeline"
+            loader = FakeLoader(STOCK_IMAGE)
+            _, result = self._apply_device_tuning(Path(td), loader, doc)
+            self.assertFalse(result["success"], result)
+            self.assertIn("configuration layout", result["error"])
+            self.assertEqual(loader.erase_calls, [])
 
-    def test_readback_mismatch_fails_without_pass_and_without_reset(self):
+    def test_reject_legacy_job_and_tampered_request_before_session(self):
+        from misp import firmware, hardware_helper, hardware_jobs
+
+        with tempfile.TemporaryDirectory() as td, patch.object(hardware_jobs, "_preflight_device"):
+            doc = firmware.load_firmware(STOCK_DUMP)["document"]
+            for version in (3, 2):
+                prepared = hardware_jobs.prepare_device_tuning(doc, td)
+                path = Path(prepared["jobPath"])
+                self.assertFalse(hardware_jobs.read_progress(path)["done"])
+                (path.parent / "requested-tuning.json").write_bytes(b"{}")
+                job = json.loads(path.read_bytes())
+                job["version"] = version
+                path.write_text(json.dumps(job))
+                result = hardware_helper.run_sound_flash_job(path, session_factory=lambda _: self.fail("opened"))
+                self.assertFalse(result["success"])
+                self.assertIn("unsupported" if version == 2 else "confirmed tuning", result["error"])
+
+    def test_relaunch_preserves_incident_records(self):
+        from misp import hardware_helper
+
         with tempfile.TemporaryDirectory() as td:
-            target, tsha, loader, resets, factory, job_dir, ppath = self._make_env(Path(td))
-            # Corrupt readback of second sector after it has been written; baseline
-            # pre-read happens before any write so it still passes.
-            loader.corrupt_sector = SOUND_SECTORS[1]
-            with ppath.open("w", encoding="utf-8") as progress:
-                result = sound_flash.run_sound_flash_session(
-                    job_dir, target, tsha, "job-rb", progress,
-                    session_factory=factory, normal_mode_check=lambda: True,
-                )
-            self.assertFalse(result["success"])
-            self.assertEqual(len(resets), 0)
-            self.assertNotIn(sound_flash.PASS_MARKER, ppath.read_text(encoding="utf-8"))
+            root = Path(td)
+            for name in ("progress.log", "result.json"):
+                (root / name).write_bytes(b"previous attempt")
+            (root / "job.json").write_text('{"op":"sound_flash","version":2}')
+            with self.assertRaisesRegex(hardware_helper.JobError, "already ran"):
+                hardware_helper.run_sound_flash_job(root / "job.json", session_factory=lambda _: self.fail("opened"))
+            for name in ("progress.log", "result.json"):
+                self.assertEqual((root / name).read_bytes(), b"previous attempt")
 
-    def test_tampered_target_hash_rejected_before_opening_session(self):
-        with tempfile.TemporaryDirectory() as td:
-            target, _tsha, _loader, resets, factory, job_dir, ppath = self._make_env(Path(td))
-            called = []
-
-            @contextmanager
-            def spy_factory(progress):
-                called.append(1)
-                yield from factory(progress)
-
-            with ppath.open("w", encoding="utf-8") as progress:
-                result = sound_flash.run_sound_flash_session(
-                    job_dir, target, "0" * 64, "job-t", progress,
-                    session_factory=spy_factory, normal_mode_check=lambda: True,
-                )
-            self.assertFalse(result["success"])
-            self.assertEqual(called, [], "device session must not open on hash mismatch")
-            self.assertEqual(resets, [])
-
-
-@unittest.skipUnless(STOCK_DUMP.is_file(), "stock 2 MiB dump not available")
-class SoundFlashJobIntegrationTests(unittest.TestCase):
-    def setUp(self):
-        self._lock_tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._lock_tmp.cleanup)
-        p = patch.object(sound_flash, "_lock_path", return_value=Path(self._lock_tmp.name) / "helper.lock")
-        p.start()
-        self.addCleanup(p.stop)
-
-    def _edited_doc(self):
+    def test_write_errors_stop_without_reset_or_retry(self):
         from misp import firmware
 
-        doc = firmware.load_firmware(str(STOCK_DUMP))["document"]
-        for node in doc["topology"]["nodes"]:
-            if node["protocolName"] == "EQ75Media":
-                cid = node["config"]["standard"]
-                doc["configs"][cid]["value"]["global_gain"] = float(doc["configs"][cid]["value"]["global_gain"]) + 1.5
-            if node["protocolName"] == "VBassMedia":
-                cid = node["config"]["standard"]
-                doc["configs"][cid]["value"]["is_bypass"] = 0
-                doc["configs"][cid]["value"]["ratio"] = 55
-        return doc
+        doc = firmware.load_firmware(STOCK_DUMP)["document"]
+        eq = next(c for c in doc["configs"].values() if c["kind"] == "eq")
+        eq["value"]["global_gain"] += 1
+        for fault in ("fail_erase_at", "corrupt_readback_at"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as td:
+                loader = FakeLoader(STOCK_IMAGE, **{fault: SOUND_SECTORS[0]})
+                _, result = self._apply_device_tuning(Path(td), loader, doc)
+                self.assertFalse(result["success"])
+                self.assertEqual(loader.reset_calls, 0)
+                self.assertEqual(len(loader.erase_calls), int(fault == "corrupt_readback_at"))
 
-    def _fake_factory_for_loader(self, loader: FakeLoader):
-        resets = []
+    def test_cross_region_incident_from_portable_json(self):
+        # Reproduce the two EQ edits from the cross-layout incident without the
+        # user's firmware, job directory or any external China dump.
+        from misp import firmware, hardware_jobs, snapshots, worker
 
-        class Session:
-            def __init__(self):
-                self.loader = loader
-                self.block_size = 512
+        doc = firmware.load_firmware(STOCK_DUMP)["document"]
+        doc["device"]["sourceSha256"] = "a" * 64
+        high = doc["configs"]["eq-737b-74-0"]["value"]["bands"]
+        high[0].update(freq=12092, gain_db=0.8)
+        high[1].update(freq=14335, gain_db=-1.1, q=1.45)
+        high[9].update(freq=14436, iir_type=1)
+        low = doc["configs"]["eq-737b-83-1"]["value"]
+        low["global_gain"] = -1.4
+        low["bands"][0].update(freq=88, gain_db=-2.9, q=1.84)
+        low["bands"][4].update(gain_db=5.7, q=2.58)
+        low["bands"][5].update(freq=153, gain_db=-2.8, q=2.31)
+        low["bands"][6].update(freq=214, gain_db=-1.2)
 
-            def reset(self_inner):
-                loader.reset_calls += 1
-                resets.append(1)
-
-        @contextmanager
-        def factory(progress):
-            yield Session()
-
-        return factory, resets
-
-    def test_end_to_end_job_saves_snapshot_once_and_flashes_any_prior_device_state(self):
-        from misp import firmware, hardware_helper, hardware_jobs, snapshots
-
-        doc = self._edited_doc()
-        stock_bytes = STOCK_DUMP.read_bytes()
-        # Simulate device currently holding a DIFFERENT modified version (not stock).
-        device_prior = bytearray(stock_bytes)
-        for off in SOUND_SECTORS:
-            device_prior[off + 200 : off + 260] = b"\x99" * 60
-        device_prior[0x123000 : 0x123100] = b"\x77" * 256  # device VM settings differ; must never be touched
-
+        loader = FakeLoader(STOCK_IMAGE)
         with tempfile.TemporaryDirectory() as td:
-            temp = Path(td)
-            built = firmware.build_sound_target(str(STOCK_DUMP), doc, temp / "build")
-            snaps_root = temp / "snaps"
-            with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True}):
-                prepared = hardware_jobs.sound_flash_prepare(
-                    built["targetImagePath"],
-                    built["targetSha256"],
-                    built["baselinePath"],
-                    doc,
-                    work_root_dir=temp / "jobs",
-                )
-            loader = FakeLoader(bytes(device_prior))
-            factory, resets = self._fake_factory_for_loader(loader)
-            result = hardware_helper.run_sound_flash_job(
-                Path(prepared["jobPath"]), session_factory=factory, normal_mode_check=lambda: True
-            )
-            self.assertTrue(result["success"], result)
-            self.assertEqual(loader.erase_calls, list(SOUND_SECTORS))
-            self.assertEqual(len(resets), 1)
-            # Device VM settings remained exactly what device had before.
-            self.assertEqual(loader.data[0x123000:0x123100], b"\x77" * 256)
+            root = Path(td)
+            project = str(root / "preset.json")
+            worker.write_project(project, doc)
+            job, result = self._apply_device_tuning(root, loader, worker.read_project(project), restored=False)
+            self.assertEqual(result["offsets"], [0x119000, 0x11B000, 0x11C000])
+            actual = bytes(loader.data)
+            self.assertEqual(detect_image_layout(actual).layout, STOCK_LAYOUT)
+            self.assertEqual(actual[:0x119641], STOCK_IMAGE[:0x119641])
+            self.assertEqual(actual[0x11E34A:], STOCK_IMAGE[0x11E34A:])
+            self.assertEqual(sum(a != b for a, b in zip(actual, STOCK_IMAGE)), 60)
+            library = root / "history"
+            finished = hardware_jobs.sound_flash_finish(job["jobPath"], library)
+            self.assertFalse(finished["normalModeRestored"])
+            self.assertTrue(finished["warnings"])
+            saved = snapshots.load_snapshot(finished["snapshotId"], library)
+            self.assertEqual(saved["document"]["configs"], doc["configs"])
+            self.assertEqual(worker.read_project(project), doc)
 
-            finished = hardware_jobs.sound_flash_finish(prepared["jobPath"], snapshots_root=snaps_root)
-            self.assertTrue(finished["verified"])
-            self.assertTrue(finished["snapshotSaved"])
-            self.assertEqual(finished["sectorCount"], 6)
-            sid = finished["snapshotId"]
-            self.assertIsInstance(sid, str)
-
-            loaded = snapshots.load_snapshot(sid, root_dir=snaps_root)
-            self.assertEqual(loaded["meta"]["targetSha256"], built["targetSha256"])
-            self.assertEqual(loaded["document"]["device"]["sourceSha256"], doc["device"]["sourceSha256"])
-            self.assertTrue(Path(loaded["paths"]["baselineImage"]).is_file())
-            self.assertTrue(Path(loaded["paths"]["targetImage"]).is_file())
-            self.assertTrue(Path(loaded["paths"]["sourceStream"]).is_file())
-
-            # Repeated finish for the SAME job does not duplicate the snapshot.
-            finished2 = hardware_jobs.sound_flash_finish(prepared["jobPath"], snapshots_root=snaps_root)
-            self.assertEqual(finished2["snapshotId"], sid)
-            self.assertEqual(len(snapshots.list_snapshots(root_dir=snaps_root)), 1)
-
-    def test_zero_diff_workspace_target_can_build_and_already_matching_device_succeeds(self):
-        from misp import firmware, hardware_helper, hardware_jobs
-
-        doc = firmware.load_firmware(str(STOCK_DUMP))["document"]
-        stock_bytes = STOCK_DUMP.read_bytes()
-        with tempfile.TemporaryDirectory() as td:
-            temp = Path(td)
-            built = firmware.build_sound_target(str(STOCK_DUMP), doc, temp / "build")
-            self.assertEqual(built["changedStreamBytes"], 0, "zero sound diff target still builds full image")
-            snaps_root = temp / "snaps"
-            with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True}):
-                prepared = hardware_jobs.sound_flash_prepare(
-                    built["targetImagePath"],
-                    built["targetSha256"],
-                    built["baselinePath"],
-                    doc,
-                    work_root_dir=temp / "jobs",
-                )
-            loader = FakeLoader(stock_bytes)  # device already equals target in sound sectors
-            factory, _ = self._fake_factory_for_loader(loader)
-            result = hardware_helper.run_sound_flash_job(
-                Path(prepared["jobPath"]), session_factory=factory, normal_mode_check=lambda: True
-            )
-            self.assertTrue(result["success"], result)
-            finished = hardware_jobs.sound_flash_finish(prepared["jobPath"], snapshots_root=snaps_root)
-            self.assertTrue(finished["verified"])
-            self.assertTrue(finished["snapshotSaved"])
-
-    def test_prepare_rejects_tampered_target_and_live_helper_process(self):
+    def test_runtime_state_preserved_and_tampered_capture_rejected(self):
         from misp import firmware, hardware_jobs
 
-        doc = self._edited_doc()
+        doc = firmware.load_firmware(STOCK_DUMP)["document"]
+        eq = next(c for c in doc["configs"].values() if c["kind"] == "eq")
+        eq["value"]["global_gain"] += 1
+        loader = FakeLoader(STOCK_IMAGE)
+        loader.data[0x124000] ^= 1
         with tempfile.TemporaryDirectory() as td:
-            temp = Path(td)
-            built = firmware.build_sound_target(str(STOCK_DUMP), doc, temp / "build")
-            target_path = Path(built["targetImagePath"])
-
-            # 1. Live helper lock blocks prepare even with valid target.
-            with patch.object(sound_flash, "has_running_sound_flash_helper", return_value=4321):
-                with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True}):
-                    with self.assertRaisesRegex(ValueError, "still running"):
-                        hardware_jobs.sound_flash_prepare(
-                            str(target_path), built["targetSha256"], built["baselinePath"], doc, work_root_dir=temp / "jobs"
-                        )
-
-            # 2. Tampered target hash rejected (no job dir created).
-            jobs_dir = temp / "jobs"
-            before_jobs = list(jobs_dir.iterdir()) if jobs_dir.exists() else []
-            with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True}):
-                with self.assertRaisesRegex(ValueError, "hash mismatch"):
-                    hardware_jobs.sound_flash_prepare(
-                        str(target_path), "0" * 64, built["baselinePath"], doc, work_root_dir=temp / "jobs"
-                    )
-            after_jobs = list(jobs_dir.iterdir()) if jobs_dir.exists() else []
-            self.assertEqual(len(after_jobs), len(before_jobs))
-
-    def test_finish_rejects_mismatched_jobId_and_missing_pass(self):
-        from misp import firmware, hardware_helper, hardware_jobs
-
-        doc = self._edited_doc()
-        with tempfile.TemporaryDirectory() as td:
-            temp = Path(td)
-            built = firmware.build_sound_target(str(STOCK_DUMP), doc, temp / "build")
-            snaps_root = temp / "snaps"
-            with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True}):
-                prepared = hardware_jobs.sound_flash_prepare(
-                    built["targetImagePath"], built["targetSha256"], built["baselinePath"], doc, work_root_dir=temp / "jobs"
-                )
-            job_dir = Path(prepared["jobDir"])
-            loader = FakeLoader(STOCK_DUMP.read_bytes())
-            factory, _ = self._fake_factory_for_loader(loader)
-            hardware_helper.run_sound_flash_job(
-                Path(prepared["jobPath"]), session_factory=factory, normal_mode_check=lambda: True
-            )
-
-            # Wrong jobId in result.json -> rejected
-            res_path = job_dir / "result.json"
-            orig = res_path.read_text(encoding="utf-8")
-            bad = json.loads(orig)
-            bad["jobId"] = "other-job"
-            res_path.write_text(json.dumps(bad), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "jobId"):
-                hardware_jobs.sound_flash_finish(prepared["jobPath"], snapshots_root=snaps_root)
-            self.assertFalse((snaps_root).exists() and snapshots_has_entries(snaps_root))
-
-            # Restore result but strip PASS marker from progress log -> rejected
-            res_path.write_text(orig, encoding="utf-8")
-            p_path = job_dir / "progress.log"
-            p_orig = p_path.read_text(encoding="utf-8")
-            p_path.write_text(p_orig.replace(sound_flash.PASS_MARKER, "NO-PASS"), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "PASS"):
-                hardware_jobs.sound_flash_finish(prepared["jobPath"], snapshots_root=snaps_root)
-
-
-def snapshots_has_entries(root: Path) -> bool:
-    return any(p.is_dir() and p.name.startswith("s-") for p in root.iterdir())
+            job, result = self._apply_device_tuning(Path(td), loader, doc)
+            self.assertTrue(result["success"], result)
+            self.assertEqual(loader.data[0x124000], STOCK_IMAGE[0x124000] ^ 1)
+            captures = Path(job["jobDir"]) / "sound-captures"
+            next(captures.glob("readback-*.bin")).write_bytes(b"bad")
+            with self.assertRaisesRegex(ValueError, "verification failed"):
+                hardware_jobs.sound_flash_finish(job["jobPath"], Path(td) / "library")
 
 
 if __name__ == "__main__":

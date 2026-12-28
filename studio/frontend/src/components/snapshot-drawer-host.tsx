@@ -43,17 +43,13 @@ export function SnapshotDrawerHost() {
       workspaceClean: t("snap.workspaceClean"),
       workspaceChanges: (count: number) => t("snap.workspaceChanges", { count }),
       workspaceDirtySuffix: t("snap.workspaceDirtySuffix"),
-      initialBadge: t("snap.initialBadge"),
+      extractBadge: t("snap.extractBadge"),
       flashBadge: t("snap.flashBadge"),
       invalidBadge: t("snap.invalidBadge"),
       emptyHint: t("snap.emptyHint"),
-      saveWorkspaceAsSnapshot: t("snap.saveWorkspaceAsSnapshot"),
-      saveWorkspaceHint: t("snap.saveWorkspaceHint"),
       noteLabel: t("snap.noteLabel"),
       notePlaceholder: t("snap.notePlaceholder"),
       createdAtLabel: t("snap.createdAtLabel"),
-      targetShaLabel: t("snap.targetShaLabel"),
-      baselineShaLabel: t("snap.baselineShaLabel"),
       selectHint: t("snap.selectHint"),
       editThisVersion: t("snap.editThisVersion"),
       backToWorkspace: t("snap.backToWorkspace"),
@@ -88,7 +84,6 @@ export function SnapshotDrawerHost() {
       }}
       workspaceDirty={workspaceDirty}
       workspaceChangeCount={workspaceChangeCount}
-      onSaveWorkspaceAsSnapshot={() => void runStudioTask("snapshotAction", actions.saveWorkspaceAsSnapshot, "save")}
       onReplaceWorkspaceWith={async (snapshotId) => {
         const ok = await runStudioTask("snapshotAction", () => actions.replaceWorkspaceFromSnapshot(snapshotId), "replace")
         if (ok) setOpen(false)

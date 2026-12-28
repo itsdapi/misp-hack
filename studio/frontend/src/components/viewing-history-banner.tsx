@@ -33,12 +33,7 @@ export function HistoryViewGuard({ children }: { children: ReactNode }) {
 
   const applyReplace = () => {
     if (!viewing) return
-    replaceWorkspaceWithLoaded({
-      document: viewing.document,
-      baselineDocument: viewing.baselineDocument,
-      sourcePath: viewing.sourcePath,
-      baselinePath: viewing.baselinePath,
-    })
+    replaceWorkspaceWithLoaded(viewing.document)
     setConfirmOpen(false)
   }
 

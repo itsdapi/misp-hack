@@ -1,14 +1,13 @@
 """Elevated hardware helper for MISP Studio.
 
-This process is started on demand with administrator rights. It does not
-contain any device protocol logic: it validates the job file and invokes the
-``tools/windows_uboot.py`` CLI, teeing its output into the job directory.
+This process is started on demand with administrator rights. It validates the
+job file and routes the transaction to the hardware modules, teeing progress
+into the job directory.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import os
 import secrets
@@ -17,20 +16,16 @@ import time
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
+from misp.hardware_log import ProgressLog, Tee, message_text
 from tools.cfg_tool_probe import wait_for_normal_mode
 
 JOB_VERSION = 1
 MAX_JOB_BYTES = 256 * 1024
 EXTRACT_JOB_FOLDER = ".misp-jobs"
-PASS_MARKER = "PASS: baseline and readback verified for every planned sector."
 
 
 class JobError(Exception):
     pass
-
-
-def _job_dir(job_path: Path) -> Path:
-    return job_path.parent
 
 
 def extract_output(job_dir: Path, job: dict[str, Any]) -> Path:
@@ -56,38 +51,6 @@ def _write_result(job_dir: Path, result: dict[str, Any]) -> None:
     temp = target.with_name(f".result.json.tmp-{secrets.token_hex(4)}")
     temp.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(temp, target)
-
-
-class _Tee(io.TextIOBase):
-    def __init__(self, progress: TextIO, original: TextIO):
-        self._progress = progress
-        self._original = original
-        self._buffer = ""
-
-    def write(self, text: str) -> int:
-        if not text:
-            return 0
-        try:
-            self._original.write(text)
-        except Exception:
-            pass
-        self._buffer += text
-        while "\n" in self._buffer:
-            line, self._buffer = self._buffer.split("\n", 1)
-            self._progress.write(line + "\n")
-            self._progress.flush()
-        return len(text)
-
-    def flush(self) -> None:
-        try:
-            self._original.flush()
-        except Exception:
-            pass
-        if self._buffer:
-            self._progress.write(self._buffer + "\n")
-            self._progress.flush()
-            self._buffer = ""
-        self._progress.flush()
 
 
 def _resource_root() -> Path:
@@ -126,8 +89,8 @@ def run_windows_uboot(args: list[str], progress: TextIO) -> int:
     old_argv = sys.argv
     old_stdout = sys.stdout
     old_stderr = sys.stderr
-    tee_out = _Tee(progress, old_stdout)
-    tee_err = _Tee(progress, old_stderr)
+    tee_out = Tee(progress, old_stdout)
+    tee_err = Tee(progress, old_stderr)
     sys.argv = ["windows_uboot.py", *args]
     sys.stdout = tee_out
     sys.stderr = tee_err
@@ -178,34 +141,6 @@ def _validate_job(job_path: Path) -> tuple[Path, dict[str, Any]]:
         if output.exists():
             raise JobError("extract firmware file already exists")
         return job_dir, job
-    if op == "flash":
-        artifact = Path(str(job.get("artifactDir", "")))
-        plan = Path(str(job.get("planPath", "")))
-        if not artifact.is_absolute() or not plan.is_absolute() or not plan.is_file():
-            raise JobError("flash job paths are invalid")
-        if job_dir.parent != artifact.resolve():
-            raise JobError("flash job is outside its artifact directory")
-        try:
-            plan.resolve().relative_to(artifact.resolve())
-        except ValueError:
-            raise JobError("flash plan is outside its artifact directory") from None
-        import hashlib
-
-        plan_sha = hashlib.sha256(plan.read_bytes()).hexdigest()
-        if plan_sha != job.get("planSha256"):
-            raise JobError("flash plan changed after it was confirmed")
-        try:
-            plan_json = json.loads(plan.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
-            raise JobError(f"invalid flash plan: {error}") from None
-        if not isinstance(plan_json, dict):
-            raise JobError("invalid flash plan")
-        if (
-            plan_json.get("baseline_sha256") != job.get("baselineSha256")
-            or plan_json.get("target_sha256") != job.get("targetSha256")
-        ):
-            raise JobError("flash plan target hashes do not match the job")
-        return job_dir, job
     raise JobError("unsupported job operation")
 
 
@@ -219,7 +154,7 @@ def run_job(
     job_path = job_path.resolve() if job_path.is_absolute() else job_path
     job_dir = job_path.parent
     path = job_dir / "progress.log"
-    with path.open("a", encoding="utf-8", newline="\n") as progress:
+    with ProgressLog(path, "a") as progress:
         try:
             job_dir, job = _validate_job(job_path)
         except JobError as error:
@@ -239,21 +174,18 @@ def run_job(
             return result
 
         op = job["op"]
-        if op == "extract":
-            output = extract_output(job_dir, job)
-            args = ["dump", "--switch", str(output)]
-        else:
-            args = ["flash", "--switch", str(Path(job["planPath"]))]
+        output = extract_output(job_dir, job)
+        args = ["dump", "--switch", str(output)]
         progress.write(f"[job] {op}\n")
         progress.flush()
 
         run = runner or run_windows_uboot
         firmware_sha = None
         try:
-            if op == "extract" and "firmwarePath" not in job:
+            if "firmwarePath" not in job:
                 output.parent.mkdir(exist_ok=True)
             exit_code = run(args, progress)
-            if op == "extract" and exit_code == 0:
+            if exit_code == 0:
                 with output.open("rb") as stream:
                     firmware_sha = hashlib.file_digest(stream, "sha256").hexdigest()
         except Exception as error:
@@ -263,6 +195,7 @@ def run_job(
         warnings: list[str] = []
         normal_restored: bool | None = None
         if exit_code == 0:
+            progress.write("[status] Waiting for normal USB mode\n")
             check = normal_mode_check or wait_for_normal_mode
             try:
                 normal_restored = bool(check())
@@ -277,11 +210,8 @@ def run_job(
             elif normal_restored is True:
                 progress.write("[status] Normal-mode USB 3654:4655 restored\n")
                 progress.flush()
-        # Check the verified pass marker for flash jobs from the actual log.
         progress.flush()
         log_text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
-        if op == "flash" and exit_code == 0 and PASS_MARKER not in log_text:
-            warnings.append("Flash output is missing the PASS verification marker; check the log.")
         result = {
             "version": JOB_VERSION,
             "op": op,
@@ -300,7 +230,7 @@ def run_job(
 
 
 def _last_error(log_text: str) -> str:
-    lines = [line.strip() for line in log_text.splitlines() if line.strip()]
+    lines = [message_text(line.strip()) for line in log_text.splitlines() if line.strip()]
     for line in reversed(lines):
         if line.startswith("[error]") or "error" in line.lower() or "fail" in line.lower() or "denied" in line.lower():
             return line[:600]
@@ -313,36 +243,33 @@ def run_sound_flash_job(
     session_factory=None,
     normal_mode_check=None,
 ) -> dict[str, Any]:
-    """Run a version-2 sound_flash job via the independent sound flash module.
-
-    Target hash verification happens inside ``run_sound_flash_session`` BEFORE
-    opening any device session. Progress log is written fresh (``"w"``) so stale
-    PASS lines can never leak into a result.
-    """
+    """Verify the staged input before opening the sound flash session."""
     from misp import sound_flash
+    from misp.tuning import normalize_document
 
-    job_path = job_path.resolve() if job_path.is_absolute() else job_path.resolve()
+    job_path = job_path.resolve()
     job_dir = job_path.parent
     progress_path = job_dir / "progress.log"
-    result = None
+    # A stale launch must never overwrite a previous attempt's recovery records.
+    if (job_dir / "result.json").exists() or (job_dir / "attempt-started").exists():
+        raise JobError("This attempt already ran. Start a new job to read the device again.")
     try:
         if job_path.name != "job.json" or not job_path.is_file() or job_path.stat().st_size > MAX_JOB_BYTES:
             raise JobError("invalid sound flash job path")
         job = json.loads(job_path.read_text(encoding="utf-8"))
-        if not isinstance(job, dict) or job.get("version") != 2 or job.get("op") != "sound_flash":
+        if not isinstance(job, dict) or job.get("version") != sound_flash.DEVICE_TUNING_JOB_VERSION or job.get("op") != "sound_flash":
             raise JobError("unsupported sound flash job format")
         if Path(str(job.get("jobDir", ""))).resolve() != job_dir.resolve():
             raise JobError("jobDir mismatch")
-        target_path = (job_dir / str(job.get("targetImage", ""))).resolve()
-        if target_path.parent != job_dir.resolve() or target_path.name != "target.bin":
-            raise JobError("invalid staged target path")
-        if not target_path.is_file() or target_path.stat().st_size != sound_flash.IMAGE_SIZE:
-            raise JobError("staged target image missing or wrong size")
-        target_bytes = target_path.read_bytes()
         job_id = str(job.get("id", ""))
-        target_sha = str(job.get("targetSha256", ""))
+        request = (job_dir / "requested-tuning.json").read_bytes()
+        if sound_flash.sha256_hex(request) != job.get("tuningSha256"):
+            raise JobError("The staged tuning does not match the confirmed tuning")
+        requested_tuning = normalize_document(json.loads(request))
+        if not requested_tuning["configs"]:
+            raise JobError("invalid staged tuning document")
     except Exception as error:
-        with progress_path.open("a", encoding="utf-8", newline="\n") as progress:
+        with ProgressLog(progress_path, "a") as progress:
             progress.write(f"[error] {error}\n")
         result = {
             "jobId": "",
@@ -358,15 +285,18 @@ def run_sound_flash_job(
         sound_flash._atomic_write_json(job_dir / "result.json", result)
         return result
 
-    with progress_path.open("w", encoding="utf-8", newline="\n") as progress:
+    try:
+        (job_dir / "attempt-started").touch(exist_ok=False)
+    except FileExistsError:
+        raise JobError("This attempt already ran. Start a new job to read the device again.") from None
+    with ProgressLog(progress_path, "w") as progress:
         result = sound_flash.run_sound_flash_session(
             job_dir,
-            target_bytes,
-            target_sha,
             job_id,
             progress,
             session_factory=session_factory,
             normal_mode_check=normal_mode_check,
+            requested_tuning=requested_tuning,
         )
     return result
 
@@ -375,6 +305,7 @@ def self_check() -> dict[str, Any]:
     """Verify bundled imports and loader data without opening any device."""
     _prepare_import_paths()
     from misp import sound_flash  # noqa: F401
+    from misp.firmware import build_device_sound_target  # noqa: F401
     from tools import windows_uboot
 
     import serial  # noqa: F401
@@ -414,14 +345,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("a job path is required")
     job_path = Path(args.job)
     try:
-        is_sound_v2 = False
+        is_sound_flash = False
         if job_path.is_file():
             try:
                 head = json.loads(job_path.read_text(encoding="utf-8"))
-                is_sound_v2 = isinstance(head, dict) and head.get("op") == "sound_flash"
+                is_sound_flash = isinstance(head, dict) and head.get("op") == "sound_flash"
             except Exception:
-                is_sound_v2 = False
-        result = run_sound_flash_job(job_path) if is_sound_v2 else run_job(job_path)
+                is_sound_flash = False
+        result = run_sound_flash_job(job_path) if is_sound_flash else run_job(job_path)
     except Exception as error:
         print(f"hardware helper failed: {error}", file=sys.stderr)
         return 2

@@ -374,7 +374,7 @@ export function Toolbar() {
             isDemo
               ? null
               : preparingFlash
-                ? t("hw.task.buildingFlash")
+                ? t("toolbar.flashPrepare")
                 : previewRunning || hardwareBusy
                   ? t("hw.error.deviceBusyDesc")
                   : t("toolbar.flashTitle")
@@ -390,7 +390,7 @@ export function Toolbar() {
               loading={preparingFlash}
             >
               {!preparingFlash && <HardDriveDownloadIcon data-icon="inline-start" />}
-              {t(preparingFlash ? "hw.task.buildingFlash" : "toolbar.flash")}
+              {t(preparingFlash ? "toolbar.flashPrepare" : "toolbar.flash")}
             </Button>
           </Popover.Trigger>
         </TooltipHint>

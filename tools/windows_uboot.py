@@ -127,13 +127,18 @@ def read_flash(loader, start, length, block_size):
         yield block
 
 
-def dump_flash(loader, block_size, output):
+def read_flash_image(loader, block_size):
     reads = []
     for index in (1, 2):
         print(f'Reading flash ({index}/2)', flush=True)
         reads.append(b''.join(read_flash(loader, 0, FLASH_SIZE, min(512, block_size))))
     if any(len(data) != FLASH_SIZE for data in reads) or reads[0] != reads[1]:
         raise RuntimeError('The two flash reads are incomplete or differ.')
+    return reads[0]
+
+
+def dump_flash(loader, block_size, output):
+    image = read_flash_image(loader, block_size)
 
     if output.suffix.lower() != '.bin':
         output.mkdir(parents=True, exist_ok=False)
@@ -143,7 +148,7 @@ def dump_flash(loader, block_size, output):
     try:
         with tempfile.NamedTemporaryFile(dir=output.parent, prefix='.misp-firmware-', delete=False) as stream:
             temp = Path(stream.name)
-            stream.write(reads[0])
+            stream.write(image)
             stream.flush()
             os.fsync(stream.fileno())
         if os.name == 'nt':
@@ -153,29 +158,46 @@ def dump_flash(loader, block_size, output):
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)
-    print(f'Flash reads match. SHA-256 {hashlib.sha256(reads[0]).hexdigest()}')
+    print(f'Flash reads match. SHA-256 {hashlib.sha256(image).hexdigest()}')
     print(f'Saved firmware: {output}', flush=True)
 
 
-def _validate_plan_scope(baseline, target):
+def _firmware_layout_module():
     tools_dir = str(ROOT / 'tools')
     if tools_dir not in sys.path:
         sys.path.insert(0, tools_dir)
     try:
-        from tools.firmware_layout import validate_change_scope
+        from tools import firmware_layout
     except ImportError:
-        from firmware_layout import validate_change_scope
-    validate_change_scope(baseline, target)
+        import firmware_layout
+    return firmware_layout
 
 
-def load_flash_plan(plan_path):
+def _validate_plan_scope(baseline, target):
+    return _firmware_layout_module().validate_change_scope(baseline, target)
+
+
+def verify_device_matches_target(device, target, layout, *, tuning_start=None, tuning_end=None):
+    print('Comparing extracted device firmware with the target outside the tuning region...', flush=True)
+    _firmware_layout_module().validate_device_matches_target(
+        device,
+        target,
+        layout,
+        tuning_start=tuning_start,
+        tuning_end=tuning_end,
+    )
+    print('Extracted device firmware matches the target outside the tuning region.', flush=True)
+
+
+def load_flash_plan_details(plan_path):
     plan = json.loads(plan_path.read_text(encoding='utf-8'))
     baseline = (plan_path.parent / plan['baseline']).read_bytes()
     target = (plan_path.parent / plan['target']).read_bytes()
     for name, image in [('baseline', baseline), ('target', target)]:
         if len(image) != FLASH_SIZE or hashlib.sha256(image).hexdigest() != plan[f'{name}_sha256']:
             raise ValueError(f'Invalid {name} image size or checksum')
-    _validate_plan_scope(baseline, target)
+    baseline_info, _target_info = _validate_plan_scope(baseline, target)
+    layout = baseline_info.layout
 
     sectors = []
     for offset in range(0, FLASH_SIZE, SECTOR_SIZE):
@@ -185,7 +207,11 @@ def load_flash_plan(plan_path):
             sectors.append((offset, before, after))
     if not sectors or [offset for offset, _, _ in sectors] != plan['offsets']:
         raise ValueError('Image differences do not match the planned sectors')
-    return sectors
+    return sectors, target, layout
+
+
+def load_flash_plan(plan_path):
+    return load_flash_plan_details(plan_path)[0]
 
 
 def flash_sectors(loader, block_size, sectors, captures):
@@ -246,7 +272,7 @@ def main():
         if args.command == 'dump' and args.output.exists():
             raise FileExistsError(f'Output path already exists: {args.output}')
         if args.command == 'flash':
-            sectors = load_flash_plan(args.plan)
+            sectors, target_image, target_layout = load_flash_plan_details(args.plan)
             captures = args.plan.with_name(f'{args.plan.stem}-captures')
             if captures.exists():
                 raise FileExistsError(f'Flash captures already exist: {captures}')
@@ -265,8 +291,17 @@ def main():
             if args.command == 'dump':
                 dump_flash(loader, block_size, args.output.absolute())
             else:
+                device_image = read_flash_image(loader, block_size)
+                verify_device_matches_target(
+                    device_image,
+                    target_image,
+                    target_layout,
+                    tuning_start=target_layout.resource_start,
+                    tuning_end=target_layout.resource_end,
+                )
                 flash_sectors(loader, block_size, sectors, captures)
             try:
+                print('[status] Requesting device reset', flush=True)
                 loader.run_app(1)
             except (SCSIException, AssertionError) as exc:
                 print(f'Reset did not return a confirmation; check for normal USB mode. ({exc})', flush=True)

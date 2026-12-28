@@ -3,7 +3,6 @@ import {
   ArchiveIcon,
   ChevronLeftIcon,
   CircleDotIcon,
-  SaveIcon,
   Trash2Icon,
   ZapIcon,
 } from "lucide-react"
@@ -26,7 +25,6 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { Input } from "@/components/ui/input"
-import { TooltipHint } from "@/components/ui/tooltip"
 import {
   Sheet,
   SheetContent,
@@ -38,7 +36,6 @@ import {
   buildSnapshotRows,
   formatSnapshotTime,
   needsOverwriteConfirm,
-  shortSha,
   snapshotDisplayName,
   WORKSPACE_ROW_ID,
   type SnapshotLabels,
@@ -61,7 +58,6 @@ export interface SnapshotDrawerProps {
   /** Number of changes in the current workspace relative to its baseline (for display) */
   workspaceChangeCount: number
   /** Optional note/hash detail map for viewing historical snapshots (id -> SnapshotSummary; look up from snapshots directly) */
-  onSaveWorkspaceAsSnapshot: () => void
   onReplaceWorkspaceWith: (snapshotId: string) => Promise<boolean>
   onUpdateNote: (snapshotId: string, note: string) => void
   onDeleteSnapshot: (snapshotId: string) => Promise<boolean>
@@ -79,7 +75,6 @@ export function SnapshotDrawer({
   onSelectRow,
   workspaceDirty,
   workspaceChangeCount,
-  onSaveWorkspaceAsSnapshot,
   onReplaceWorkspaceWith,
   onUpdateNote,
   onDeleteSnapshot,
@@ -99,7 +94,6 @@ export function SnapshotDrawer({
   const [clearOpen, setClearOpen] = useState(false)
   const [noteDraft, setNoteDraft] = useState("")
   const busy = Boolean(pendingAction)
-  const flashSnapshotCount = historyRows.filter((row) => row.kind === "flash").length
 
   useEffect(() => {
     setNoteDraft(selectedSnapshot?.note ?? "")
@@ -137,23 +131,19 @@ export function SnapshotDrawer({
             <LoadingIcon className="size-3.5 text-primary" />
           ) : row.isWorkspace ? (
             <CircleDotIcon className="size-3.5 shrink-0 text-primary" />
-          ) : row.kind === "initial" ? (
+          ) : row.kind === "extract" ? (
             <ArchiveIcon className="size-3.5 shrink-0 text-muted-foreground" />
           ) : (
             <ZapIcon className="size-3.5 shrink-0 text-muted-foreground" />
           )}
           <span className="truncate text-xs font-medium text-foreground">
-            {row.isWorkspace
-              ? labels.workspaceLabel
-              : row.kind === "initial"
-                ? labels.initialBadge
-                : time || labels.flashBadge}
+            {row.isWorkspace ? labels.workspaceLabel : time || "—"}
           </span>
-          {row.kind === "flash" ? (
+          {!row.isWorkspace && (
             <Badge variant="outline" className="text-[9px]">
-              {labels.flashBadge}
+              {row.kind === "extract" ? labels.extractBadge : labels.flashBadge}
             </Badge>
-          ) : null}
+          )}
           {!row.valid ? (
             <Badge variant="destructive" className="text-[9px]">
               {labels.invalidBadge}
@@ -212,7 +202,7 @@ export function SnapshotDrawer({
                 variant="outline"
                 size="xs"
                 className="shrink-0 text-destructive hover:text-destructive"
-                disabled={busy || loadingList || flashSnapshotCount === 0}
+                disabled={busy || loadingList || historyRows.length === 0}
                 loading={pendingAction === "clear"}
                 onClick={() => setClearOpen(true)}
               >
@@ -246,15 +236,6 @@ export function SnapshotDrawer({
                     ? `${labels.workspaceChanges(workspaceChangeCount)} ${labels.workspaceDirtySuffix}`
                     : labels.workspaceClean}
                 </p>
-                <div className="flex flex-col gap-1.5">
-                  <Button type="button" size="sm" disabled={busy} loading={pendingAction === "save"} onClick={onSaveWorkspaceAsSnapshot}>
-                    {pendingAction !== "save" && <SaveIcon data-icon="inline-start" />}
-                    {labels.saveWorkspaceAsSnapshot}
-                  </Button>
-                  <p className="text-[10.5px] leading-relaxed text-muted-foreground">
-                    {labels.saveWorkspaceHint}
-                  </p>
-                </div>
               </div>
             ) : selectedSnapshot ? (
               <div className="flex flex-col gap-3">
@@ -288,18 +269,6 @@ export function SnapshotDrawer({
                   <dd className="truncate text-right text-foreground tabular-nums">
                     {formatSnapshotTime(selectedSnapshot.createdAt) || "—"}
                   </dd>
-                  <dt className="text-muted-foreground">{labels.targetShaLabel}</dt>
-                  <TooltipHint content={selectedSnapshot.targetSha256}>
-                    <dd className="truncate text-right font-mono text-foreground">
-                      {shortSha(selectedSnapshot.targetSha256)}
-                    </dd>
-                  </TooltipHint>
-                  <dt className="text-muted-foreground">{labels.baselineShaLabel}</dt>
-                  <TooltipHint content={selectedSnapshot.baselineSha256}>
-                    <dd className="truncate text-right font-mono text-foreground">
-                      {shortSha(selectedSnapshot.baselineSha256)}
-                    </dd>
-                  </TooltipHint>
                 </dl>
 
                 <label className="flex flex-col gap-1">
@@ -339,7 +308,7 @@ export function SnapshotDrawer({
                   >
                     {labels.editThisVersion}
                   </Button>
-                  {selectedRow.kind === "flash" ? (
+                  {selectedRow.canDelete ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -394,7 +363,7 @@ export function SnapshotDrawer({
             <AlertDialogHeader>
               <AlertDialogTitle>{labels.clearConfirmTitle}</AlertDialogTitle>
               <AlertDialogDescription>
-                {labels.clearConfirmDesc(flashSnapshotCount)}
+                {labels.clearConfirmDesc(historyRows.length)}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -430,7 +399,7 @@ export function SnapshotDrawer({
               <AlertDialogDescription>
                 {labels.deleteConfirmDesc(
                   deleteTarget
-                    ? snapshotDisplayName("flash", deleteTarget.createdAt, labels)
+                    ? snapshotDisplayName(deleteTarget.kind, deleteTarget.createdAt, labels)
                     : (deleteId ?? "")
                 )}
               </AlertDialogDescription>

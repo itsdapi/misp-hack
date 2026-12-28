@@ -12,14 +12,10 @@ export const WORKSPACE_ROW_ID = "__workspace__"
 /** One saved snapshot as summarized by the backend. */
 export interface SnapshotSummary {
   id: string
-  kind: "initial" | "flash"
+  kind: "extract" | "flash"
   createdAt: number
   note: string
-  baselineSha256: string
-  targetSha256: string
-  sourceStreamSha256: string
   model: string
-  dirPath: string
   valid: boolean
 }
 
@@ -27,9 +23,9 @@ export interface SnapshotSummary {
 export interface SnapshotRow {
   /** For the workspace row this is always `WORKSPACE_ROW_ID`. */
   id: string
-  kind: "initial" | "flash" | "workspace"
+  kind: "extract" | "flash" | "workspace"
   isWorkspace: boolean
-  /** Only flash snapshots can be deleted. */
+  /** The live workspace cannot be deleted. */
   canDelete: boolean
   /** Only non-workspace, valid snapshots can be used to replace the workspace. */
   canEdit: boolean
@@ -44,17 +40,13 @@ export interface SnapshotLabels {
   workspaceClean: string
   workspaceChanges: (count: number) => string
   workspaceDirtySuffix: string
-  initialBadge: string
+  extractBadge: string
   flashBadge: string
   invalidBadge: string
   emptyHint: string
-  saveWorkspaceAsSnapshot: string
-  saveWorkspaceHint: string
   noteLabel: string
   notePlaceholder: string
   createdAtLabel: string
-  targetShaLabel: string
-  baselineShaLabel: string
   selectHint: string
   editThisVersion: string
   backToWorkspace: string
@@ -74,8 +66,7 @@ export interface SnapshotLabels {
 }
 
 /**
- * Builds the drawer rows: the `initial` snapshot first, the remaining
- * snapshots by `(createdAt, id)` ascending, and exactly one workspace row last.
+ * Sort snapshots by time and keep the live workspace last.
  * The input array is never modified and forged workspace ids are dropped.
  */
 export function buildSnapshotRows(snapshots: SnapshotSummary[]): SnapshotRow[] {
@@ -83,9 +74,6 @@ export function buildSnapshotRows(snapshots: SnapshotSummary[]): SnapshotRow[] {
     .filter((snapshot) => snapshot.id !== WORKSPACE_ROW_ID)
     .slice()
     .sort((a, b) => {
-      const aInitial = a.kind === "initial" ? 0 : 1
-      const bInitial = b.kind === "initial" ? 0 : 1
-      if (aInitial !== bInitial) return aInitial - bInitial
       if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
     })
@@ -93,7 +81,7 @@ export function buildSnapshotRows(snapshots: SnapshotSummary[]): SnapshotRow[] {
       id: snapshot.id,
       kind: snapshot.kind,
       isWorkspace: false,
-      canDelete: snapshot.kind === "flash",
+      canDelete: true,
       canEdit: snapshot.valid,
       valid: snapshot.valid,
     }))
@@ -115,11 +103,6 @@ export function needsOverwriteConfirm(workspaceDirty: boolean): boolean {
   return Boolean(workspaceDirty)
 }
 
-/** First 8 lower-cased characters of a hash, or the value unchanged when shorter. */
-export function shortSha(sha: string): string {
-  return sha.length >= 8 ? sha.slice(0, 8).toLowerCase() : sha
-}
-
 /** Formats a timestamp as local `YYYY-MM-DD HH:mm`; invalid input becomes "". */
 export function formatSnapshotTime(ms: number): string {
   if (!Number.isFinite(ms)) return ""
@@ -131,17 +114,13 @@ export function formatSnapshotTime(ms: number): string {
   )}:${pad(date.getMinutes())}`
 }
 
-/**
- * Readable name for a row kind. Flash snapshots show their local time plus the
- * flash badge; an unusable timestamp falls back to the badge alone.
- */
 export function snapshotDisplayName(
-  kind: "initial" | "flash" | "workspace",
+  kind: "extract" | "flash" | "workspace",
   createdAt: number | undefined,
   labels: SnapshotLabels
 ): string {
   if (kind === "workspace") return labels.workspaceLabel
-  if (kind === "initial") return labels.initialBadge
+  const badge = kind === "extract" ? labels.extractBadge : labels.flashBadge
   const time = createdAt === undefined ? "" : formatSnapshotTime(createdAt)
-  return time.length > 0 ? `${time} · ${labels.flashBadge}` : labels.flashBadge
+  return time.length > 0 ? `${time} · ${badge}` : badge
 }

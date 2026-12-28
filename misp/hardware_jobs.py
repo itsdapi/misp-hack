@@ -16,13 +16,11 @@ from typing import Any
 
 from misp.firmware import (
     IMAGE_SIZE,
-    SECTOR_SIZE,
     _absolute_dir,
     _absolute_file,
     _sha256,
-    validate_plan_files,
 )
-from misp.worker import load_stream, validate
+from misp.tuning import load_stream, validate
 from misp.hardware_helper import EXTRACT_JOB_FOLDER, JobError, extract_output
 from tools.build_tuning import extract_import_stream_bytes
 
@@ -54,10 +52,12 @@ def _read_json(path: Path, label: str) -> Any:
 def _job_paths(job_path: Any) -> tuple[Path, dict[str, Any], Path, Path]:
     raw = _absolute_file(job_path, "job")
     job = _read_json(raw, "job file")
-    if not isinstance(job, dict) or job.get("version") != JOB_VERSION:
+    from misp.sound_flash import DEVICE_TUNING_JOB_VERSION
+
+    if not isinstance(job, dict) or (job.get("op"), job.get("version")) not in (
+        ("extract", JOB_VERSION), ("sound_flash", DEVICE_TUNING_JOB_VERSION)
+    ):
         raise ValueError("unsupported hardware job format")
-    if job.get("op") not in ("extract", "flash"):
-        raise ValueError("unsupported hardware job operation")
     return raw, job, raw.parent / "progress.log", raw.parent / "result.json"
 
 
@@ -147,7 +147,24 @@ def extract_prepare(output_dir: Any) -> dict[str, Any]:
     }
 
 
-def extract_finish(job_path: Any) -> dict[str, Any]:
+def _record_snapshot(job_dir: Path, document: dict, kind: str, warnings: list[str], root) -> str | None:
+    """Record each completed job once, even if the user later deletes its snapshot."""
+    from misp import snapshots
+
+    marker = job_dir / "snapshot-saved.json"
+    try:
+        if marker.exists():
+            sid = _read_json(marker, "snapshot marker")["snapshotId"]
+            return sid if any(item["id"] == sid for item in snapshots.list_snapshots(root)) else None
+        sid = snapshots.save_snapshot(document=document, kind=kind, root_dir=root)["id"]
+        _write_json_atomic(marker, {"snapshotId": sid})
+        return sid
+    except Exception as error:
+        warnings.append(f"Hardware verification passed, but saving the local snapshot failed: {error}. Do not repeat the hardware operation.")
+        return None
+
+
+def extract_finish(job_path: Any, snapshots_root: Any = None) -> dict[str, Any]:
     raw, job, _progress, result_path = _job_paths(job_path)
     if job["op"] != "extract":
         raise ValueError("job is not an extraction job")
@@ -197,8 +214,11 @@ def extract_finish(job_path: Any) -> dict[str, Any]:
         validate(document)
     except (ValueError, OSError) as error:
         return {**finished, "importError": str(error)}
+    sid = _record_snapshot(raw.parent, document, "extract", finished["warnings"], snapshots_root)
     return {
         **finished,
+        "snapshotId": sid,
+        "snapshotSaved": sid is not None,
         "document": document,
         "source": {
             "path": str(stream_path),
@@ -207,123 +227,6 @@ def extract_finish(job_path: Any) -> dict[str, Any]:
             "sha256": digest,
         },
         "streamPath": str(stream_path),
-    }
-
-
-def flash_prepare(
-    artifact_dir: Any,
-    plan_path: Any,
-    plan_sha256: Any,
-    baseline_sha256: Any,
-    target_sha256: Any,
-) -> dict[str, Any]:
-    """Validate a confirmed build and create an elevated flash job."""
-    artifact = _absolute_dir(artifact_dir, "artifact")
-    plan = _absolute_file(plan_path, "flash plan")
-    try:
-        plan.resolve().relative_to(artifact.resolve())
-    except ValueError:
-        raise ValueError("flash plan is outside its artifact directory") from None
-    verified = validate_plan_files(plan)
-    expected = {
-        "planSha256": plan_sha256,
-        "baselineSha256": baseline_sha256,
-        "targetSha256": target_sha256,
-    }
-    actual = {
-        "planSha256": verified["planSha256"],
-        "baselineSha256": verified["baselineSha256"],
-        "targetSha256": verified["targetSha256"],
-    }
-    if any(not isinstance(value, str) or value != actual[key] for key, value in expected.items()):
-        raise ValueError("Build artifacts changed after confirmation; rebuild before flashing again.")
-    _preflight_device()
-    for _ in range(8):
-        job_dir = artifact / f"job-{secrets.token_hex(4)}"
-        try:
-            job_dir.mkdir(parents=False, exist_ok=False)
-            break
-        except FileExistsError:
-            continue
-    else:
-        raise ValueError("Failed to create flash job directory")
-    job = {
-        "version": JOB_VERSION,
-        "op": "flash",
-        "id": secrets.token_hex(8),
-        "createdAt": _now_ms(),
-        "artifactDir": str(artifact),
-        "planPath": str(plan),
-        "planSha256": actual["planSha256"],
-        "baselineSha256": actual["baselineSha256"],
-        "targetSha256": actual["targetSha256"],
-    }
-    _write_json_atomic(job_dir / "job.json", job)
-    (job_dir / "progress.log").write_text("", encoding="utf-8")
-    return {
-        "op": "flash",
-        "jobPath": str(job_dir / "job.json"),
-        "jobDir": str(job_dir),
-        "progressPath": str(job_dir / "progress.log"),
-        "resultPath": str(job_dir / "result.json"),
-        "artifactDir": str(artifact),
-        "planPath": str(plan),
-        "offsets": verified["offsets"],
-    }
-
-
-def flash_finish(job_path: Any) -> dict[str, Any]:
-    raw, job, _progress, result_path = _job_paths(job_path)
-    if job["op"] != "flash":
-        raise ValueError("job is not a flash job")
-    result = _read_json(result_path, "hardware result")
-    if not isinstance(result, dict):
-        raise ValueError("hardware result is invalid")
-    progress_text = _read_progress(raw.parent)
-    if result.get("exitCode") != 0 or not result.get("success"):
-        detail = result.get("error") or _tail(progress_text) or "Flash failed"
-        raise ValueError(str(detail))
-    if "PASS: baseline and readback verified for every planned sector." not in progress_text:
-        raise ValueError("Flash log is missing the PASS verification marker; refusing to confirm success.")
-
-    plan_path = _absolute_file(job.get("planPath"), "flash plan")
-    verified = validate_plan_files(plan_path)
-    if (
-        verified["planSha256"] != job.get("planSha256")
-        or verified["baselineSha256"] != job.get("baselineSha256")
-        or verified["targetSha256"] != job.get("targetSha256")
-    ):
-        raise ValueError("Flash plan no longer matches the confirmation after the job completed.")
-
-    baseline = Path(verified["baselinePath"]).read_bytes()
-    target = Path(verified["targetPath"]).read_bytes()
-    captures = plan_path.with_name(f"{plan_path.stem}-captures")
-    if not captures.is_dir():
-        raise ValueError("Flash result is missing the baseline/readback verification directory")
-    sectors = []
-    for offset in verified["offsets"]:
-        baseline_file = captures / f"baseline-{offset:06x}.bin"
-        readback_file = captures / f"readback-{offset:06x}.bin"
-        if not baseline_file.is_file() or not readback_file.is_file():
-            raise ValueError(f"Missing baseline or readback verification file for sector {offset:#x}")
-        if baseline_file.read_bytes() != baseline[offset:offset + SECTOR_SIZE]:
-            raise ValueError(f"Device baseline sector verification mismatch: {offset:#x}")
-        if readback_file.read_bytes() != target[offset:offset + SECTOR_SIZE]:
-            raise ValueError(f"Device readback sector verification mismatch: {offset:#x}")
-        sectors.append({"offset": offset, "sector": offset // SECTOR_SIZE})
-    warns = result.get("warnings") if isinstance(result.get("warnings"), list) else []
-    return {
-        "verified": True,
-        "jobPath": str(raw),
-        "planPath": str(plan_path),
-        "artifactDir": str(Path(verified["planPath"]).parent.parent),
-        "baselineSha256": verified["baselineSha256"],
-        "targetSha256": verified["targetSha256"],
-        "sectors": sectors,
-        "capturesDir": str(captures),
-        "logPath": str(raw.parent / "progress.log"),
-        "normalModeRestored": result.get("normalModeRestored"),
-        "warnings": [str(item) for item in warns],
     }
 
 
@@ -367,117 +270,99 @@ def _write_bytes_atomic(path: Path, data: bytes) -> None:
     os.replace(temp, path)
 
 
-def sound_flash_prepare(
-    target_image_path: Any,
-    target_sha256: Any,
-    baseline_image_path: Any,
-    document: Any,
-    work_root_dir: Any = None,
-) -> dict[str, Any]:
-    """Stage a confirmed sound target into a fresh attempt job directory.
-
-    Slimmed: one target hash check against confirmation, one baseline size check,
-    live-helper lock check, read-only device preflight, fresh non-reused dir.
-    """
+def _new_sound_job_dir(work_root_dir: Any) -> Path:
     from misp import sound_flash
 
-    if not sound_flash.is_hex64(target_sha256):
-        raise ValueError("Invalid targetSha256 format")
-    if not isinstance(document, dict) or not isinstance(document.get("device"), dict):
-        raise ValueError("Invalid document; cannot record the source of this flash")
-
-    target_path = _absolute_file(target_image_path, "target image")
-    target_bytes = target_path.read_bytes()
-    if len(target_bytes) != IMAGE_SIZE or _sha256(target_bytes) != target_sha256:
-        raise ValueError("Flash target file changed or hash mismatch; close and click Flash again")
-
-    baseline_path = _absolute_file(baseline_image_path, "baseline image")
-    baseline_bytes = baseline_path.read_bytes()
-    if len(baseline_bytes) != IMAGE_SIZE:
-        raise ValueError("Baseline file must be a complete 2 MiB firmware image")
-    try:
-        target_layout = sound_flash.detect_image_layout(target_bytes).layout
-        baseline_layout = sound_flash.detect_image_layout(baseline_bytes).layout
-    except ValueError as error:
-        raise ValueError(f"Cannot detect target or baseline image layout: {error}") from None
-    if baseline_layout != target_layout:
-        raise ValueError("Target and baseline image layout mismatch")
-    offsets = list(sound_flash.sectors_for_layout(target_layout))
-
-    live_pid = sound_flash.has_running_sound_flash_helper()
-    if live_pid is not None:
-        raise ValueError(
-            f"Previous flash process (PID {live_pid}) is still running; cannot flash again until it exits. Do not power off or unplug the cable; check the device state first."
-        )
-
-    _preflight_device()
-
-    parent = Path(work_root_dir) if work_root_dir is not None else (sound_flash.work_root() / "jobs")
+    parent = Path(work_root_dir) if work_root_dir is not None else sound_flash.work_root() / "jobs"
+    parent = parent.resolve()
     parent.mkdir(parents=True, exist_ok=True)
-    job_dir = None
     for _ in range(8):
         candidate = parent / f"job-{secrets.token_hex(4)}"
         try:
-            candidate.mkdir(parents=False, exist_ok=False)
-            job_dir = candidate
-            break
+            candidate.mkdir()
         except FileExistsError:
             continue
-    if job_dir is None:
-        raise ValueError("Failed to create flash job directory")
+        return candidate
+    raise ValueError("Failed to create flash job directory")
 
-    staged_target = job_dir / "target.bin"
-    _write_bytes_atomic(staged_target, target_bytes)
-    if _sha256(staged_target.read_bytes()) != target_sha256:
-        raise ValueError("Staged target image verification failed; no hardware write was attempted")
-    _write_bytes_atomic(job_dir / "baseline.bin", baseline_bytes)
-    (job_dir / "document.json").write_text(
-        json.dumps(document, ensure_ascii=False, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
 
+def prepare_device_tuning(document: Any, work_root_dir: Any = None) -> dict[str, Any]:
+    from misp import sound_flash
+    from misp.tuning import normalize_document
+
+    document = normalize_document(document)
+    if not document["configs"]:
+        raise ValueError("The selected tuning has no supported parameters")
+    if sound_flash.has_running_sound_flash_helper() is not None:
+        raise ValueError("Previous flash process is still running; wait for it to exit before flashing again")
+    _preflight_device()
+    job_dir = _new_sound_job_dir(work_root_dir)
+    request = json.dumps(document, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    _write_bytes_atomic(job_dir / "requested-tuning.json", request)
     job = {
-        "version": 2,
+        "version": sound_flash.DEVICE_TUNING_JOB_VERSION,
         "op": "sound_flash",
         "id": secrets.token_hex(8),
         "createdAt": _now_ms(),
         "jobDir": str(job_dir),
-        "targetImage": "target.bin",
-        "targetSha256": target_sha256,
-        "baselineImage": "baseline.bin",
-        "documentFile": "document.json",
-        "entryStart": target_layout.stream_entry_start,
-        "entryEnd": target_layout.stream_entry_end,
-        "offsets": offsets,
+        "tuningSha256": _sha256(request),
     }
     _write_json_atomic(job_dir / "job.json", job)
-    (job_dir / "progress.log").write_text("", encoding="utf-8")
+    (job_dir / "progress.log").touch()
     return {
         "op": "sound_flash",
         "jobPath": str(job_dir / "job.json"),
         "jobDir": str(job_dir),
         "progressPath": str(job_dir / "progress.log"),
         "resultPath": str(job_dir / "result.json"),
-        "targetSha256": target_sha256,
-        "offsets": offsets,
     }
 
 
-def sound_flash_finish(job_path: Any, snapshots_root: Any = None) -> dict[str, Any]:
-    """Verify a completed sound flash result and store its snapshot once.
+def _verify_device_tuning(job_dir: Path, job: dict, result: dict) -> tuple[dict, bytes, list[int]]:
+    from misp import sound_flash
+    from misp.firmware import build_device_sound_target
 
-    Slimmed verification of three things (no full-image diff, no planSha chain):
-    1. ``result.json`` matches jobId/status/exitCode and log contains PASS marker;
-    2. target file hash equals confirmed ``targetSha256``;
-    3. all 6 fixed sectors' readback files equal target sector bytes.
-    """
+    request = (job_dir / "requested-tuning.json").read_bytes()
+    if _sha256(request) != job.get("tuningSha256"):
+        raise ValueError("The confirmed tuning changed during the hardware job")
+    baseline = (job_dir / "baseline.bin").read_bytes()
+    target = (job_dir / "target.bin").read_bytes()
+    rebuilt, document = build_device_sound_target(baseline, json.loads(request))
+    if target != rebuilt or _read_json(job_dir / "document.json", "applied tuning") != document:
+        raise ValueError("Flashed target does not match the complete tuning rebuilt from the device baseline")
+    layout = sound_flash.detect_image_layout(baseline).layout
+    size = sound_flash.SECTOR_SIZE
+    offsets = [offset for offset in sound_flash.sectors_for_layout(layout)
+               if baseline[offset:offset + size] != target[offset:offset + size]]
+    marker = sound_flash.PASS_MARKER if offsets else sound_flash.NO_CHANGES_MARKER
+    expected = {
+        "offsets": offsets,
+        "baselineSha256": _sha256(baseline),
+        "targetSha256": _sha256(target),
+        "sectorSize": size,
+    }
+    record = _read_json(job_dir / "sound-flash-record.json", "flash record")
+    if (result.get("status") != ("written" if offsets else "unchanged")
+            or marker not in _read_progress(job_dir)
+            or any(result.get(key) != value or record.get(key) != value for key, value in expected.items())):
+        raise ValueError("The flash record does not match the verified device tuning plan")
+    captures = job_dir / "sound-captures"
+    for offset in offsets:
+        if ((captures / f"baseline-{offset:06x}.bin").read_bytes() != baseline[offset:offset + size]
+                or (captures / f"readback-{offset:06x}.bin").read_bytes() != target[offset:offset + size]):
+            raise ValueError(f"Device flash verification failed at sector {offset:#x}")
+    return document, target, offsets
+
+
+def sound_flash_finish(job_path: Any, snapshots_root: Any = None) -> dict[str, Any]:
+    """Verify the job's plan and readback before saving its local snapshot."""
     from misp import sound_flash
 
     raw = _absolute_file(job_path, "job")
     job_dir = raw.parent.resolve()
     job = _read_json(raw, "job file")
-    if not isinstance(job, dict) or job.get("version") != 2 or job.get("op") != "sound_flash":
-        raise ValueError("Not a sound flash job (version 2)")
+    if not isinstance(job, dict) or job.get("version") != sound_flash.DEVICE_TUNING_JOB_VERSION or job.get("op") != "sound_flash":
+        raise ValueError("Unsupported sound flash job")
     if Path(str(job.get("jobDir", ""))).resolve() != job_dir:
         raise ValueError("Job directory does not match job.json")
 
@@ -487,88 +372,17 @@ def sound_flash_finish(job_path: Any, snapshots_root: Any = None) -> dict[str, A
     result = _read_json(result_path, "sound flash result")
     if not isinstance(result, dict) or result.get("jobId") != job.get("id"):
         raise ValueError("Flash result file does not match the current job (jobId mismatch); refusing to confirm success")
-    if result.get("status") != "written" or not result.get("success") or result.get("exitCode") != 0:
+    if result.get("status") not in ("written", "unchanged") or not result.get("success") or result.get("exitCode") != 0:
         raise ValueError(str(result.get("error") or "Flash did not complete (not retried automatically; check the device and job log)"))
 
-    progress_text = _read_progress(job_dir)
-    if sound_flash.PASS_MARKER not in progress_text:
-        raise ValueError("Flash log is missing the original PASS verification marker; refusing to confirm success")
-
-    target_sha = job.get("targetSha256")
-    staged_target = job_dir / str(job.get("targetImage", "target.bin"))
-    target_bytes = staged_target.read_bytes()
-    if len(target_bytes) != IMAGE_SIZE or _sha256(target_bytes) != target_sha:
-        raise ValueError("Target image in the job directory changed after flashing")
-    try:
-        layout = sound_flash.detect_image_layout(target_bytes).layout
-    except ValueError as error:
-        raise ValueError(f"Invalid target image layout in the job directory: {error}") from None
-    offsets = list(sound_flash.sectors_for_layout(layout))
-    if result.get("targetSha256") != target_sha or result.get("offsets") != offsets:
-        raise ValueError("Target hash or sector list in the flash result does not match the confirmation")
-    if job.get("offsets") not in (None, offsets):
-        raise ValueError("Sector list in the job record does not match the target image")
-    if job.get("entryStart") not in (None, layout.stream_entry_start) or job.get("entryEnd") not in (None, layout.stream_entry_end):
-        raise ValueError("Sound entry range in the job record does not match the target image")
-
-    captures = job_dir / "sound-captures"
-    if not captures.is_dir():
-        raise ValueError("Missing sector readback verification directory")
-    for offset in offsets:
-        rb_path = captures / f"readback-{offset:06x}.bin"
-        bl_path = captures / f"baseline-{offset:06x}.bin"
-        if not rb_path.is_file() or not bl_path.is_file():
-            raise ValueError(f"Missing baseline or readback verification file for sector {offset:#x}")
-        rb = rb_path.read_bytes()
-        bl = bl_path.read_bytes()
-        if len(rb) != sound_flash.SECTOR_SIZE or len(bl) != sound_flash.SECTOR_SIZE:
-            raise ValueError(f"Verification file for sector {offset:#x} is not 4 KiB")
-        ov_s = max(offset, layout.stream_entry_start)
-        ov_e = min(offset + sound_flash.SECTOR_SIZE, layout.stream_entry_end)
-        a = ov_s - offset
-        b = ov_e - offset
-        # Entry bytes written from target must match; non-entry bytes must equal pre-write device bytes.
-        if rb[a:b] != target_bytes[ov_s:ov_e]:
-            raise ValueError(f"Sound entry readback content for sector {offset:#x} does not match the target")
-        if rb[:a] != bl[:a] or rb[b:] != bl[b:]:
-            raise ValueError(f"Non-sound bytes in sector {offset:#x} changed before and after flashing")
-
+    document, target_bytes, offsets = _verify_device_tuning(job_dir, job, result)
+    target_sha = _sha256(target_bytes)
     warnings = [str(w) for w in (result.get("warnings") or [])]
-    sid = None
-    snapshot_saved = False
-    marker_path = job_dir / "snapshot-saved.json"
-    try:
-        from misp import snapshots
-
-        if marker_path.is_file():
-            marker = json.loads(marker_path.read_text(encoding="utf-8"))
-            sid = marker.get("snapshotId")
-            if isinstance(sid, str):
-                try:
-                    snapshots.load_snapshot(sid, root_dir=snapshots_root)
-                    snapshot_saved = True
-                except Exception:
-                    snapshot_saved = False
-        if sid is None or not snapshot_saved:
-            document = json.loads((job_dir / str(job.get("documentFile", "document.json"))).read_text(encoding="utf-8"))
-            baseline_bytes = (job_dir / str(job.get("baselineImage", "baseline.bin"))).read_bytes()
-            summary = snapshots.save_snapshot(
-                target_image=target_bytes,
-                baseline_image=baseline_bytes,
-                document=document,
-                kind="flash",
-                note="",
-                root_dir=snapshots_root,
-            )
-            sid = summary["id"]
-            _write_json_atomic(marker_path, {"snapshotId": sid})
-            snapshot_saved = True
-    except Exception as exc:  # never report verified flash as failed due to local archive error
-        snapshot_saved = False
-        warnings.append(f"Flash readback verification passed, but saving the local snapshot failed: {exc} (do not repeat the flash because of this)")
+    sid = _record_snapshot(job_dir, document, "flash", warnings, snapshots_root) if offsets else None
 
     return {
         "verified": True,
+        "status": result["status"],
         "jobPath": str(raw),
         "jobDir": str(job_dir),
         "targetSha256": target_sha,
@@ -578,6 +392,6 @@ def sound_flash_finish(job_path: Any, snapshots_root: Any = None) -> dict[str, A
         "logPath": str(job_dir / "progress.log"),
         "normalModeRestored": result.get("normalModeRestored"),
         "warnings": warnings,
-        "snapshotId": sid if snapshot_saved else None,
-        "snapshotSaved": snapshot_saved,
+        "snapshotId": sid,
+        "snapshotSaved": sid is not None,
     }

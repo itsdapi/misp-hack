@@ -153,6 +153,7 @@ export interface LoadFirmwareResponse {
 }
 
 export type ExtractFinishResponse = {
+  snapshotSaved?: boolean
   baseline: { path: string; size: number; sha256: string }
   jobPath: string
   logPath: string
@@ -163,20 +164,6 @@ export type ExtractFinishResponse = {
   | { importError: string; document?: never; streamPath?: never }
 )
 
-export interface FlashFinishResponse {
-  verified: boolean
-  jobPath: string
-  planPath: string
-  artifactDir: string
-  baselineSha256: string
-  targetSha256: string
-  sectors: { offset: number; sector: number }[]
-  capturesDir: string
-  logPath: string
-  normalModeRestored: boolean | null
-  warnings: string[]
-}
-
 export interface HardwareJobDescriptor {
   op: string
   jobPath: string
@@ -184,32 +171,16 @@ export interface HardwareJobDescriptor {
   progressPath: string
   resultPath: string
   firmwarePath?: string
-  artifactDir?: string
-  planPath?: string
-  offsets?: number[]
-  targetSha256?: string
 }
 
-export const SOUND_FLASH_SECTORS: number[] = [
-  0x119000, 0x11a000, 0x11b000, 0x11c000, 0x11d000, 0x11e000,
-]
-
-export interface SoundFlashBuild {
-  kind: "workspace" | "snapshot"
+export interface FlashSelection {
   snapshotId: string | null
   label: string
-  targetImagePath: string
-  targetSha256: string
-  baselineImagePath: string
-  /** Exact Document used to build (or snapshot provenance) — bound by reference/value. */
   document: StudioDocument
-  baselineDocument: StudioDocument | null
-  changedStreamBytes: number
-  offsets: number[]
-  sectorSize: number
 }
 
 export interface SoundFlashFinishResponse {
+  status: "written" | "unchanged"
   verified: boolean
   jobPath: string
   jobDir: string
@@ -227,20 +198,9 @@ export interface SoundFlashFinishResponse {
 export interface ViewedSnapshot {
   meta: SnapshotSummary
   document: StudioDocument
-  baselineDocument: StudioDocument | null
-  baselinePath: string
-  sourcePath: string
-  targetImagePath: string
 }
 
-export interface SnapshotLoadResponse {
-  meta: SnapshotSummary
-  document: StudioDocument
-  baselineDocument: StudioDocument
-  baselinePath: string
-  sourcePath: string
-  targetImagePath: string
-}
+export type SnapshotLoadResponse = ViewedSnapshot
 
 export interface Point {
   x: number

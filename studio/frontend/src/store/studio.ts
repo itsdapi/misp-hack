@@ -18,7 +18,7 @@ import type {
   BaselineKind,
   CompareMode,
   EqConfig,
-  SoundFlashBuild,
+  FlashSelection,
   HardwareDialogMode,
   HardwareTask,
   LastPreview,
@@ -86,7 +86,6 @@ export interface LoadDocumentOptions {
   baseline?: StudioDocument
   sourcePath?: string | null
   projectPath?: string | null
-  baselinePath?: string | null
   completedExtraction?: HardwareTask & { kind: "extract"; stage: "done" }
 }
 
@@ -97,8 +96,6 @@ export interface StudioState {
   baselineKind: BaselineKind | null
   /** Path of the imported source firmware stream (needed for save_stream). */
   sourcePath: string | null
-  /** Path of the matching 2 MiB full baseline image (needed for flashing). */
-  baselinePath: string | null
   /** Path of the current user-selected .json project (Tauri only). */
   projectPath: string | null
   isDemo: boolean
@@ -120,7 +117,7 @@ export interface StudioState {
   userGuideOpen: boolean
   userGuideSeen: boolean
   hardwareTask: HardwareTask | null
-  soundFlashBuild: SoundFlashBuild | null
+  flashSelection: FlashSelection | null
   snapshots: SnapshotSummary[]
   viewingSnapshot: ViewedSnapshot | null
 
@@ -160,7 +157,6 @@ export interface StudioState {
   closeUnsaved: () => void
 
   markSaved: (document: StudioDocument, projectPath?: string | null) => void
-  markExport: () => void
   probeConnection: () => Promise<void>
   checkUsbDevice: (background?: boolean) => Promise<UsbDeviceCheck | null>
   setAutoUsbRefresh: (enabled: boolean) => void
@@ -169,18 +165,12 @@ export interface StudioState {
   dismissUserGuide: () => void
   setHardwareTask: (task: HardwareTask | null) => void
   patchHardwareTask: (patch: Partial<HardwareTask>) => void
-  setSoundFlashBuild: (build: SoundFlashBuild | null) => void
+  setFlashSelection: (selection: FlashSelection | null) => void
   setSnapshots: (items: SnapshotSummary[]) => void
   setViewingSnapshot: (v: ViewedSnapshot | null) => void
   clearViewingSnapshot: () => void
   setSnapshotDrawerOpen: (open: boolean) => void
-  replaceWorkspaceWithLoaded: (loaded: {
-    document: StudioDocument
-    baselineDocument: StudioDocument | null
-    sourcePath: string
-    baselinePath: string
-  }) => void
-  setFirmwareBaseline: (baselinePath: string | null, sourcePath?: string | null) => void
+  replaceWorkspaceWithLoaded: (document: StudioDocument) => void
   setTask: (task: LocalizedMessage) => void
   setError: (error: string | null) => void
   clearError: () => void
@@ -266,7 +256,6 @@ function loadedState(document: StudioDocument, options: LoadDocumentOptions) {
     saved: document,
     baselineKind: options.baselineKind,
     sourcePath: options.sourcePath ?? null,
-    baselinePath: options.baselinePath ?? null,
     projectPath: options.projectPath ?? null,
     isDemo: options.baselineKind === "demo",
     past: [] as StudioDocument[],
@@ -287,7 +276,7 @@ function loadedState(document: StudioDocument, options: LoadDocumentOptions) {
       hardwareDialog: options.completedExtraction ? "extract" as const : null,
     },
     hardwareTask: options.completedExtraction ?? null,
-    soundFlashBuild: null as SoundFlashBuild | null,
+    flashSelection: null as FlashSelection | null,
     snapshots: [] as SnapshotSummary[],
     viewingSnapshot: null as ViewedSnapshot | null,
   }
@@ -299,7 +288,6 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   saved: null,
   baselineKind: null,
   sourcePath: null,
-  baselinePath: null,
   projectPath: null,
   isDemo: false,
   past: [],
@@ -320,7 +308,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   userGuideOpen: false,
   userGuideSeen: readUserGuideSeen(),
   hardwareTask: null,
-  soundFlashBuild: null,
+  flashSelection: null,
   snapshots: [],
   viewingSnapshot: null,
 
@@ -340,7 +328,6 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       saved: null,
       baselineKind: null,
       sourcePath: null,
-      baselinePath: null,
       projectPath: null,
       isDemo: false,
       past: [],
@@ -354,7 +341,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       error: null,
       unsavedIntent: null,
       hardwareTask: null,
-      soundFlashBuild: null,
+      flashSelection: null,
       viewingSnapshot: null,
     })
   },
@@ -713,16 +700,6 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     }))
   },
 
-  markExport: () => {
-    const state = get()
-    if (!state.document) return
-    set({
-      saved: state.document,
-      task: { key: "store.exportedJson" },
-      error: null,
-    })
-  },
-
   probeConnection: async () => {
     const state = get()
     if (
@@ -820,8 +797,8 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     set({ hardwareTask: { ...current, ...patch } })
   },
 
-  setSoundFlashBuild: (build) => {
-    set({ soundFlashBuild: build })
+  setFlashSelection: (flashSelection) => {
+    set({ flashSelection })
   },
 
   setSnapshots: (items) => {
@@ -850,22 +827,16 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     set((state) => ({ ui: { ...state.ui, snapshotDrawerOpen: open } }))
   },
 
-  replaceWorkspaceWithLoaded: (loaded) => {
+  replaceWorkspaceWithLoaded: (document) => {
     const prev = get()
     const prevDoc = prev.document
-    const base = loadedState(loaded.document, {
-      baselineKind: "firmware",
-      baseline: loaded.baselineDocument ?? loaded.document,
-      sourcePath: loaded.sourcePath,
-      baselinePath: loaded.baselinePath,
-      projectPath: null,
-    })
+    const base = loadedState(document, { baselineKind: "snapshot" })
     const selectedStillValid =
       prev.ui.selectedNodeId &&
-      loaded.document.topology.nodes.some((n) => n.id === prev.ui.selectedNodeId)
+      document.topology.nodes.some((n) => n.id === prev.ui.selectedNodeId)
     set({
       ...base,
-      saved: loaded.document,
+      saved: document,
       snapshots: prev.snapshots,
       viewingSnapshot: null,
       // Keep previous workspace reachable via a single Ctrl+Z.
@@ -873,18 +844,11 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       future: [],
       ui: {
         ...base.ui,
-        mode: candidateModeSafe(loaded.document, prev.ui.mode),
+        mode: candidateModeSafe(document, prev.ui.mode),
         selectedNodeId: selectedStillValid ? prev.ui.selectedNodeId : base.ui.selectedNodeId,
         nodePositions: prev.ui.nodePositions,
       },
     })
-  },
-
-  setFirmwareBaseline: (baselinePath, sourcePath) => {
-    set((state) => ({
-      baselinePath,
-      sourcePath: sourcePath === undefined ? state.sourcePath : sourcePath,
-    }))
   },
 
   setTask: (task) => set({ task }),
@@ -925,7 +889,7 @@ export function selectDisplayedDocument(state: StudioState): StudioDocument | nu
 }
 
 export function selectDisplayedBaseline(state: StudioState): StudioDocument | null {
-  return state.viewingSnapshot ? (state.viewingSnapshot.baselineDocument ?? state.baseline) : state.baseline
+  return state.viewingSnapshot?.document ?? state.baseline
 }
 
 export function selectMergedPositions(state: StudioState): Record<string, Point> {

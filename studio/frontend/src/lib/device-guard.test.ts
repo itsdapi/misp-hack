@@ -87,13 +87,13 @@ test("structural boundary: hardware writes only originate from designated action
     ["hooks/use-project-actions.ts"]
   )
 
-  // 2. UI components never call worker preview/flash_prepare/extract_prepare ops directly,
+  // 2. UI components never call worker preview/sound_flash_prepare/extract_prepare ops directly,
   //    never call runHardwareJob, and never open the flash confirmation dialog directly.
   const componentFiles = files.filter((file) => rel(file).startsWith("components/"))
   const componentHits = (pattern: RegExp) =>
     componentFiles.filter((file) => pattern.test(readFileSync(file, "utf8"))).map(rel).sort()
 
-  assert.deepEqual(componentHits(/\brequest(?:<[^>]+>)?\(\s*["'](?:preview|flash_prepare|extract_prepare)["']/), [])
+  assert.deepEqual(componentHits(/\brequest(?:<[^>]+>)?\(\s*["'](?:preview|sound_flash_prepare|extract_prepare)["']/), [])
   assert.deepEqual(componentHits(/\brunHardwareJob\s*\(/), [])
   assert.deepEqual(componentHits(/openHardwareDialog\(\s*["']flash["']/), [])
   assert.deepEqual(componentHits(/\b\.preview\s*\(/), ["components/toolbar.tsx"])
@@ -106,7 +106,7 @@ test("structural boundary: hardware writes only originate from designated action
     ["hooks/use-hardware-actions.ts"]
   )
   assert.deepEqual(
-    callersOf(/\brequest(?:<[^>]+>)?\(\s*["'](?:flash_prepare|extract_prepare)["']/),
+    callersOf(/\brequest(?:<[^>]+>)?\(\s*["'](?:sound_flash_prepare|extract_prepare)["']/),
     ["hooks/use-hardware-actions.ts"]
   )
   assert.deepEqual(

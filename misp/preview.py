@@ -22,7 +22,7 @@ from misp.config_capabilities import (
     make_eq_seg_num_payload,
     make_vbass_payload,
 )
-from misp.worker import normalize_document, validate
+from misp.tuning import normalize_document, validate
 from tools import cfg_tool_probe as cfg
 
 EFF_NODE_MERGE_UPDATE = 1

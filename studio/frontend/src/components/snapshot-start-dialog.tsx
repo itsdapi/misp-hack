@@ -39,7 +39,6 @@ import { getBackend } from "@/lib/backend"
 import {
   buildSnapshotRows,
   formatSnapshotTime,
-  shortSha,
   type SnapshotSummary,
 } from "@/lib/snapshots"
 import { useStudioStore } from "@/store/studio"
@@ -81,17 +80,8 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
     }
   }, [open, actions])
 
-  const rows = buildSnapshotRows(snapshots)
-    .filter((row) => !row.isWorkspace)
-    .slice()
-    .sort((a, b) => {
-      const aTime = snapshots.find((item) => item.id === a.id)?.createdAt ?? 0
-      const bTime = snapshots.find((item) => item.id === b.id)?.createdAt ?? 0
-      if (aTime !== bTime) return sortOrder === "asc" ? aTime - bTime : bTime - aTime
-      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-    })
-
-  const flashCount = rows.filter((row) => row.kind === "flash").length
+  const rows = buildSnapshotRows(snapshots).filter((row) => !row.isWorkspace)
+  if (sortOrder === "desc") rows.reverse()
   const busy = startingId !== null || deletingId !== null || clearing
 
   const start = async (snapshotId: string) => {
@@ -125,9 +115,7 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
   }
 
   const snapshotTitle = (snapshot: SnapshotSummary) =>
-    snapshot.kind === "initial"
-      ? t("snap.initialBadge")
-      : formatSnapshotTime(snapshot.createdAt) || t("snap.flashBadge")
+    formatSnapshotTime(snapshot.createdAt) || "—"
 
   const deleteTargetName = deleteTarget
     ? deleteTarget.note.trim() || snapshotTitle(deleteTarget)
@@ -163,7 +151,7 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
                 variant="outline"
                 size="icon-sm"
                 className="text-destructive hover:text-destructive"
-                disabled={busy || loading || flashCount === 0}
+                disabled={busy || loading || rows.length === 0}
                 loading={clearing}
                 aria-label={t("snap.clearAll")}
                 onClick={() => setClearOpen(true)}
@@ -202,7 +190,7 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
                   <span className="flex size-8 shrink-0 items-center justify-center border border-border bg-secondary text-muted-foreground">
                     {starting || deleting ? (
                       <LoadingIcon className="size-4" />
-                    ) : row.kind === "initial" ? (
+                    ) : row.kind === "extract" ? (
                       <ArchiveIcon className="size-4" />
                     ) : (
                       <ZapIcon className="size-4" />
@@ -211,11 +199,9 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate text-xs font-medium text-foreground">{title}</span>
-                      {row.kind === "flash" ? (
-                        <Badge variant="outline" className="text-[9px]">
-                          {t("snap.flashBadge")}
-                        </Badge>
-                      ) : null}
+                      <Badge variant="outline" className="text-[9px]">
+                        {t(row.kind === "extract" ? "snap.extractBadge" : "snap.flashBadge")}
+                      </Badge>
                       {!row.valid ? (
                         <Badge variant="destructive" className="text-[9px]">
                           {t("snap.invalidBadge")}
@@ -225,12 +211,6 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
                     {snapshot.note ? (
                       <span className="truncate text-[10.5px] text-muted-foreground">{snapshot.note}</span>
                     ) : null}
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
-                      {row.kind === "initial" && snapshot.createdAt ? (
-                        <span className="tabular-nums">{formatSnapshotTime(snapshot.createdAt)}</span>
-                      ) : null}
-                      <span className="font-mono">target {shortSha(snapshot.targetSha256)}</span>
-                    </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-primary">
                     {!starting && !deleting && <ArrowRightIcon className="size-3" />}
@@ -243,9 +223,9 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
                   <ContextMenuContent>
                     <ContextMenuItem
                       variant="destructive"
-                      disabled={busy || row.kind !== "flash"}
+                      disabled={busy || !row.canDelete}
                       onSelect={() => {
-                        if (row.kind === "flash") setDeleteTarget(snapshot)
+                        if (row.canDelete) setDeleteTarget(snapshot)
                       }}
                     >
                       <Trash2Icon />
@@ -304,7 +284,7 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
         <AlertDialogHeader>
           <AlertDialogTitle>{t("snap.clearConfirmTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("snap.clearConfirmDesc", { count: flashCount })}
+            {t("snap.clearConfirmDesc", { count: rows.length })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
