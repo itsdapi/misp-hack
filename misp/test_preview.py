@@ -99,7 +99,7 @@ class FakeSerialDevice:
 
 def patched_device(dev, *, ports=("COM9",)):
     return (
-        patch.object(cfg, "open_port", lambda port: (dev.rx, dev.tx, dev.close)),
+        patch.object(cfg, "open_port", lambda port, *, read_available: (dev.rx, dev.tx, dev.close)),
         patch.object(cfg, "find_speaker_ports", lambda: list(ports)),
     )
 
@@ -269,6 +269,42 @@ class PreviewSnapshotTests(unittest.TestCase):
 
 
 class FakeDevicePreviewTests(unittest.TestCase):
+    def test_preview_reads_fragmented_ack_without_waiting_for_buffer_fill(self):
+        class Port:
+            def __init__(self):
+                self.pending = bytearray()
+                self.reads = []
+
+            @property
+            def in_waiting(self):
+                return min(4, len(self.pending))
+
+            def write(self, data):
+                self.reply = cfg.frame(b"OK", sq=1) + cfg.frame(b"OK", sq=2)
+
+            def read(self, n):
+                self.reads.append((n, self.in_waiting))
+                if not self.pending:
+                    self.pending.extend(self.reply)
+                chunk = self.pending[:n]
+                del self.pending[:n]
+                return bytes(chunk)
+
+            def close(self):
+                pass
+
+        port = Port()
+        session = preview._SerialSession("COM9")
+        with patch.dict("sys.modules", {"serial": unittest.mock.Mock(Serial=lambda *a, **kw: port)}):
+            session.open()
+            try:
+                replies = session.exchange(b"test", 2, 0.1)
+            finally:
+                session.close_quietly()
+        self.assertEqual([(sq, data) for _, sq, data in replies], [(2, b"OK")])
+        self.assertEqual(port.reads[0], (1, 0))
+        self.assertTrue(all(n == available for n, available in port.reads[1:]))
+
     def test_full_snapshot_applied_over_fake_serial(self):
         doc = stock_document()
         nodes = proto_nodes(doc)

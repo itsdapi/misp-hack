@@ -103,10 +103,16 @@ def decode_basic_info(p: bytes):
             "support_node_merge": p[o], "comm_type": COMM_NAMES.get(p[o + 1], hex(p[o + 1]))}
 
 
-def open_port(path: str):
+def open_port(path: str, *, read_available: bool = False):
     try:
         import serial
-        s = serial.Serial(path, 115200, timeout=0.3)
+        s = serial.Serial(path, 115200, timeout=0.03 if read_available else 0.3)
+        if read_available:
+            def read_chunk(n=4096):
+                # Wait for one byte at most, never for a short ACK to fill n.
+                return s.read(min(n, s.in_waiting or 1))
+
+            return read_chunk, s.write, s.close
         return s.read, s.write, s.close
     except ImportError:
         if sys.platform == "win32":

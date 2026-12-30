@@ -127,7 +127,7 @@ class _SerialSession:
         self.close = None
 
     def open(self) -> None:
-        rx, tx, close = cfg.open_port(self.port)
+        rx, tx, close = cfg.open_port(self.port, read_available=True)
         self.rx, self.tx, self.close = rx, tx, close
 
     def close_quietly(self) -> None:
