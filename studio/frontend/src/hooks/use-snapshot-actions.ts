@@ -5,7 +5,13 @@ import { toastError } from "@/lib/toast-error"
 
 import { t } from "@/i18n"
 import { getBackend } from "@/lib/backend"
-import { WORKSPACE_ROW_ID, type SnapshotSummary } from "@/lib/snapshots"
+import { projectModules } from "@/lib/module-access"
+import {
+  formatSnapshotTime,
+  MAX_SNAPSHOT_NAME_LENGTH,
+  WORKSPACE_ROW_ID,
+  type SnapshotSummary,
+} from "@/lib/snapshots"
 import type { SnapshotLoadResponse } from "@/lib/types"
 import { validateDocument } from "@/lib/validate"
 import { useStudioStore } from "@/store/studio"
@@ -75,11 +81,46 @@ export function useSnapshotActions() {
       }
     }
 
+    const createSnapshot = async (name: string): Promise<boolean> => {
+      const backend = getBackend()
+      if (backend.runtime !== "tauri") {
+        toast.info(t("snap.browserOnly"))
+        return false
+      }
+      const state = useStudioStore.getState()
+      const source = state.viewingSnapshot?.document ?? state.document
+      if (!source) return false
+      const check = validateDocument(source)
+      if (!check.ok) {
+        toastError(t("snap.actionFailed"), { description: check.error, duration: 8000 })
+        return false
+      }
+      // Software snapshot only: save current tuning JSON locally without any
+      // preview, firmware build, device probe or flash operation.
+      const res = await backend.request<SnapshotSummary>("create_snapshot", {
+        document: projectModules(check.document),
+        name: name.trim().slice(0, MAX_SNAPSHOT_NAME_LENGTH),
+      })
+      if (!res.ok || !res.data) {
+        toastError(t("snap.actionFailed"), { description: res.error || t("snap.actionFailed"), duration: 8000 })
+        return false
+      }
+      await refreshSnapshots()
+      toast.success(t("snap.createdToast"), {
+        description: t("snap.createdDesc", {
+          name: res.data.note || formatSnapshotTime(res.data.createdAt) || res.data.id,
+        }),
+      })
+      return true
+    }
+
     const updateNote = async (snapshotId: string, note: string): Promise<void> => {
       const res = await getBackend().request<SnapshotSummary>("update_snapshot_note", { snapshotId, note })
       if (res.ok && res.data) {
         const current = useStudioStore.getState().snapshots
         useStudioStore.getState().setSnapshots(current.map((s) => (s.id === snapshotId ? { ...s, note: res.data!.note } : s)))
+      } else if (!res.ok) {
+        toastError(t("snap.actionFailed"), { description: res.error, duration: 8000 })
       }
     }
 
@@ -125,6 +166,7 @@ export function useSnapshotActions() {
       openSnapshotForView,
       selectDrawerRow,
       replaceWorkspaceFromSnapshot,
+      createSnapshot,
       updateNote,
       deleteSnapshot,
       clearSnapshots,

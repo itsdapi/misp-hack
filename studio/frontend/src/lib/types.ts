@@ -210,6 +210,16 @@ export interface Point {
   y: number
 }
 
+/** One-shot navigation request to reveal a modified parameter in the editor. */
+export interface ModificationFocus {
+  kind: string
+  nodeId: string
+  configId: string
+  field: string
+  bandIndex: number | null
+  nonce: number
+}
+
 export interface UiState {
   selectedNodeId: string | null
   selectedBandIndex: number

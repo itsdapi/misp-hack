@@ -155,13 +155,14 @@ export function BandInspector({
         <div className="flex min-w-0 flex-1 items-center gap-0">
         <div className="flex w-[182px] shrink-0 flex-col gap-1 border-r border-border pr-2">
             <span className="text-[9px] uppercase tracking-widest text-muted-foreground">{t("eq.filterType")}</span>
-            <div className="grid grid-cols-5 grid-rows-2 gap-px">
+            <div data-mod-field="iir_type" className="grid grid-cols-5 grid-rows-2 gap-px rounded-xs">
               {FILTER_TYPES.map((item) => <button key={item.value} type="button" disabled={readOnly} aria-label={item.label} aria-pressed={item.value === selectedBand.iir_type} onClick={() => changeType(String(item.value))} className={cn("flex h-[34px] w-full min-w-0 flex-col items-center justify-center gap-0.5 border-b border-transparent text-[8px] leading-none", item.value === selectedBand.iir_type ? "border-b-[#91d7a0] bg-[#91d7a0] text-[#111711]" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground", readOnly && "opacity-50")}><BandGlyph type={item.value} className="h-2.5 w-5" /><span className="font-mono">{["HP", "LP", "PK", "HS", "LS", "HSQ", "LSQ", "HP+", "LP+"][item.value] ?? item.value}</span></button>)}
             </div>
             {!typeInfo.computed ? <div className="flex items-start gap-1 text-[9px] leading-tight text-muted-foreground"><InfoIcon className="mt-px size-3 shrink-0 text-warning" /><span>{t("eq.unplottedNotice")}</span></div> : null}
           </div>
           <div role="group" aria-label={t("eq.bandControlsAria")} className="mx-auto flex min-w-[276px] flex-none items-center justify-center">
           <Knob
+            fieldKey="freq"
             label={t("eq.frequency")} ariaLabel={t("eq.frequencyAria")} value={bandFieldValue("freq")}
             min={UI_RANGES.freqMin} max={UI_RANGES.freqMax} step={1} log unit="Hz"
             format={(v) => Math.round(v).toLocaleString("en-US")} defaultValue={bandFieldBase("freq")}
@@ -169,6 +170,7 @@ export function BandInspector({
             onLive={(v) => liveBand("freq", v)} onEnd={end}
             onReset={() => resetBandField("freq", bandFieldBase("freq"))} />
           <Knob
+            fieldKey="gain_db"
             label={t("eq.gain")} ariaLabel={t("eq.gainAria")} value={bandFieldValue("gain_db")}
             min={UI_RANGES.gainMin} max={UI_RANGES.gainMax} step={0.1} bipolar unit="dB"
             format={(v) => formatSigned(v, 1)} defaultValue={bandFieldBase("gain_db")}
@@ -176,6 +178,7 @@ export function BandInspector({
             onLive={(v) => liveBand("gain_db", v)} onEnd={end}
             onReset={() => resetBandField("gain_db", bandFieldBase("gain_db"))} />
           <Knob
+            fieldKey="q"
             label={typeInfo.qIsSlope ? t("eq.slopeLabel") : t("eq.qLabel")}
             ariaLabel={typeInfo.qIsSlope ? t("eq.slopeAria") : t("eq.qAria")}
             value={bandFieldValue("q")}
@@ -189,6 +192,7 @@ export function BandInspector({
       ) : <div className="flex-1 text-center text-[11px] text-muted-foreground">{t("eq.selectBandPrompt")}</div>}
       <div className="flex shrink-0 items-center border-l border-border pl-2">
         <Knob
+          fieldKey="global_gain"
           label={t("eq.global")}
           ariaLabel={t("eq.globalGainAria")}
           value={config.global_gain}

@@ -87,6 +87,8 @@ export interface KnobProps {
   onEnd: () => void
   onReset: () => void
   ariaLabel?: string
+  /** Optional parameter key for locating/highlighting from Modifications. */
+  fieldKey?: string
 }
 
 export function Knob({
@@ -109,6 +111,7 @@ export function Knob({
   onEnd,
   onReset,
   ariaLabel,
+  fieldKey,
 }: KnobProps) {
   const { t } = useI18n()
   const [dragging, setDragging] = useState(false)
@@ -259,7 +262,10 @@ export function Knob({
   const accent = label === t("eq.global") ? "#f1c55a" : "#c77be0"
 
   return (
-    <div className={cn("flex h-full flex-none flex-col items-center justify-center gap-0.5", compact ? "w-[76px]" : "w-[92px] min-w-[92px]", disabled && "opacity-50")}>
+    <div
+      data-mod-field={fieldKey}
+      className={cn("flex h-full flex-none flex-col items-center justify-center gap-0.5 rounded-md", compact ? "w-[76px]" : "w-[92px] min-w-[92px]", disabled && "opacity-50")}
+    >
       <div
         role="slider"
         data-knob-dragging={dragging || undefined}

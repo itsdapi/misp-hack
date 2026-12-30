@@ -1,5 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useI18n, type MessageKey } from "@/i18n"
+import { thresholdPointIndex } from "@/lib/mod-target"
 import { useStudioStore } from "@/store/studio"
 import { filterTypeInfo } from "@/lib/eq"
 import { drcFields, drcHeader, eqFields, eqHeader, pointFields, type Dynamics } from "@/lib/dynamics"
@@ -38,6 +39,19 @@ export function DynamicsEditor({ id, value, readOnly }: Props) {
   const bandLabel = (i: number) => eq ? t("dyn.band", { n: i + 1 })
     : [t("dyn.low"), t("dyn.mid"), t("dyn.high"), t("dyn.whole")][i]
   const [chosenPoint, selectPoint] = useState(1)
+  const focusRequest = useStudioStore(s => s.modificationFocus)
+  useEffect(() => {
+    if (!focusRequest || focusRequest.configId !== id || focusRequest.bandIndex === null) return
+    const bandIdx = focusRequest.bandIndex
+    const band = value.bands[bandIdx]
+    if (!band) return
+    if (indices.includes(bandIdx)) select(bandIdx)
+    const pointIdx = thresholdPointIndex(focusRequest.field)
+    const pointCount = "thresholds" in band ? band.thresholds.length : 0
+    if (pointIdx !== null && pointCount > 0) selectPoint(Math.min(pointIdx, pointCount - 1))
+    // Only re-run when a new focus request arrives or the edited config changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest, id])
   const point = eq ? 0 : Math.min(chosenPoint, value.bands[index].thresholds.length - 1)
   const button = "flex h-6 items-center gap-1.5 border border-border bg-card px-2 text-[10px] font-medium text-muted-foreground aria-pressed:border-[#91d7a0] aria-pressed:bg-[#91d7a0] aria-pressed:text-[#111711] disabled:opacity-50"
   function control(field: string, [min, max, step]: readonly number[], target: Target = {}) {
@@ -58,12 +72,12 @@ export function DynamicsEditor({ id, value, readOnly }: Props) {
     }
     const label = t(("dyn." + field) as MessageKey)
     if (field === "is_bypass" || field === "bypass") {
-      return <button key={field} className={button} disabled={readOnly} aria-pressed={!n} onClick={() => set(1 - n)}>
+      return <button key={field} data-mod-field={field} className={button} disabled={readOnly} aria-pressed={!n} onClick={() => set(1 - n)}>
         <Power size={12} />{target.band === undefined ? (eq ? "Dynamic EQ" : "MDRC") : bandLabel(index)} · {t(n ? "vbass.off" : "vbass.on")}
       </button>
     }
     if (field === "type") {
-      return <div key={field} className="flex gap-px">
+      return <div key={field} data-mod-field={field} className="flex gap-px rounded-xs">
         {[2, 3, 4].map(v => <button key={v} disabled={readOnly} title={filterTypeInfo(v).label}
           aria-label={filterTypeInfo(v).label} aria-pressed={v === n} onClick={() => set(v)}
           className="flex h-10 w-9 flex-col items-center justify-center gap-1 bg-black/20 font-mono text-[9px] text-muted-foreground hover:bg-accent aria-pressed:bg-[#91d7a0] aria-pressed:text-black">
@@ -72,7 +86,7 @@ export function DynamicsEditor({ id, value, readOnly }: Props) {
       </div>
     }
     if (["n_section", "order", "way_num"].includes(field)) {
-      return <div key={field} role="group" aria-label={label} className="flex items-center text-[10px] text-muted-foreground">
+      return <div key={field} data-mod-field={field} role="group" aria-label={label} className="flex items-center rounded-xs text-[10px] text-muted-foreground">
         <span className="mr-2">{label}</span>
         {Array.from({ length: (max - min) / step + 1 }, (_, i) => min + step * i).map(v =>
           <button key={v} className="h-6 w-6 border-y border-r border-border font-mono first-of-type:border-l hover:bg-accent aria-pressed:bg-primary/20 aria-pressed:text-primary"
@@ -86,12 +100,12 @@ export function DynamicsEditor({ id, value, readOnly }: Props) {
         if (i > 0) min = points[i - 1].in + step
         if (i + 1 < points.length) max = points[i + 1].in - step
       }
-      return <CurveValue key={index + field} label={t("dyn.point", { n: i + 1 }) + " " + label}
+      return <CurveValue key={`${index}.${i}.${field}`} dataField={`thresholds.${i}.${field}`} label={t("dyn.point", { n: i + 1 }) + " " + label}
         value={n} initial={initial} min={min} max={max} disabled={readOnly}
         onSelect={() => selectPoint(i)} onChange={set} onCommit={commit} onCancel={cancel} />
     }
     if (field.endsWith("_freq")) {
-      return <input key={field + n} type="number" aria-label={label} min={min} max={max} step={step}
+      return <input key={field + n} data-mod-field={field} type="number" aria-label={label} min={min} max={max} step={step}
         className="h-6 w-[62px] border border-border bg-[#0a0b0b] px-1 text-center font-mono text-[10px] tabular-nums outline-none focus:border-primary disabled:opacity-70"
         defaultValue={n} disabled={readOnly}
         onFocus={e => e.currentTarget.select()}
@@ -109,7 +123,7 @@ export function DynamicsEditor({ id, value, readOnly }: Props) {
     const scale = eq && field === "rms_time" ? 1000 : 1
     const unit = frequency ? "Hz" : field.endsWith("_time") || field.endsWith("_ms") ? "ms"
       : field === "q" || target.point !== undefined ? "" : "dB"
-    return <Knob key={field} label={label} min={min * scale} max={max * scale} step={step * scale}
+    return <Knob key={field} fieldKey={field} label={label} min={min * scale} max={max * scale} step={step * scale}
       log={frequency || field === "q" || unit === "ms"} bipolar={min < 0} unit={unit} size={small ? 39 : 51} compact modified={initial !== n}
       value={n * scale} defaultValue={initial * scale} disabled={readOnly} format={v => String(Number(v.toFixed(3)))}
       onBegin={begin} onLive={v => set(v / scale, true)} onEnd={commit} onReset={() => set(initial)} />
@@ -120,7 +134,7 @@ export function DynamicsEditor({ id, value, readOnly }: Props) {
     ? [["fc", "gain_db", "q"], ["threshold", "range2"], ["attack_ms", "release_ms", "rms_time"]]
     : [["input_gain_db", "output_gain_db", "max_knee_width"], ["attack_ms", "release_ms", "rms_time"], ["compress_attack_ms", "compress_release_ms", "detect_time"]]
   return <div ref={measure} className="studio-scroll flex min-h-0 flex-1 flex-col overflow-auto bg-[#0a0b0b]">
-    <div className="flex shrink-0 items-center gap-x-3 whitespace-nowrap border-b border-border bg-[#101212] px-3 py-1.5">
+    <div data-mod-header="true" className="flex shrink-0 items-center gap-x-3 whitespace-nowrap border-b border-border bg-[#101212] px-3 py-1.5">
       {control("is_bypass", eqHeader.is_bypass)}
       {eq ? control("n_section", eqHeader.n_section) : <>
         {control("way_num", drcHeader.way_num)}
@@ -176,7 +190,7 @@ export function DynamicsEditor({ id, value, readOnly }: Props) {
         </button>
       })}
     </div>
-    <div style={{ height: small ? 82 : compact ? 108 : 145 }} className="studio-scroll flex shrink-0 items-center overflow-x-auto bg-[#111313] px-2">
+    <div data-mod-inspector="true" style={{ height: small ? 82 : compact ? 108 : 145 }} className="studio-scroll flex shrink-0 items-center overflow-x-auto bg-[#111313] px-2">
       <div className="flex shrink-0 flex-col items-center gap-2 px-2">
         {eq ? control("bypass", eqFields.bypass, { band: index }) : control("is_bypass", drcFields.is_bypass, { band: index })}
         {eq && control("type", eqFields.type, { band: index })}

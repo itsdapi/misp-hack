@@ -113,4 +113,9 @@ test("structural boundary: hardware writes only originate from designated action
     callersOf(/\brequest(?:<[^>]+>)?\(\s*["']sound_flash_(?:prepare|finish)["']/),
     ["hooks/use-hardware-actions.ts"]
   )
+  // Manual software snapshots are created solely through the local snapshot hook.
+  assert.deepEqual(
+    callersOf(/\brequest(?:<[^>]+>)?\(\s*["']create_snapshot["']/),
+    ["hooks/use-snapshot-actions.ts"]
+  )
 })

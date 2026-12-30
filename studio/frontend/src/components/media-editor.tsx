@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { Power } from "lucide-react"
 import { useI18n, type MessageKey } from "@/i18n"
 import { useElementSize } from "@/hooks/use-element-size"
@@ -24,6 +24,12 @@ export function MediaEditor({ id, kind, value: v, readOnly }: Props) {
   const cancel = useStudioStore(s => s.cancelEdit)
   const base = useStudioStore(selectDisplayedBaseline)?.configs[id]?.value as MediaValue | undefined
   const [selected, select] = useState(levels[7])
+  const focusRequest = useStudioStore(s => s.modificationFocus)
+  useEffect(() => {
+    if (kind !== "volume" || !focusRequest || focusRequest.configId !== id) return
+    const key = focusRequest.field.replace(/^dyn\./, "")
+    if (levels.includes(key)) select(key)
+  }, [focusRequest, id, kind])
   const [hover, setHover] = useState("")
   const drag = useRef("")
   const volume = kind === "volume"
@@ -40,7 +46,7 @@ export function MediaEditor({ id, kind, value: v, readOnly }: Props) {
   function control(key: string) {
     const [min, max, step] = ranges[key]
     const initial = base?.[key] ?? v[key]
-    return <Knob key={key} compact size={singleControl ? 116 : size.height < 215 ? 45 : 58}
+    return <Knob key={key} fieldKey={key} compact size={singleControl ? 116 : size.height < 215 ? 45 : 58}
       label={label(key)} value={v[key]} defaultValue={initial} modified={initial !== v[key]}
       min={min} max={max} step={step} bipolar={min < 0 && max > 0} log={unit(key) === "Hz"}
       unit={unit(key)} format={n => n.toFixed(step === 1 ? 0 : 1)} disabled={readOnly}
@@ -134,10 +140,10 @@ export function MediaEditor({ id, kind, value: v, readOnly }: Props) {
         <text x={r} y={bottom + 32} textAnchor="end" fontSize="9" letterSpacing="0.08em">Hz</text>
     <div className="flex shrink-0 items-center gap-3 whitespace-nowrap border-b border-border bg-[#101212] px-3 py-1.5 text-[10px] text-muted-foreground">
       {volume ? <span className="leading-6 text-foreground">{t("media.table")}</span> :
-        <button className={button} aria-pressed={!v.is_bypass} disabled={readOnly} onClick={() => set("is_bypass", 1 - v.is_bypass)}>
+        <button className={button} data-mod-field="is_bypass" aria-pressed={!v.is_bypass} disabled={readOnly} onClick={() => set("is_bypass", 1 - v.is_bypass)}>
           <Power size={12} />{mediaNames[kind]} · {t(v.is_bypass ? "vbass.off" : "vbass.on")}
         </button>}
-      {kind === "gain" && <button className={button} aria-pressed={!!v.reverse_phase} disabled={readOnly}
+      {kind === "gain" && <button className={button} data-mod-field="reverse_phase" aria-pressed={!!v.reverse_phase} disabled={readOnly}
         onClick={() => set("reverse_phase", 1 - v.reverse_phase)}>Ø {label("reverse_phase")}</button>}
       {(kind === "harmonic" || kind === "stereo") && <span>{t("media.algorithm")} · {v.exciter_type ?? v.widener}</span>}
       {!singleControl && <span className="ml-auto truncate">{t(volume ? "media.drag" : "media.band")}</span>}
@@ -160,7 +166,7 @@ export function MediaEditor({ id, kind, value: v, readOnly }: Props) {
         {volume && <div className="grid grid-cols-4 gap-x-3 gap-y-1">
           {levels.map((key, i) => <div key={key} className="flex items-center gap-1 font-mono text-[10px]" style={{ color: key === selected ? ink : "#92999a" }}>
             <span className="w-4 text-right">{i + 1}</span>
-            <CurveValue label={label(key)} value={v[key]} initial={base?.[key] ?? v[key]} scale={ranges[key]}
+            <CurveValue dataField={key} label={label(key)} value={v[key]} initial={base?.[key] ?? v[key]} scale={ranges[key]}
               min={limits(key, v)[0]} max={limits(key, v)[1]} disabled={readOnly} onSelect={() => select(key)}
               onChange={(n, live) => set(key, n, live)} onCommit={commit} onCancel={cancel}/>
           </div>)}

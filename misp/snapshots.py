@@ -20,7 +20,7 @@ from typing import Any
 
 from misp.tuning import document_bytes, normalize_document
 
-SNAPSHOT_KINDS = ("extract", "flash")
+SNAPSHOT_KINDS = ("extract", "flash", "manual")
 MAX_NOTE_LENGTH = 200
 SNAPSHOT_PREFIX = "s-"
 STAGING_PREFIX = ".staging-"
@@ -214,6 +214,11 @@ def _summary(path: Path, manifest: dict) -> dict:
 def save_snapshot(*, document: dict, kind: str, note: str = "", root_dir=None) -> dict:
     if kind not in SNAPSHOT_KINDS:
         raise ValueError("Invalid snapshot kind")
+    if kind == "manual":
+        # Blank name is allowed: UI falls back to the snapshot timestamp.
+        clean_note = _clean_note(note).strip()
+    else:
+        clean_note = _clean_note(note)
     payload = document_bytes(normalize_document(document))
     model = document["device"]["model"]
     root = get_library_root(root_dir)
@@ -225,7 +230,7 @@ def save_snapshot(*, document: dict, kind: str, note: str = "", root_dir=None) -
     try:
         _write_bytes_sync(staging / "document.json", payload)
         _write_bytes_sync(staging / "manifest.json", _json_bytes(manifest))
-        _write_bytes_sync(staging / "metadata.json", _json_bytes({"note": _clean_note(note)}))
+        _write_bytes_sync(staging / "metadata.json", _json_bytes({"note": clean_note}))
         staging.rename(root / sid)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)

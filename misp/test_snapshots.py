@@ -104,6 +104,57 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checksum"):
             snapshots.load_snapshot(sid, self.root)
 
+    def test_create_snapshot_saves_named_software_snapshot_without_hardware(self):
+        edited = json.loads(json.dumps(self.doc))
+        edited["name"] = "manual-snapshot-source"
+
+        with mock.patch("misp.worker.find_speaker_ports", side_effect=AssertionError("hardware touched")), \
+                mock.patch("misp.tuning.apply_tuning", side_effect=AssertionError("firmware built")), \
+                mock.patch("misp.preview.run_preview", side_effect=AssertionError("preview sent")):
+            meta = worker.dispatch({
+                "op": "create_snapshot",
+                "payload": {"document": edited, "name": "  低音增强 A  ", "rootDir": str(self.root)},
+            })
+
+        self.assertEqual(meta["kind"], "manual")
+        self.assertEqual(meta["note"], "低音增强 A")
+        self.assertTrue(meta["valid"])
+        sid = meta["id"]
+        directory = self.root / sid
+        self.assertEqual({p.name for p in directory.iterdir()}, {"manifest.json", "document.json", "metadata.json"})
+        self.assertEqual(json.loads((directory / "manifest.json").read_text(encoding="utf-8"))["kind"], "manual")
+        self.assertEqual(snapshots.load_snapshot(sid, self.root)["document"], edited)
+        self.assertEqual([item["id"] for item in snapshots.list_snapshots(self.root)], [sid])
+        self.assertFalse(list(self.root.rglob("*.bin")))
+
+    def test_create_snapshot_allows_blank_name_and_rejects_invalid_input(self):
+        for name in ("", "   ", None):
+            with self.subTest(name=name):
+                meta = worker.dispatch({
+                    "op": "create_snapshot",
+                    "payload": {"document": self.doc, "name": name, "rootDir": str(self.root)},
+                })
+                self.assertEqual(meta["kind"], "manual")
+                self.assertEqual(meta["note"], "")
+                self.assertTrue(meta["valid"])
+                self.assertEqual(snapshots.load_snapshot(meta["id"], self.root)["document"], self.doc)
+
+        for bad_name in (123, []):
+            with self.subTest(bad_name=bad_name), self.assertRaises(ValueError):
+                worker.dispatch({
+                    "op": "create_snapshot",
+                    "payload": {"document": self.doc, "name": bad_name, "rootDir": str(self.root)},
+                })
+        with self.assertRaises(ValueError):
+            worker.dispatch({
+                "op": "create_snapshot",
+                "payload": {"document": {"format": "bad"}, "name": "ok", "rootDir": str(self.root)},
+            })
+        self.assertEqual(len(snapshots.list_snapshots(self.root)), 3)
+
+        meta = snapshots.save_snapshot(document=self.doc, kind="manual", note="é" * 250, root_dir=self.root)
+        self.assertEqual(meta["note"], "é" * 200)
+
     def test_invalid_inputs_and_incomplete_staging(self):
         (self.root / ".staging-hidden").mkdir()
         with self.assertRaises(ValueError):

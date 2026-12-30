@@ -15,9 +15,10 @@ type Props = {
   onChange: (value: number, live?: boolean) => void
   onCommit: () => void
   onCancel: () => void
+  dataField?: string
 }
 
-export function CurveValue({ scale, label, value, initial, min, max, disabled, onSelect, onChange, onCommit, onCancel }: Props) {
+export function CurveValue({ scale, label, value, initial, min, max, disabled, onSelect, onChange, onCommit, onCancel, dataField }: Props) {
   const { t } = useI18n()
   const [draft, setDraft] = useState<string | null>(null)
   const drag = useRef<{ y: number; start: number; moved: boolean } | null>(null)
@@ -32,6 +33,7 @@ export function CurveValue({ scale, label, value, initial, min, max, disabled, o
   }
   return <input
     type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
+    data-mod-field={dataField}
     aria-label={label} title={t("dyn.valueHint")} disabled={disabled}
     value={draft ?? value.toFixed(2)}
     className="h-5 w-[66px] touch-none cursor-ns-resize border border-black bg-[#1b2022] text-center font-mono text-[11px] font-semibold tabular-nums text-white caret-transparent outline-none hover:border-[#639da7] focus:border-[#8cd3dd] disabled:cursor-default disabled:opacity-70"

@@ -9,10 +9,15 @@
 /** Stable row id for the synthetic row that represents the live workspace document. */
 export const WORKSPACE_ROW_ID = "__workspace__"
 
+/** Matches `MAX_NOTE_LENGTH` in `misp/snapshots.py` (manual names are stored in `note`). */
+export const MAX_SNAPSHOT_NAME_LENGTH = 200
+
+export type SnapshotKind = "extract" | "flash" | "manual"
+
 /** One saved snapshot as summarized by the backend. */
 export interface SnapshotSummary {
   id: string
-  kind: "extract" | "flash"
+  kind: SnapshotKind
   createdAt: number
   note: string
   model: string
@@ -23,7 +28,7 @@ export interface SnapshotSummary {
 export interface SnapshotRow {
   /** For the workspace row this is always `WORKSPACE_ROW_ID`. */
   id: string
-  kind: "extract" | "flash" | "workspace"
+  kind: SnapshotKind | "workspace"
   isWorkspace: boolean
   /** The live workspace cannot be deleted. */
   canDelete: boolean
@@ -42,6 +47,12 @@ export interface SnapshotLabels {
   workspaceDirtySuffix: string
   extractBadge: string
   flashBadge: string
+  manualBadge: string
+  createSnapshot: string
+  createNamePlaceholder: string
+  snapshotNameLabel: string
+  saveSnapshot: string
+  browserOnly: string
   invalidBadge: string
   emptyHint: string
   noteLabel: string
@@ -114,13 +125,62 @@ export function formatSnapshotTime(ms: number): string {
   )}:${pad(date.getMinutes())}`
 }
 
+type SnapshotBadgeLabels = Pick<
+  SnapshotLabels,
+  "workspaceLabel" | "extractBadge" | "flashBadge" | "manualBadge"
+>
+
+export function snapshotKindBadge(kind: SnapshotRow["kind"], labels: SnapshotBadgeLabels): string {
+  if (kind === "workspace") return labels.workspaceLabel
+  if (kind === "extract") return labels.extractBadge
+  if (kind === "flash") return labels.flashBadge
+  return labels.manualBadge
+}
+
 export function snapshotDisplayName(
-  kind: "extract" | "flash" | "workspace",
+  kind: SnapshotRow["kind"],
   createdAt: number | undefined,
-  labels: SnapshotLabels
+  labels: SnapshotBadgeLabels
 ): string {
   if (kind === "workspace") return labels.workspaceLabel
-  const badge = kind === "extract" ? labels.extractBadge : labels.flashBadge
+  const badge = snapshotKindBadge(kind, labels)
   const time = createdAt === undefined ? "" : formatSnapshotTime(createdAt)
   return time.length > 0 ? `${time} · ${badge}` : badge
+}
+
+/** Primary list label: manual snapshots lead with their custom name. */
+export function snapshotPrimaryLabel(
+  kind: SnapshotRow["kind"],
+  createdAt: number | undefined,
+  note: string | undefined,
+  labels: SnapshotBadgeLabels
+): string {
+  if (kind === "workspace") return labels.workspaceLabel
+  const time = createdAt === undefined ? "" : formatSnapshotTime(createdAt)
+  if (kind === "manual" && note?.trim()) return note.trim()
+  return time || (kind === "manual" ? labels.manualBadge : "—")
+}
+
+/** Secondary list label paired with `snapshotPrimaryLabel` (never duplicates it). */
+export function snapshotSecondaryLabel(
+  kind: SnapshotRow["kind"],
+  createdAt: number | undefined,
+  note: string | undefined
+): string {
+  if (kind === "workspace") return ""
+  if (kind === "manual") {
+    return note?.trim() && createdAt !== undefined ? formatSnapshotTime(createdAt) : ""
+  }
+  return note || ""
+}
+
+/** Heading / delete-confirmation label that includes a manual snapshot's name. */
+export function snapshotDetailTitle(
+  kind: SnapshotRow["kind"],
+  createdAt: number | undefined,
+  note: string | undefined,
+  labels: SnapshotLabels
+): string {
+  if (kind === "manual" && note?.trim()) return note.trim()
+  return snapshotDisplayName(kind, createdAt, labels)
 }

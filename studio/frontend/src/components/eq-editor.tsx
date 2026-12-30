@@ -1,6 +1,6 @@
 import { MediaEditor } from "./media-editor"
 import { isMediaKind } from "@/lib/media-effects"
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import {
   Link2Icon,
   LockIcon,
@@ -19,6 +19,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Separator } from "@/components/ui/separator"
 import { useI18n } from "@/i18n"
 import { isSharedNode, type NodeDiff } from "@/lib/diff"
+import { modificationSelectors } from "@/lib/mod-target"
 import {
   isNodeEditable,
   nodeLabel,
@@ -54,6 +55,63 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
   const ui = useStudioStore((state) => state.ui)
   const resetNodeToInitial = useStudioStore((state) => state.resetNodeToInitial)
   const selectNode = useStudioStore((state) => state.selectNode)
+  const modificationFocus = useStudioStore((state) => state.modificationFocus)
+  const editorContainerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!modificationFocus) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const clearHighlight = () => {
+      editorContainerRef.current?.querySelectorAll('[data-mod-highlight="true"]').forEach((el) => {
+        el.removeAttribute("data-mod-highlight")
+      })
+    }
+
+    const attempt = (retriesLeft: number) => {
+      const root = editorContainerRef.current
+      if (!root) return
+      let matched: HTMLElement[] = []
+      for (const selector of modificationSelectors(modificationFocus.kind, modificationFocus.field, modificationFocus.bandIndex)) {
+        if (selector === "[data-mod-editor-root]") continue
+        const found = Array.from(root.querySelectorAll<HTMLElement>(selector))
+        if (found.length > 0) {
+          matched = found
+          break
+        }
+      }
+      if (matched.length === 0) {
+        if (retriesLeft > 0) {
+          timer = setTimeout(() => attempt(retriesLeft - 1), 80)
+          return
+        }
+        matched = [root]
+      }
+
+      clearHighlight()
+      for (const el of matched) el.setAttribute("data-mod-highlight", "true")
+      const primary = matched[0]
+      const reduceMotion = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+      primary.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest", inline: "center" })
+      const focusTarget = (
+        primary.matches("button, input, [role='slider']")
+          ? primary
+          : primary.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), [role='slider'][tabindex='0']")
+      ) as (HTMLElement & { disabled?: boolean }) | null
+      if (focusTarget && !focusTarget.disabled) focusTarget.focus({ preventScroll: true })
+
+      timer = setTimeout(() => {
+        for (const el of matched) el.removeAttribute("data-mod-highlight")
+      }, 2000)
+    }
+
+    // Wait for the Modifications sheet close transition before scrolling/focusing.
+    timer = setTimeout(() => attempt(8), 220)
+    return () => {
+      if (timer) clearTimeout(timer)
+      clearHighlight()
+    }
+  }, [modificationFocus])
 
   const disabledBySetting = useStudioStore(state => {
     if (state.unverifiedModules) return false
@@ -102,7 +160,7 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
   const hasBaseline = baselineView.kind === view.kind
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
+    <div ref={editorContainerRef} data-mod-editor-root="true" className="flex min-h-0 flex-1 flex-col bg-background">
       {/* Editor header */}
       <div className="flex h-[42px] shrink-0 items-center justify-between gap-3 border-b border-border bg-[#0a0b0b] px-3">
         <div className="flex min-w-0 items-center gap-2">

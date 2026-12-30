@@ -365,6 +365,16 @@ def dispatch(request: dict[str, Any]) -> Any:
         from misp.hardware_jobs import sound_flash_finish
 
         return sound_flash_finish(payload["jobPath"], payload.get("snapshotsRoot"))
+    if operation == "create_snapshot":
+        from misp import snapshots
+
+        # Pure local software snapshot: no firmware build and no hardware access.
+        return snapshots.save_snapshot(
+            document=payload["document"],
+            kind="manual",
+            note=payload.get("name", ""),
+            root_dir=payload.get("rootDir"),
+        )
     if operation == "list_snapshots":
         from misp import snapshots
 

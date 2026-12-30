@@ -72,6 +72,7 @@ export function Toolbar() {
   const setSnapshotDrawerOpen = useStudioStore((state) => state.setSnapshotDrawerOpen)
   const previewRunning = useStudioStore((state) => state.previewRunning)
   const previewPending = useStudioStore((state) => state.previewPending)
+  const previewConfirmRequired = useStudioStore((state) => state.previewConfirmRequired)
   const isDemo = useStudioStore((state) => state.isDemo)
   const hardwareTask = useStudioStore((state) => state.hardwareTask)
   const hardwareBusy = isHardwareTaskActive(hardwareTask)
@@ -79,6 +80,11 @@ export function Toolbar() {
   const previewSide = ui.compare === "A" ? "A" : "B"
   const previewPanel = useRef<HTMLDivElement>(null)
   const flashPanel = useRef<HTMLDivElement>(null)
+  const [previewPopoverOpen, setPreviewPopoverOpen] = useState(false)
+
+  useEffect(() => {
+    if (!previewConfirmRequired) setPreviewPopoverOpen(false)
+  }, [previewConfirmRequired])
 
   const [draftName, setDraftName] = useState(doc?.name ?? "")
   useEffect(() => {
@@ -117,8 +123,6 @@ export function Toolbar() {
             MISP Studio
           </span>
         </div>
-        <Separator orientation="vertical" className="mx-1 h-full self-stretch" />
-        <span className="text-xs text-muted-foreground">{t("toolbar.startPage")}</span>
         <div className="flex-1" />
         <SettingsMenu labelText={t("toolbar.settings")} />
       </header>
@@ -428,7 +432,10 @@ export function Toolbar() {
         </Popover.Portal>
       </Popover.Root>
       {/* Preview */}
-      <Popover.Root>
+      <Popover.Root
+        open={previewConfirmRequired && previewPopoverOpen}
+        onOpenChange={(open) => setPreviewPopoverOpen(previewConfirmRequired && open)}
+      >
         <TooltipHint
           content={
             isDemo
@@ -437,9 +444,11 @@ export function Toolbar() {
                 ? t("hw.error.deviceBusyDesc")
                 : previewRunning
                   ? t("toolbar.previewRunningTitle")
-                  : ui.compare === "A"
-                    ? t("toolbar.previewSideATitle")
-                    : t("toolbar.previewTitle")
+                  : !previewConfirmRequired
+                    ? t("toolbar.previewInstantTitle")
+                    : ui.compare === "A"
+                      ? t("toolbar.previewSideATitle")
+                      : t("toolbar.previewTitle")
           }
           disabled={isDemo || hardwareBusy || preparingFlash}
         >
@@ -452,6 +461,9 @@ export function Toolbar() {
               disabled={isDemo || hardwareBusy || preparingFlash}
               aria-busy={previewRunning}
               aria-label={t("toolbar.previewAria")}
+              onClick={() => {
+                if (!previewConfirmRequired) void actions.preview()
+              }}
             >
               {previewRunning ? (
                 <LoaderCircleIcon data-icon="inline-start" className="animate-spin" />

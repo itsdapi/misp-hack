@@ -5,8 +5,13 @@ import {
   buildSnapshotRows,
   formatSnapshotTime,
   needsOverwriteConfirm,
+  snapshotDetailTitle,
   snapshotDisplayName,
+  snapshotKindBadge,
+  snapshotPrimaryLabel,
+  snapshotSecondaryLabel,
   WORKSPACE_ROW_ID,
+  type SnapshotKind,
   type SnapshotLabels,
   type SnapshotSummary,
 } from "./snapshots.ts"
@@ -20,6 +25,12 @@ const labels: SnapshotLabels = {
   workspaceDirtySuffix: "(not saved as a snapshot)",
   extractBadge: "Extract",
   flashBadge: "Flashed",
+  manualBadge: "Manual",
+  createSnapshot: "Create snapshot",
+  createNamePlaceholder: "Snapshot name…",
+  snapshotNameLabel: "Snapshot name",
+  saveSnapshot: "Save",
+  browserOnly: "Desktop only",
   invalidBadge: "Invalid",
   emptyHint: "No snapshots yet",
   noteLabel: "Note",
@@ -44,7 +55,7 @@ const labels: SnapshotLabels = {
 }
 
 function summary(
-  overrides: Partial<SnapshotSummary> & { id: string; kind: "extract" | "flash" }
+  overrides: Partial<SnapshotSummary> & { id: string; kind: SnapshotKind }
 ): SnapshotSummary {
   return {
     id: overrides.id,
@@ -141,4 +152,36 @@ test("snapshotDisplayName distinguishes workspace, extract and flash rows", () =
   )
   assert.equal(snapshotDisplayName("flash", undefined, labels), labels.flashBadge)
   assert.equal(snapshotDisplayName("flash", Number.NaN, labels), labels.flashBadge)
+})
+
+test("manual software snapshots carry their own kind, badge and name labels", () => {
+  const createdAt = new Date(2026, 11, 30, 10, 20).getTime()
+  const manual = summary({ id: "s-manual", kind: "manual", createdAt, note: "  低音增强  " })
+  const rows = buildSnapshotRows([manual, summary({ id: "s-flash", kind: "flash", createdAt })])
+  const manualRow = rows.find((row) => row.id === "s-manual")
+  assert.equal(manualRow?.kind, "manual")
+  assert.equal(manualRow?.canDelete, true)
+  assert.equal(manualRow?.canEdit, true)
+
+  assert.equal(snapshotKindBadge("manual", labels), labels.manualBadge)
+  assert.equal(snapshotKindBadge("extract", labels), labels.extractBadge)
+  assert.equal(snapshotKindBadge("flash", labels), labels.flashBadge)
+  assert.equal(
+    snapshotDisplayName("manual", createdAt, labels),
+    `${formatSnapshotTime(createdAt)} · ${labels.manualBadge}`
+  )
+
+  assert.equal(snapshotPrimaryLabel("manual", createdAt, manual.note, labels), "低音增强")
+  assert.equal(snapshotSecondaryLabel("manual", createdAt, manual.note), formatSnapshotTime(createdAt))
+  assert.equal(snapshotDetailTitle("manual", createdAt, manual.note, labels), "低音增强")
+
+  // Fallback when a manual snapshot's name was cleared via rename.
+  assert.equal(snapshotPrimaryLabel("manual", createdAt, "  ", labels), formatSnapshotTime(createdAt))
+  assert.equal(snapshotSecondaryLabel("manual", createdAt, ""), "")
+  assert.equal(snapshotDetailTitle("manual", createdAt, "", labels), snapshotDisplayName("manual", createdAt, labels))
+
+  // Extract/flash rows keep time primary and note secondary.
+  assert.equal(snapshotPrimaryLabel("flash", createdAt, "note", labels), formatSnapshotTime(createdAt))
+  assert.equal(snapshotSecondaryLabel("flash", createdAt, "note"), "note")
+  assert.equal(snapshotDetailTitle("flash", createdAt, "note", labels), snapshotDisplayName("flash", createdAt, labels))
 })

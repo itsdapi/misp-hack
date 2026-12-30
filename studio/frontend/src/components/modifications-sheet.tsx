@@ -73,6 +73,7 @@ function formatValue(t: TFunction, field: ChangeField, value: number | null) {
 
 function DiffGroup({ diff }: { diff: NodeDiff }) {
   const { t } = useI18n()
+  const revealModification = useStudioStore((state) => state.revealModification)
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -90,17 +91,28 @@ function DiffGroup({ diff }: { diff: NodeDiff }) {
       </div>
       <div className="flex flex-col gap-1 rounded-md border border-border/70 bg-background/35 px-2 py-1.5">
         {diff.rows.map((row) => (
-          <div
+          <button
             key={row.key}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 text-[11px]"
+            type="button"
+            title={t("mods.clickToJump")}
+            onClick={() =>
+              revealModification({
+                nodeId: diff.nodeId,
+                configId: diff.configId,
+                modes: diff.modes,
+                field: row.field,
+                bandIndex: row.bandIndex,
+              })
+            }
+            className="group -mx-1.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded px-1.5 py-1 text-left text-[11px] transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <span className="truncate text-muted-foreground">{fieldLabel(t, row.field, row.bandIndex)}</span>
+            <span className="truncate text-muted-foreground transition-colors group-hover:text-foreground">{fieldLabel(t, row.field, row.bandIndex)}</span>
             <span className="flex items-center gap-1.5 text-right tabular-nums">
               <span className="text-muted-foreground/85">{formatValue(t, row.field, row.before)}</span>
               <ArrowRightIcon className="size-2.5 shrink-0 text-muted-foreground/60" />
               <span className="font-medium text-foreground">{formatValue(t, row.field, row.after)}</span>
             </span>
-          </div>
+          </button>
         ))}
       </div>
     </div>
@@ -154,7 +166,9 @@ export function ModificationsSheet() {
               </EmptyHeader>
             </Empty>
           ) : (
-            grouped.map(([nodeId, nodeDiffs]) => {
+            <>
+            <p className="text-[10.5px] text-muted-foreground">{t("mods.clickToJumpHint")}</p>
+            {grouped.map(([nodeId, nodeDiffs]) => {
               const modes = [...new Set(nodeDiffs.flatMap((diff) => diff.modes))]
               const rows = nodeDiffs.reduce((sum, diff) => sum + diff.rows.length, 0)
               return (
@@ -193,7 +207,8 @@ export function ModificationsSheet() {
                   </div>
                 </section>
               )
-            })
+            })}
+            </>
           )}
         </div>
 

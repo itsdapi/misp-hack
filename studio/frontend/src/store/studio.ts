@@ -13,6 +13,7 @@ import {
 } from "@/lib/hardware"
 import { canProbeConnection } from "@/lib/device-guard"
 import { computeLayout, mergePositions } from "@/lib/layout"
+import { resolveModificationMode } from "@/lib/mod-target"
 import { resolveNodeConfig } from "@/lib/nodes"
 import type { SnapshotSummary } from "@/lib/snapshots"
 import type {
@@ -23,6 +24,7 @@ import type {
   HardwareDialogMode,
   HardwareTask,
   LastPreview,
+  ModificationFocus,
   Point,
   PreviewPending,
   StudioDocument,
@@ -39,6 +41,7 @@ import { isValidVBassValue } from "@/lib/vbass"
 const HISTORY_LIMIT = 100
 const READY_TASK: LocalizedMessage = { key: "status.ready" }
 const AUTO_USB_REFRESH_KEY = "misp-studio.auto-usb-refresh"
+const PREVIEW_CONFIRM_KEY = "misp-studio.preview-confirm-required"
 const UNVERIFIED_KEY = "misp-studio.unverified-modules"
 
 function readUnverifiedModules() {
@@ -55,6 +58,14 @@ const USER_GUIDE_SEEN_KEY = "misp-studio.user-guide-seen"
 function readAutoUsbRefresh() {
   try {
     return typeof window === "undefined" || window.localStorage.getItem(AUTO_USB_REFRESH_KEY) !== "false"
+  } catch {
+    return true
+  }
+}
+
+function readPreviewConfirmRequired() {
+  try {
+    return typeof window === "undefined" || window.localStorage.getItem(PREVIEW_CONFIRM_KEY) !== "false"
   } catch {
     return true
   }
@@ -126,6 +137,8 @@ export interface StudioState {
   usbDeviceCheck: UsbDeviceCheck | null
   usbCheckMode: "foreground" | "background" | null
   autoUsbRefresh: boolean
+  /** Whether clicking Preview opens a confirmation popover first (default true). */
+  previewConfirmRequired: boolean
   unverifiedModules: boolean
   setUnverifiedModules: (enabled: boolean) => void
   showEqBandLabel: boolean
@@ -135,7 +148,15 @@ export interface StudioState {
   flashSelection: FlashSelection | null
   snapshots: SnapshotSummary[]
   viewingSnapshot: ViewedSnapshot | null
+  modificationFocus: ModificationFocus | null
 
+  revealModification: (input: {
+    nodeId: string
+    configId: string
+    modes: string[]
+    field: string
+    bandIndex: number | null
+  }) => void
   loadDocument: (document: StudioDocument, options: LoadDocumentOptions) => void
   loadDemo: () => void
   closeProject: () => void
@@ -178,6 +199,7 @@ export interface StudioState {
   probeConnection: () => Promise<void>
   checkUsbDevice: (background?: boolean) => Promise<UsbDeviceCheck | null>
   setAutoUsbRefresh: (enabled: boolean) => void
+  setPreviewConfirmRequired: (enabled: boolean) => void
   setShowEqBandLabel: (show: boolean) => void
   openUserGuide: () => void
   dismissUserGuide: () => void
@@ -298,6 +320,7 @@ function loadedState(source: StudioDocument, options: LoadDocumentOptions) {
     flashSelection: null as FlashSelection | null,
     snapshots: [] as SnapshotSummary[],
     viewingSnapshot: null as ViewedSnapshot | null,
+    modificationFocus: null as ModificationFocus | null,
   }
 }
 
@@ -323,6 +346,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   usbDeviceCheck: null,
   usbCheckMode: null,
   autoUsbRefresh: readAutoUsbRefresh(),
+  previewConfirmRequired: readPreviewConfirmRequired(),
   unverifiedModules: readUnverifiedModules(),
   showEqBandLabel: readEqBandLabel(),
   userGuideOpen: false,
@@ -331,6 +355,51 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   flashSelection: null,
   snapshots: [],
   viewingSnapshot: null,
+  modificationFocus: null,
+
+  revealModification: (input) => {
+    const state = get()
+    const doc = state.document
+    if (!doc) return
+    const node = doc.topology.nodes.find((item) => item.id === input.nodeId)
+    if (!node) return
+    const entry = doc.configs[input.configId]
+    const mode = resolveModificationMode(doc, input.nodeId, input.configId, input.modes, state.ui.mode)
+    const modeChanged = mode !== state.ui.mode
+    const needsUnverified = Boolean(entry && entry.kind !== "eq" && entry.kind !== "vbass" && !state.unverifiedModules)
+
+    let selectedBandIndex =
+      state.ui.selectedNodeId === input.nodeId ? state.ui.selectedBandIndex : 0
+    if (input.bandIndex !== null && Number.isFinite(input.bandIndex)) {
+      selectedBandIndex = Math.max(0, Math.round(input.bandIndex))
+    }
+    if (entry?.kind === "eq") {
+      selectedBandIndex = Math.min(Math.max(0, entry.value.bands.length - 1), selectedBandIndex)
+    }
+
+    const last = state.lastPreview
+    set({
+      viewingSnapshot: null,
+      unverifiedModules: needsUnverified ? true : state.unverifiedModules,
+      modificationFocus: {
+        kind: entry?.kind ?? "",
+        nodeId: input.nodeId,
+        configId: input.configId,
+        field: input.field,
+        bandIndex: input.bandIndex,
+        nonce: (state.modificationFocus?.nonce ?? 0) + 1,
+      },
+      lastPreview: modeChanged && last && !last.stale ? { ...last, stale: true, staleReason: null } : last,
+      ui: {
+        ...state.ui,
+        mode,
+        compare: "B",
+        selectedNodeId: input.nodeId,
+        selectedBandIndex,
+        modSheetOpen: false,
+      },
+    })
+  },
 
   loadDocument: (document, options) => {
     set({ ...loadedState(document, options), snapshots: get().snapshots })
@@ -363,6 +432,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       hardwareTask: null,
       flashSelection: null,
       viewingSnapshot: null,
+      modificationFocus: null,
     })
   },
 
@@ -824,6 +894,15 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       if (typeof window !== "undefined") window.localStorage.setItem(AUTO_USB_REFRESH_KEY, String(enabled))
     } catch {
       // The setting still applies in this session if storage is unavailable.
+    }
+  },
+
+  setPreviewConfirmRequired: (enabled) => {
+    set({ previewConfirmRequired: enabled })
+    try {
+      if (typeof window !== "undefined") window.localStorage.setItem(PREVIEW_CONFIRM_KEY, String(enabled))
+    } catch {
+      // The preference still applies to this session if storage is unavailable.
     }
   },
 

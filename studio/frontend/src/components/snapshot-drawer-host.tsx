@@ -4,6 +4,7 @@ import { SnapshotDrawer } from "@/components/snapshot-drawer"
 import { useSnapshotActions } from "@/hooks/use-snapshot-actions"
 import { runStudioTask, useStudioTasks } from "@/hooks/use-studio-tasks"
 import { useI18n } from "@/i18n"
+import { getBackend } from "@/lib/backend"
 import { diffDocuments, totalChangeRows } from "@/lib/diff"
 import { WORKSPACE_ROW_ID, type SnapshotLabels } from "@/lib/snapshots"
 import { selectIsDirty, useStudioStore } from "@/store/studio"
@@ -45,6 +46,12 @@ export function SnapshotDrawerHost() {
       workspaceDirtySuffix: t("snap.workspaceDirtySuffix"),
       extractBadge: t("snap.extractBadge"),
       flashBadge: t("snap.flashBadge"),
+      manualBadge: t("snap.manualBadge"),
+      createSnapshot: t("snap.createSnapshot"),
+      createNamePlaceholder: t("snap.createNamePlaceholder"),
+      snapshotNameLabel: t("snap.snapshotNameLabel"),
+      saveSnapshot: t("snap.saveSnapshot"),
+      browserOnly: t("snap.browserOnly"),
       invalidBadge: t("snap.invalidBadge"),
       emptyHint: t("snap.emptyHint"),
       noteLabel: t("snap.noteLabel"),
@@ -89,6 +96,10 @@ export function SnapshotDrawerHost() {
         if (ok) setOpen(false)
         return Boolean(ok)
       }}
+      canCreateSnapshot={getBackend().runtime === "tauri"}
+      onCreateSnapshot={async (name) =>
+        Boolean(await runStudioTask("snapshotAction", () => actions.createSnapshot(name), "create"))
+      }
       onUpdateNote={(id, note) => void actions.updateNote(id, note)}
       onDeleteSnapshot={async (id) =>
         Boolean(await runStudioTask("snapshotAction", () => actions.deleteSnapshot(id), "delete"))

@@ -515,6 +515,99 @@ test("shared media edits on older snapshots are opt-in and reversible", context 
   }
 })
 
+test("revealModification switches context atomically to the changed parameter without editing history", () => {
+  const state = useStudioStore.getState
+  const doc = makeDoc()
+  loadFirmwareDoc(doc)
+  state().setMode("standard")
+  state().setCompare("A")
+  state().setModSheetOpen(true)
+  const pastBefore = state().past.length
+  const docBefore = state().document
+
+  // "eq-b" belongs to the "bass" mode while UI is on "standard".
+  state().revealModification({
+    nodeId: "n-split",
+    configId: "eq-b",
+    modes: ["bass"],
+    field: "gain_db",
+    bandIndex: 4,
+  })
+
+  const next = state()
+  assert.equal(next.ui.modSheetOpen, false)
+  assert.equal(next.ui.mode, "bass")
+  assert.equal(next.ui.compare, "B")
+  assert.equal(next.ui.selectedNodeId, "n-split")
+  assert.equal(next.ui.selectedBandIndex, 4)
+  assert.equal(next.viewingSnapshot, null)
+  assert.equal(next.modificationFocus?.kind, "eq")
+  assert.equal(next.modificationFocus?.field, "gain_db")
+  assert.equal(next.modificationFocus?.bandIndex, 4)
+  assert.equal(next.modificationFocus?.nonce, 1)
+  assert.equal(next.document, docBefore, "jump never edits the document")
+  assert.equal(next.past.length, pastBefore, "jump creates no undo entry")
+
+  // Consecutive jumps increment nonce even for the same row.
+  state().revealModification({ nodeId: "n-split", configId: "eq-b", modes: ["bass"], field: "gain_db", bandIndex: 4 })
+  assert.equal(state().modificationFocus?.nonce, 2)
+
+  // Unverified module diff auto-enables module visibility so its control can be shown.
+  const unverified = cloneDoc(doc)
+  unverified.topology.nodes.push({ id: "n-gain", type: "Gain3Media", protocolName: "Gain3Media", config: { standard: "g-cfg" } })
+  unverified.configs["g-cfg"] = { kind: "gain", value: { is_bypass: 1, reverse_phase: 0, gain_db: -3 } } as never
+  state().loadDocument(unverified, { baselineKind: "firmware" })
+  state().setUnverifiedModules(false)
+  state().revealModification({
+    nodeId: "n-gain",
+    configId: "g-cfg",
+    modes: ["standard"],
+    field: "dyn.gain_db",
+    bandIndex: null,
+  })
+  assert.equal(state().unverifiedModules, true)
+  assert.equal(state().ui.selectedNodeId, "n-gain")
+  assert.equal(state().modificationFocus?.kind, "gain")
+  assert.equal(state().modificationFocus?.nonce, 1, "loading a document resets previous focus token")
+
+  state().setModSheetOpen(false)
+  state().setUnverifiedModules(false)
+})
+
+test("preview confirmation setting defaults on, persists locally and survives project reload", context => {
+  const state = useStudioStore.getState
+  assert.equal(state().previewConfirmRequired, true)
+
+  const values = new Map<string, string>()
+  const previousWindow = (globalThis as { window?: unknown }).window
+  ;(globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value) },
+    },
+  }
+  context.after(() => {
+    if (previousWindow === undefined) delete (globalThis as { window?: unknown }).window
+    else (globalThis as { window?: unknown }).window = previousWindow
+    state().setPreviewConfirmRequired(true)
+  })
+
+  state().loadDemo()
+  const docBefore = state().document
+  state().setPreviewConfirmRequired(false)
+  assert.equal(state().previewConfirmRequired, false)
+  assert.equal(values.get("misp-studio.preview-confirm-required"), "false")
+
+  // Loading/closing projects must not reset the user's app preference.
+  state().loadDocument(cloneDoc(makeDoc()), { baselineKind: "firmware" })
+  assert.equal(state().previewConfirmRequired, false)
+  assert.equal(docBefore !== state().document, true)
+
+  state().setPreviewConfirmRequired(true)
+  assert.equal(state().previewConfirmRequired, true)
+  assert.equal(values.get("misp-studio.preview-confirm-required"), "true")
+})
+
 test("rail power toggles one module without selecting it and respects compare and missing bypass", context => {
   const state = useStudioStore.getState
   const baseline = createDemoProject().baseline

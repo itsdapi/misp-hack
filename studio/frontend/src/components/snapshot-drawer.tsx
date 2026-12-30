@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react"
 import {
   ArchiveIcon,
+  BookmarkIcon,
   ChevronLeftIcon,
   CircleDotIcon,
+  PlusIcon,
   Trash2Icon,
+  XIcon,
   ZapIcon,
 } from "lucide-react"
 
@@ -32,11 +35,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
+import { TooltipHint } from "@/components/ui/tooltip"
 import {
   buildSnapshotRows,
   formatSnapshotTime,
+  MAX_SNAPSHOT_NAME_LENGTH,
   needsOverwriteConfirm,
-  snapshotDisplayName,
+  snapshotDetailTitle,
+  snapshotKindBadge,
+  snapshotPrimaryLabel,
+  snapshotSecondaryLabel,
   WORKSPACE_ROW_ID,
   type SnapshotLabels,
   type SnapshotRow,
@@ -59,6 +67,9 @@ export interface SnapshotDrawerProps {
   workspaceChangeCount: number
   /** Optional note/hash detail map for viewing historical snapshots (id -> SnapshotSummary; look up from snapshots directly) */
   onReplaceWorkspaceWith: (snapshotId: string) => Promise<boolean>
+  /** Pure local software snapshot save; never triggers hardware actions. */
+  canCreateSnapshot: boolean
+  onCreateSnapshot: (name: string) => Promise<boolean>
   onUpdateNote: (snapshotId: string, note: string) => void
   onDeleteSnapshot: (snapshotId: string) => Promise<boolean>
   onClearSnapshots: () => Promise<boolean>
@@ -76,6 +87,8 @@ export function SnapshotDrawer({
   workspaceDirty,
   workspaceChangeCount,
   onReplaceWorkspaceWith,
+  canCreateSnapshot,
+  onCreateSnapshot,
   onUpdateNote,
   onDeleteSnapshot,
   onClearSnapshots,
@@ -93,11 +106,30 @@ export function SnapshotDrawer({
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [clearOpen, setClearOpen] = useState(false)
   const [noteDraft, setNoteDraft] = useState("")
+  const [creating, setCreating] = useState(false)
+  const [nameDraft, setNameDraft] = useState("")
   const busy = Boolean(pendingAction)
 
   useEffect(() => {
     setNoteDraft(selectedSnapshot?.note ?? "")
   }, [selectedRow.id, selectedSnapshot?.note])
+
+  useEffect(() => {
+    if (!open) {
+      setCreating(false)
+      setNameDraft("")
+    }
+  }, [open])
+
+  const closeCreate = () => {
+    setCreating(false)
+    setNameDraft("")
+  }
+
+  const submitCreate = async () => {
+    if (busy) return
+    if (await onCreateSnapshot(nameDraft)) closeCreate()
+  }
 
   const deleteTarget =
     deleteId === null ? undefined : snapshots.find((snapshot) => snapshot.id === deleteId)
@@ -108,7 +140,8 @@ export function SnapshotDrawer({
       : snapshots.find((item) => item.id === row.id)
     const selected = row.id === selectedRow.id
     const loading = pendingAction === `view:${row.id}`
-    const time = snapshot ? formatSnapshotTime(snapshot.createdAt) : ""
+    const primaryLabel = snapshotPrimaryLabel(row.kind, snapshot?.createdAt, snapshot?.note, labels)
+    const secondaryLabel = snapshotSecondaryLabel(row.kind, snapshot?.createdAt, snapshot?.note)
 
     const rowButton = (
       <button
@@ -133,15 +166,17 @@ export function SnapshotDrawer({
             <CircleDotIcon className="size-3.5 shrink-0 text-primary" />
           ) : row.kind === "extract" ? (
             <ArchiveIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          ) : row.kind === "manual" ? (
+            <BookmarkIcon className="size-3.5 shrink-0 text-muted-foreground" />
           ) : (
             <ZapIcon className="size-3.5 shrink-0 text-muted-foreground" />
           )}
           <span className="truncate text-xs font-medium text-foreground">
-            {row.isWorkspace ? labels.workspaceLabel : time || "—"}
+            {primaryLabel}
           </span>
           {!row.isWorkspace && (
-            <Badge variant="outline" className="text-[9px]">
-              {row.kind === "extract" ? labels.extractBadge : labels.flashBadge}
+            <Badge variant="outline" className="shrink-0 text-[9px]">
+              {snapshotKindBadge(row.kind, labels)}
             </Badge>
           )}
           {!row.valid ? (
@@ -155,8 +190,8 @@ export function SnapshotDrawer({
             </Badge>
           ) : null}
         </span>
-        {snapshot?.note ? (
-          <span className="truncate text-[10.5px] text-muted-foreground">{snapshot.note}</span>
+        {secondaryLabel ? (
+          <span className="truncate text-[10.5px] text-muted-foreground">{secondaryLabel}</span>
         ) : null}
       </button>
     )
@@ -192,6 +227,73 @@ export function SnapshotDrawer({
 
         <div className="studio-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
           <section className="flex flex-col gap-2 p-4" aria-busy={loadingList}>
+            {creating ? (
+              <form
+                className="flex items-center gap-1.5"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void submitCreate()
+                }}
+              >
+                <Input
+                  value={nameDraft}
+                  onChange={(event) => setNameDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault()
+                      if (!busy) closeCreate()
+                    }
+                  }}
+                  placeholder={labels.createNamePlaceholder}
+                  aria-label={labels.snapshotNameLabel}
+                  maxLength={MAX_SNAPSHOT_NAME_LENGTH}
+                  disabled={pendingAction === "create"}
+                  className="h-7 min-w-0 flex-1 text-xs"
+                  autoFocus
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="shrink-0"
+                  disabled={busy}
+                  loading={pendingAction === "create"}
+                >
+                  {labels.saveSnapshot}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0"
+                  disabled={busy}
+                  aria-label={labels.cancel}
+                  title={labels.cancel}
+                  onClick={closeCreate}
+                >
+                  <XIcon />
+                </Button>
+              </form>
+            ) : (
+              <TooltipHint
+                content={!canCreateSnapshot ? labels.browserOnly : null}
+                wrapperClassName="block w-full"
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={!canCreateSnapshot || busy || loadingList}
+                  onClick={() => {
+                    setNameDraft("")
+                    setCreating(true)
+                  }}
+                >
+                  <PlusIcon data-icon="inline-start" />
+                  {labels.createSnapshot}
+                </Button>
+              </TooltipHint>
+            )}
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">
                 {loadingList && <LoadingIcon className="size-3.5" />}
@@ -242,9 +344,10 @@ export function SnapshotDrawer({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate text-xs font-semibold text-foreground">
-                      {snapshotDisplayName(
+                      {snapshotDetailTitle(
                         selectedRow.kind,
                         selectedSnapshot.createdAt,
+                        selectedSnapshot.note,
                         labels
                       )}
                     </span>
@@ -272,10 +375,15 @@ export function SnapshotDrawer({
                 </dl>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] text-muted-foreground">{labels.noteLabel}</span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {selectedRow.kind === "manual" ? labels.snapshotNameLabel : labels.noteLabel}
+                  </span>
                   <Input
                     value={noteDraft}
-                    placeholder={labels.notePlaceholder}
+                    maxLength={MAX_SNAPSHOT_NAME_LENGTH}
+                    placeholder={
+                      selectedRow.kind === "manual" ? labels.createNamePlaceholder : labels.notePlaceholder
+                    }
                     onChange={(event) => setNoteDraft(event.target.value)}
                     onBlur={() => {
                       if (noteDraft !== selectedSnapshot.note) {
@@ -399,7 +507,12 @@ export function SnapshotDrawer({
               <AlertDialogDescription>
                 {labels.deleteConfirmDesc(
                   deleteTarget
-                    ? snapshotDisplayName(deleteTarget.kind, deleteTarget.createdAt, labels)
+                    ? snapshotDetailTitle(
+                        deleteTarget.kind,
+                        deleteTarget.createdAt,
+                        deleteTarget.note,
+                        labels
+                      )
                     : (deleteId ?? "")
                 )}
               </AlertDialogDescription>

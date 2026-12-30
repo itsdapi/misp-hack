@@ -28,6 +28,8 @@ export function SettingsMenu({ labelText }: { labelText: string }) {
   const { locale, setLocale, t } = useI18n()
   const autoUsbRefresh = useStudioStore((state) => state.autoUsbRefresh)
   const setAutoUsbRefresh = useStudioStore((state) => state.setAutoUsbRefresh)
+  const previewConfirmRequired = useStudioStore((state) => state.previewConfirmRequired)
+  const setPreviewConfirmRequired = useStudioStore((state) => state.setPreviewConfirmRequired)
   const unverifiedModules = useStudioStore(state => state.unverifiedModules)
   const setUnverifiedModules = useStudioStore(state => state.setUnverifiedModules)
   const showEqBandLabel = useStudioStore((state) => state.showEqBandLabel)
@@ -87,6 +89,9 @@ export function SettingsMenu({ labelText }: { labelText: string }) {
         </DropdownMenuSub>
         <DropdownMenuCheckboxItem checked={autoUsbRefresh} onCheckedChange={setAutoUsbRefresh}>
           {t("settings.autoUsbRefresh")}
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem checked={previewConfirmRequired} onCheckedChange={setPreviewConfirmRequired}>
+          {t("settings.previewConfirm")}
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem checked={showEqBandLabel} onCheckedChange={setShowEqBandLabel}>
           {t("settings.eqBandLabel")}

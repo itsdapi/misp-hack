@@ -118,6 +118,8 @@ export function DynamicsGraph({ id, value, readOnly, index, point, select, selec
           {(h > 180 || i % (h < 90 ? 4 : 2) === 0) && <text x={36} y={pos + 3} textAnchor="end" fill="#949d9d">{tick}</text>}
         </g>
       })}
+      <text x="36" y="11" textAnchor="end" fill="#949d9d" fontSize="8.5" letterSpacing="0.08em" opacity=".78">dB</text>
+      <text x={x(1)} y={y(0) + 31} textAnchor="end" fill="#949d9d" fontSize="8.5" letterSpacing="0.08em" opacity=".78">{eq ? "Hz" : "dB"}</text>
       <polygon points={[...normal, ...limit.slice().reverse()].join(" ")} fill={`url(#${uid})`} />
       <polyline points={limit.join(" ")} fill="none" stroke={eq ? color : "#87908e"} strokeDasharray="4 4" />
       <polyline points={normal.join(" ")} fill="none" stroke="#c77be0" strokeWidth="2" />
@@ -129,8 +131,6 @@ export function DynamicsGraph({ id, value, readOnly, index, point, select, selec
         <path d={`M${rangeX} ${rangeY - 6}l6 6 -6 6 -6 -6Z`} fill={color} stroke="#111313" />
       </g>}
       {dots.map((_, i) => i).sort((a, b) => Number(a === selectedIndex) - Number(b === selectedIndex)).map(i => {
-      <text x="36" y="11" textAnchor="end" fill="#949d9d" fontSize="8.5" letterSpacing="0.08em" opacity=".78">dB</text>
-      <text x={x(1)} y={y(0) + 31} textAnchor="end" fill="#949d9d" fontSize="8.5" letterSpacing="0.08em" opacity=".78">{eq ? "Hz" : "dB"}</text>
         const [px, py] = dots[i]
         const selected = i === selectedIndex
         const ink = eq ? bandColors[i] : color

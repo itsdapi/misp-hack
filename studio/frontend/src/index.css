@@ -132,6 +132,13 @@
   }
 }
 
+[data-mod-highlight="true"] {
+  outline: 2px solid var(--warning) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgb(242 169 59 / 22%) !important;
+  transition: box-shadow 180ms ease, outline-color 180ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

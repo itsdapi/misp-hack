@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ArchiveIcon, ArrowRightIcon, Trash2Icon, ZapIcon } from "lucide-react"
+import { ArchiveIcon, ArrowRightIcon, BookmarkIcon, Trash2Icon, ZapIcon } from "lucide-react"
 
 import {
   AlertDialog,
@@ -39,6 +39,9 @@ import { getBackend } from "@/lib/backend"
 import {
   buildSnapshotRows,
   formatSnapshotTime,
+  snapshotKindBadge,
+  snapshotPrimaryLabel,
+  snapshotSecondaryLabel,
   type SnapshotSummary,
 } from "@/lib/snapshots"
 import { useStudioStore } from "@/store/studio"
@@ -121,6 +124,13 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
     ? deleteTarget.note.trim() || snapshotTitle(deleteTarget)
     : ""
 
+  const badgeLabels = {
+    workspaceLabel: t("snap.workspaceLabel"),
+    extractBadge: t("snap.extractBadge"),
+    flashBadge: t("snap.flashBadge"),
+    manualBadge: t("snap.manualBadge"),
+  }
+
   return (
     <>
     <Dialog open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next) }}>
@@ -178,7 +188,8 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
               if (!snapshot) return null
               const starting = startingId === snapshot.id
               const deleting = deletingId === snapshot.id
-              const title = snapshotTitle(snapshot)
+              const title = snapshotPrimaryLabel(row.kind, snapshot.createdAt, snapshot.note, badgeLabels)
+              const subtitle = snapshotSecondaryLabel(row.kind, snapshot.createdAt, snapshot.note)
               const rowButton = (
                 <button
                   type="button"
@@ -192,6 +203,8 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
                       <LoadingIcon className="size-4" />
                     ) : row.kind === "extract" ? (
                       <ArchiveIcon className="size-4" />
+                    ) : row.kind === "manual" ? (
+                      <BookmarkIcon className="size-4" />
                     ) : (
                       <ZapIcon className="size-4" />
                     )}
@@ -199,8 +212,8 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate text-xs font-medium text-foreground">{title}</span>
-                      <Badge variant="outline" className="text-[9px]">
-                        {t(row.kind === "extract" ? "snap.extractBadge" : "snap.flashBadge")}
+                      <Badge variant="outline" className="shrink-0 text-[9px]">
+                        {snapshotKindBadge(row.kind, badgeLabels)}
                       </Badge>
                       {!row.valid ? (
                         <Badge variant="destructive" className="text-[9px]">
@@ -208,8 +221,8 @@ export function SnapshotStartDialog({ open, onOpenChange }: SnapshotStartDialogP
                         </Badge>
                       ) : null}
                     </span>
-                    {snapshot.note ? (
-                      <span className="truncate text-[10.5px] text-muted-foreground">{snapshot.note}</span>
+                    {subtitle ? (
+                      <span className="truncate text-[10.5px] text-muted-foreground">{subtitle}</span>
                     ) : null}
                   </span>
                   <span className="flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-primary">
