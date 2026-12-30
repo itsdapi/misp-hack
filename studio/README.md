@@ -2,6 +2,14 @@
 
 离线编辑器由 `frontend/`（React + Vite，支持中文 / English 界面，可在工具栏切换并记忆选择）和 `src-tauri/`（Tauri 2 离线桌面壳）组成；`../misp/` 是前后端共用的 Python 核心，`../tools/stream_tool.py` 复用现有解析/编码逻辑。桌面端不启动 HTTP 服务。
 
+## 旧工程与新增模块
+
+同一机型配置下，Studio 会按节点 ID、UUID、子编号和协议名匹配当前版本的模块目录。历史快照保持只读，选择「覆盖当前工作区」后可以编辑。未验证模块默认关闭，在设置中开启后可见。
+
+旧工程没有记录的模块显示「参考初值 · 修改后写入」。这些值取自机型参考配置，只有修改过的配置才参与 JSON 保存、试听和固件写入。标准和 BASS 模式共用同一个配置时，修改会同时影响两个模式。取消改动后，原来缺少的配置会再次省略。刷写时后台直接保留目标设备中未指定的参数。
+
+新增模块时，用当前解析器读取 `tests/eq_playground_stock_copy.bin`，同步 `frontend/src/lib/demo-stock.json` 的模式、拓扑及配置。运行 `python -m unittest misp.test_worker` 可检查目录与解析器的一致性。新增类型沿用按需保存机制，原有 EQ 和 VBass 仍要求完整的模式映射。
+
 ## 热更新开发模式
 
 首次使用先安装构建工具和前端依赖（需要 Node.js/npm、Python 3；若 `python` 不在 PATH 中，将 `MISP_PYTHON` 设为 `python.exe` 的完整路径）：

@@ -1,6 +1,59 @@
 import type { MessageKey } from "../index.ts"
 
 export const en: Record<MessageKey, string> = {
+  "dyn.valueHint": "Drag vertically to adjust. Hold Alt for fine control. Click to type, double-click to reset.",
+  "dyn.dragRange": "Drag the diamond to adjust range",
+  "dyn.static": "Estimated response",
+  "dyn.limit": "Range limit",
+  "dyn.unity": "Unity",
+  "node.role.Vol_BtmMusic": "Bluetooth music volume curve",
+  "media.invalid": "Invalid settings at {where}",
+  "media.level": "Level {n}",
+  "media.table": "16 volume levels",
+  "dyn.reverse_phase": "Invert phase",
+  "dyn.wet_highpass_freq": "High pass",
+  "dyn.wet_lowpass_freq": "Low pass",
+  "dyn.wet_gain": "Wet gain",
+  "dyn.dry_gain": "Dry gain",
+  "dyn.intensity": "Intensity",
+  "media.algorithm": "Algorithm",
+  "media.drag": "Drag vertically · Double-click to reset",
+  "media.band": "Drag the edges to adjust the exciter band",
+  "dyn.invalid": "Invalid dynamics parameters at {where}",
+  "dyn.is_bypass": "Enabled",
+  "dyn.bypass": "Band enabled",
+  "dyn.n_section": "Bands",
+  "dyn.way_num": "Ways",
+  "dyn.order": "Order",
+  "dyn.low_freq": "Low split",
+  "dyn.high_freq": "High split",
+  "dyn.type": "Filter",
+  "dyn.fc": "Frequency",
+  "dyn.gain_db": "Gain",
+  "dyn.q": "Q",
+  "dyn.threshold": "Threshold",
+  "dyn.range2": "Range",
+  "dyn.attack_ms": "Attack",
+  "dyn.release_ms": "Release",
+  "dyn.rms_time": "RMS",
+  "dyn.detect_time": "Detect",
+  "dyn.compress_attack_ms": "Comp. attack",
+  "dyn.compress_release_ms": "Comp. release",
+  "dyn.input_gain_db": "Input gain",
+  "dyn.output_gain_db": "Output gain",
+  "dyn.max_knee_width": "Knee",
+  "dyn.in": "Input",
+  "dyn.out": "Output",
+  "dyn.band": "Band {n}",
+  "dyn.point": "Point {n}",
+  "dyn.curve": "Input → output · raw firmware scale",
+  "dyn.response": "Estimated static response · dashed line includes dynamic range",
+  "dyn.low": "Low",
+  "dyn.mid": "Mid",
+  "dyn.high": "High",
+  "dyn.whole": "Post-mix",
+  "dyn.preview": "Two-way preview follows the SDK and is unverified on hardware.",
+  "dyn.offline": "Three-way processing requires a firmware reload. Preview skips this node.",
   // App shell / common
   "app.dropTitle": "Drop to open a file",
   "app.dropDescription": ".json Studio projects open against a read-only snapshot baseline.",
@@ -18,6 +71,8 @@ export const en: Record<MessageKey, string> = {
   "settings.exportLogsSuccessDesc": "Saved to {path} ({count} files)",
   "settings.exportLogsFailed": "Log export failed",
   "settings.exportLogsDesktopOnly": "Exporting log archives is only available in the desktop app.",
+  "settings.unverifiedHint": "To edit this module, select “Enable unverified modules” in Settings.",
+  "settings.unverifiedModules": "Enable unverified modules",
   "settings.eqBandLabel": "Show floating EQ band values",
 
   // User guide
@@ -30,7 +85,7 @@ export const en: Record<MessageKey, string> = {
     "By using this software, you acknowledge that modifying firmware may brick your device, and the author accepts no responsibility for any damage. This software is still in testing and has only been tested by the author; PRs from anyone interested in contributing are welcome.\n\nMuch of this software was developed with the assistance of LLMs, and the author is not an embedded development expert. Please keep this in mind before using it.",
   "userGuide.scopeTitle": "Supported features",
   "userGuide.scopeBody":
-    "This version can only modify existing DSP nodes. Adding, removing, or changing node topology is not supported yet. Only some nodes are currently editable, such as EQ and VBASS nodes; other nodes are still under development.",
+    "This version can only modify existing DSP nodes. Adding, removing, or changing node topology is not supported yet. Only some nodes are currently editable, such as EQ, VBass, Dynamic EQ and MDRC nodes; other nodes are still under development.",
   "userGuide.usageTitle": "How to use",
   "userGuide.usageBody":
     "1. Select the mode you want to adjust at the top, such as Standard or BASS.\n2. When you finish adjusting, click Preview to check your changes. Preview temporarily writes the current settings to device memory; you cannot switch device modes during preview, and the previous state is restored when preview ends.\n3. Once you are satisfied, click Flash to build the firmware and write it to the device.\n4. Reading and flashing firmware both require administrator permissions, so you will need to confirm once when prompted.\n5. Snapshots record the tuning after each verified write so you can continue from any snapshot later.\n\nNote: The device can be flashed whether it is on or off, but preview requires the device to be on. Preview does not power off the device; flashing will power it off, and after flashing completes you need to start the device manually.",
@@ -183,7 +238,7 @@ export const en: Record<MessageKey, string> = {
     "This project has unsaved changes. Importing firmware replaces the current editing session with the parsed firmware; save the JSON first.",
   "closeDialog.discard.importFirmware": "Discard & import",
 
-  // EQ editor
+  // Tuning editor
   "eq.configRefMissing": "— (read-only, no config reference)",
   "eq.sharedBadge": "Shared config",
   "eq.sharedBadgeTitle": "Every mode references the same config; edits affect all modes at once",
@@ -204,6 +259,7 @@ export const en: Record<MessageKey, string> = {
     "This Document has no editable parameter nodes; you can still inspect the signal flow, switch A/B, or export JSON.",
 
   // Band inspector / selector
+  "eq.referenceDefault": "Reference value · applied only after editing",
   "eq.bandSelectorAria": "EQ bands",
   "eq.bandControlsAria": "Selected band controls",
   "eq.bandAria": "Band {index}, {freq} Hz, {gain} dB",
@@ -397,6 +453,7 @@ export const en: Record<MessageKey, string> = {
 
   // Node rail
   "rail.modifiedRowsTitle": "{count} modified items",
+  "rail.noBypass": "Bypass unavailable",
   "rail.shared": "Shared",
   "rail.perMode": "Per-mode",
   "rail.nodes": "Nodes",
@@ -476,8 +533,8 @@ export const en: Record<MessageKey, string> = {
   "signal.fitCanvas": "Fit canvas",
 
   // Workspace
-  "workspace.editorAria": "EQ editor",
-  "workspace.splitterAria": "Resize EQ editor and signal flow panes",
+  "workspace.editorAria": "Tuning editor",
+  "workspace.splitterAria": "Resize Tuning editor and signal flow panes",
   "workspace.railSplitterAria": "Resize processing chain sidebar",
   "workspace.flowAria": "Signal flow topology",
 

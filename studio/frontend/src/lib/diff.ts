@@ -2,7 +2,7 @@ import { nodeLabel } from "@/lib/nodes"
 import type { Band, EqConfig, StudioDocument, TopologyNode, VBassConfig } from "@/lib/types"
 import { VBASS_KEYS } from "@/lib/vbass"
 
-export type ChangeField = "global_gain" | "band_count" | keyof Band | keyof VBassConfig
+export type ChangeField = "global_gain" | "band_count" | keyof Band | keyof VBassConfig | `dyn.${string}`
 
 export interface ChangeRow {
   key: string
@@ -118,6 +118,20 @@ export function diffDocuments(baseline: StudioDocument, current: StudioDocument)
         rows = compareEqConfig(cid, baseEntry.value, currentEntry.value)
       } else if (currentEntry.kind === "vbass" && baseEntry.kind === "vbass") {
         rows = compareVBassConfig(cid, baseEntry.value, currentEntry.value)
+      } else {
+        const compare = (before: unknown, after: unknown, path: string, bandIndex: number | null) => {
+          if (before === after) return
+          if (typeof after === "number" && typeof before === "number") {
+            rows.push({ key: `${cid}:${bandIndex}:${path}`, field: `dyn.${path}`, before, after, bandIndex })
+          } else if (after && before && typeof after === "object" && typeof before === "object") {
+            for (const [key, value] of Object.entries(after)) {
+              const old = (before as Record<string, unknown>)[key]
+              if (path === "bands") compare(old, value, "", Number(key))
+              else compare(old, value, path ? `${path}.${key}` : key, bandIndex)
+            }
+          }
+        }
+        compare(baseEntry.value, currentEntry.value, "", null)
       }
       if (rows.length > 0) {
         diffs.push({

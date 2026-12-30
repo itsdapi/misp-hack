@@ -3,6 +3,9 @@ import test from "node:test"
 
 import type { EqConfig, StudioDocument, VBassConfig } from "@/lib/types"
 import { tauriBackend } from "@/lib/backend/tauri"
+import { enabledModules, projectModules } from "@/lib/module-access"
+import { createDemoProject } from "@/lib/demo"
+import { diffDocuments } from "@/lib/diff"
 import { validateDocument } from "@/lib/validate"
 import {
   selectCanUndo,
@@ -381,4 +384,159 @@ test("viewing a snapshot is read-only and does not touch workspace, then replace
 
   replaced.undo()
   assert.equal(useStudioStore.getState().document, workspaceBeforeView, "Ctrl+Z recovers previous workspace")
+})
+
+test("unverified modules are opt-in and disabling preserves project values", () => {
+  const { baseline } = createDemoProject()
+  loadFirmwareDoc(baseline)
+  const state = useStudioStore.getState
+  assert.equal(state().unverifiedModules, false)
+  const restricted = selectDisplayedDocument(state())!
+  assert.equal(validateDocument(restricted).ok, true)
+  assert.equal(Object.keys(restricted.configs).length, 10)
+  for (const name of ["MDRC1Media", "MDRC2Media", "DynamicMedia", "DynamicEQMedia"]) {
+    assert.deepEqual(restricted.topology.nodes.find(n => n.protocolName === name)?.config, {})
+  }
+  const id = baseline.topology.nodes.find(n => n.protocolName === "DynamicMedia")!.config.standard
+  const change = () => state().editDynamics(id, config => {
+    if ("n_section" in config) config.bands[0].fc = 123
+  })
+  change()
+  assert.equal(selectIsDirty(state()), false)
+  state().setUnverifiedModules(true)
+  change()
+  const edited = state().document!
+  assert.equal(selectIsDirty(state()), true)
+  state().setUnverifiedModules(false)
+  assert.equal(selectDisplayedDocument(state())!.configs[id], undefined)
+  assert.equal(state().document, edited)
+  state().setUnverifiedModules(true)
+  assert.equal(selectDisplayedDocument(state()), edited)
+  state().setUnverifiedModules(false)
+})
+
+test("dynamics edits respect shared modes, history, A/B and curve validation", context => {
+  useStudioStore.getState().setUnverifiedModules(true)
+  context.after(() => useStudioStore.getState().setUnverifiedModules(false))
+  const { baseline } = createDemoProject()
+  loadFirmwareDoc(baseline)
+  const state = useStudioStore.getState
+  const node = baseline.topology.nodes.find(n => n.protocolName === "MDRC1Media")!
+  const id = node.config.standard
+  const update = (v: number) => state().editDynamics(id, config => {
+    if ("way_num" in config) config.bands[1].thresholds[1].out = v
+  }, true)
+  update(120)
+  update(110)
+  state().commitEdit()
+  const changes = () => diffDocuments(baseline, state().document!)
+  assert.deepEqual(changes()[0].modes, ["standard", "bass"])
+  assert.equal(changes()[0].rows[0].field, "dyn.thresholds.1.out")
+  state().undo()
+  assert.equal(changes().length, 0)
+  state().redo()
+  assert.equal(changes()[0].rows[0].after, 110)
+  state().setCompare("A")
+  update(90)
+  assert.equal(changes()[0].rows[0].after, 110)
+  state().setCompare("B")
+  state().resetNodeToInitial(node.id)
+  assert.equal(changes().length, 0)
+  const invalid = cloneDoc(baseline)
+  const entry = invalid.configs[id]
+  assert.ok(entry.kind === "mdrc")
+  entry.value.bands[0].thresholds[1].in = -1.6
+  assert.equal(validateDocument(invalid).ok, false)
+  const low = baseline.topology.nodes.find(n => n.protocolName === "DynamicMedia")!
+  state().editDynamics(low.config.bass, config => {
+    if ("n_section" in config) config.bands[0].fc = 113
+  })
+  assert.deepEqual(changes()[0].modes, ["bass"])
+  assert.equal(validateDocument(state().document).ok, true)
+})
+
+test("old snapshots expose current controls and persist only edited mode bindings", context => {
+  const legacy = enabledModules(createDemoProject().baseline, false)
+  const state = useStudioStore.getState
+  state().setUnverifiedModules(true)
+  context.after(() => state().setUnverifiedModules(false))
+  state().replaceWorkspaceWithLoaded(legacy)
+  const output = () => JSON.parse(JSON.stringify(projectModules(state().document!))) as StudioDocument
+  const low = state().document!.topology.nodes.find(n => n.protocolName === "DynamicMedia")!
+  assert.equal(Object.keys(state().document!.configs).length, 20)
+  assert.equal(selectIsDirty(state()), false)
+  assert.deepEqual(output(), legacy)
+  state().editDynamics(low.config.standard, value => {
+    if ("n_section" in value) value.bands[0].fc = 123
+  })
+  const saved = output()
+  assert.equal(validateDocument(saved).ok, true)
+  assert.equal(Object.keys(saved.configs).length, 11)
+  assert.equal(saved.configs[low.config.bass], undefined)
+  state().undo()
+  assert.deepEqual(output(), legacy)
+  state().redo()
+  state().resetNodeToInitial(low.id)
+  assert.deepEqual(output(), legacy)
+  state().replaceWorkspaceWithLoaded(saved)
+  assert.deepEqual(output(), saved)
+  assert.equal(Object.keys(state().document!.configs).length, 20)
+})
+
+test("shared media edits on older snapshots are opt-in and reversible", context => {
+  const state = useStudioStore.getState
+  const legacy = enabledModules(createDemoProject().baseline, false)
+  state().replaceWorkspaceWithLoaded(legacy)
+  context.after(() => state().setUnverifiedModules(false))
+  const output = () => projectModules(state().document!)
+  for (const [name, field, next] of [
+    ["Gain3Media", "reverse_phase", 1], ["Gain4Media", "gain_db", -12],
+    ["HarmonicMedia", "wet_gain", 75], ["StereoWide88E51", "intensity", 45],
+    ["Vol_BtmMusic", "level_2", -44],
+  ] as const) {
+    const node = state().document!.topology.nodes.find(n => n.protocolName === name)!
+    const id = node.config.standard
+    assert.equal(node.config.bass, id)
+    state().setUnverifiedModules(false)
+    state().editMedia(id, field, next)
+    assert.equal(output().configs[id], undefined)
+    state().setUnverifiedModules(true)
+    state().editMedia(id, field, 25000)
+    assert.equal(output().configs[id], undefined)
+    state().editMedia(id, field, next, true)
+    state().commitEdit()
+    assert.equal(Object.keys(output().configs).length, 11)
+    assert.equal(validateDocument(output()).ok, true)
+    state().undo()
+    assert.equal(output().configs[id], undefined)
+    state().redo()
+    state().resetNodeToInitial(node.id)
+    assert.equal(output().configs[id], undefined)
+  }
+})
+
+test("rail power toggles one module without selecting it and respects compare and missing bypass", context => {
+  const state = useStudioStore.getState
+  const baseline = createDemoProject().baseline
+  state().replaceWorkspaceWithLoaded(baseline)
+  state().setUnverifiedModules(true)
+  context.after(() => state().setUnverifiedModules(false))
+  const selected = state().ui.selectedNodeId
+  for (const node of baseline.topology.nodes) {
+    const id = node.config.standard
+    if (!id) continue
+    const before = state().document!
+    const value = before.configs[id].value
+    state().setCompare("A")
+    state().toggleModule(id)
+    assert.equal(state().document, before)
+    state().setCompare("B")
+    state().toggleModule(id)
+    assert.equal(state().ui.selectedNodeId, selected)
+    if ("is_bypass" in value) {
+      assert.deepEqual(state().document!.configs[id].value, { ...value, is_bypass: 1 - value.is_bypass })
+      state().undo()
+    }
+    assert.equal(state().document, before)
+  }
 })

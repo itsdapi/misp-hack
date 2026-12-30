@@ -1,3 +1,4 @@
+import { enabledModules, projectModules } from "@/lib/module-access"
 import { useMemo } from "react"
 import { toast } from "sonner"
 
@@ -298,7 +299,7 @@ export function useProjectActions() {
       store.clearError()
       const response = await getBackend().request<{ path?: string }>("write_project", {
         path,
-        document: doc,
+        document: projectModules(doc),
       })
       if (!response.ok) {
         reportError(t("project.error.save"), response.error ?? t("project.error.unknownCore"))
@@ -312,7 +313,7 @@ export function useProjectActions() {
 
     const exportBrowserJson = (doc: StudioDocument): boolean => {
       const filename = `${sanitizeFilename(doc.name)}.json`
-      const text = `${JSON.stringify(doc, null, 2)}\n`
+      const text = `${JSON.stringify(projectModules(doc), null, 2)}\n`
       triggerDownload(filename, new Blob([text], { type: "application/json;charset=utf-8" }))
       useStudioStore.getState().markSaved(doc, null)
       toast.success(t("project.exportedNamed", { name: filename }), {
@@ -396,7 +397,7 @@ export function useProjectActions() {
         const response = await getBackend().request<unknown>("save_stream", {
           path: state.sourcePath,
           output: picked.path,
-          document: check.document,
+          document: enabledModules(projectModules(check.document), state.unverifiedModules),
         })
         if (!response.ok) {
           reportError(t("project.error.buildCopy"), response.error ?? t("project.error.unknownCore"))
@@ -457,7 +458,7 @@ export function useProjectActions() {
           return
         }
         const response = await getBackend().request<PreviewResponse>("preview", {
-          document: validation.document,
+          document: enabledModules(projectModules(validation.document), state.unverifiedModules),
           mode,
         })
         // Always finish so previewRunning is cleared even if the document was edited meanwhile;

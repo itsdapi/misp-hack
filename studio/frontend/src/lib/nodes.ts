@@ -40,6 +40,7 @@ const NODE_REGISTRY: Record<string, NodeMetaDef> = {
   NoiseGateMedia: { roleKey: "node.role.NoiseGateMedia", branch: "common", category: "dynamic" },
   HarmonicMedia: { roleKey: "node.role.HarmonicMedia", branch: "common", category: "effect" },
   StereoWide88E51: { roleKey: "node.role.StereoWide88E51", branch: "common", category: "effect" },
+  Vol_BtmMusic: { roleKey: "node.role.Vol_BtmMusic", branch: "common", category: "gain" },
   Gain3Media: { roleKey: "node.role.Gain3Media", branch: "high", category: "gain" },
   DynamicEQMedia: { roleKey: "node.role.DynamicEQMedia", branch: "high", category: "dynamic" },
   EQ74Media: { roleKey: "node.role.EQ74Media", branch: "high", category: "eq" },
@@ -96,6 +97,9 @@ export function branchEdgeColor(branch: Branch) {
 
 export type NodeConfigView =
   | { kind: "eq"; configId: string; config: EqConfig }
+  | { kind: "dynamic_eq"; configId: string; config: import("./dynamics").DynamicEQ }
+  | { kind: import("./media-effects").MediaKind; configId: string; config: import("./media-effects").MediaValue }
+  | { kind: "mdrc"; configId: string; config: import("./dynamics").MDRC }
   | { kind: "vbass"; configId: string; config: VBassConfig }
   | { kind: "readonly"; configId: null; config: null }
 
@@ -110,8 +114,10 @@ export function resolveNodeConfig(
   const entry = doc.configs[cid]
   if (!entry) return { kind: "readonly", configId: null, config: null }
   if (entry.kind === "eq") return { kind: "eq", configId: cid, config: entry.value }
+  if (entry.kind === "dynamic_eq") return { kind: "dynamic_eq", configId: cid, config: entry.value }
+  if (entry.kind === "mdrc") return { kind: "mdrc", configId: cid, config: entry.value }
   if (entry.kind === "vbass") return { kind: "vbass", configId: cid, config: entry.value }
-  return { kind: "readonly", configId: null, config: null }
+  return { kind: entry.kind, configId: cid, config: entry.value }
 }
 
 export function isNodeEditable(doc: StudioDocument, node: TopologyNode, mode: string): boolean {
@@ -120,6 +126,9 @@ export function isNodeEditable(doc: StudioDocument, node: TopologyNode, mode: st
 
 export type BaselineConfigView =
   | { kind: "eq"; configId: string; config: EqConfig }
+  | { kind: "dynamic_eq"; configId: string; config: import("./dynamics").DynamicEQ }
+  | { kind: import("./media-effects").MediaKind; configId: string; config: import("./media-effects").MediaValue }
+  | { kind: "mdrc"; configId: string; config: import("./dynamics").MDRC }
   | { kind: "vbass"; configId: string; config: VBassConfig }
   | { kind: "none"; configId: null; config: null }
 
@@ -138,7 +147,10 @@ export function resolveBaselineNodeConfig(
     baseNode?.config[baseline.modes[0]] ??
     null
   const entry = cid ? baseline.configs[cid] : undefined
-  if (cid && entry?.kind === "eq") return { kind: "eq", configId: cid, config: entry.value }
-  if (cid && entry?.kind === "vbass") return { kind: "vbass", configId: cid, config: entry.value }
-  return { kind: "none", configId: null, config: null }
+  if (!cid || !entry) return { kind: "none", configId: null, config: null }
+  if (entry.kind === "eq") return { kind: "eq", configId: cid, config: entry.value }
+  if (entry.kind === "dynamic_eq") return { kind: "dynamic_eq", configId: cid, config: entry.value }
+  if (entry.kind === "mdrc") return { kind: "mdrc", configId: cid, config: entry.value }
+  if (entry.kind === "vbass") return { kind: "vbass", configId: cid, config: entry.value }
+  return { kind: entry.kind, configId: cid, config: entry.value }
 }

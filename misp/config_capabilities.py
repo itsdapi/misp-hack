@@ -10,6 +10,10 @@ from __future__ import annotations
 import struct
 from typing import Any
 
+from functools import partial
+from misp import profile, media_effects
+from misp.codecs import dynamic_live_block, mdrc_live_parts
+
 EFF_ADJ_CMD = 0x500
 NODE_UUID_EQ = 0x737B
 NODE_UUID_VBASS = 0xB0D5
@@ -164,15 +168,45 @@ def _expand_eq(wire_name: str, node: dict[str, Any], config_id: str, value: dict
     }
 
 
+def _expand_mdrc(wire_name, node, config_id, value):
+    prefix = struct.pack("<IHH", EFF_ADJ_CMD, 0x74CB, 0) + _name_bytes(wire_name)
+    records = []
+    fields = []
+    for selector, data in mdrc_live_parts(value):
+        part = (["is_bypass", "way_num", "order", "low_freq", "high_freq"]
+                if selector == 1 else [f"bands[{selector - 2}]"])
+        payload = prefix + struct.pack("<I", selector) + data
+        fields.extend(part)
+        records.append(_single_record(wire_name, node, config_id, part, payload)["records"][0])
+    return {
+        "records": records,
+        "scope": {"id": node["id"], "name": wire_name, "type": node["type"],
+                  "configId": config_id, "fields": fields},
+        "warnings": [f"{wire_name}: MDRC preview follows the reference SDK and is not hardware-verified."],
+        "skipped": [],
+    }
+
+
+def _expand_dynamic(wire_name, node, config_id, value):
+    payload = (struct.pack("<IHH", EFF_ADJ_CMD, 0x4731, 0)
+               + _name_bytes(wire_name) + dynamic_live_block(value))
+    fields = ["is_bypass", "n_section", "bands[0..3]"]
+    return _single_record(wire_name, node, config_id, fields, payload)
+
+
 def _expand_vbass(wire_name: str, node: dict[str, Any], config_id: str, value: dict[str, Any]) -> dict[str, Any]:
+    return _single_record(wire_name, node, config_id, list(VBASS_FIELDS), make_vbass_payload(wire_name, value))
+
+
+def _single_record(wire_name, node, config_id, fields, payload):
     return {
         "records": [{
             "node": node["id"],
             "nodeName": wire_name,
             "nodeType": node["type"],
             "configId": config_id,
-            "fields": list(VBASS_FIELDS),
-            "payload": make_vbass_payload(wire_name, value),
+            "fields": fields,
+            "payload": payload,
             "mergeable": False,
             "cardinality": 1,
         }],
@@ -181,14 +215,24 @@ def _expand_vbass(wire_name: str, node: dict[str, Any], config_id: str, value: d
             "name": wire_name,
             "type": node["type"],
             "configId": config_id,
-            "fields": list(VBASS_FIELDS),
+            "fields": fields,
         },
         "warnings": [],
         "skipped": [],
     }
 
 
+def _expand_media(kind, wire_name, node, config_id, value):
+    uuid, _ = profile.MEDIA_EFFECTS[kind]
+    payload = (struct.pack("<IHH", EFF_ADJ_CMD, uuid, 0)
+               + _name_bytes(wire_name) + media_effects.live_block(kind, value))
+    return _single_record(wire_name, node, config_id, list(value), payload)
+
+
 KIND_EXPANDERS = {
+    **{k: partial(_expand_media, k) for k in profile.MEDIA_EFFECTS},
+    "mdrc": _expand_mdrc,
+    "dynamic_eq": _expand_dynamic,
     "eq": _expand_eq,
     "vbass": _expand_vbass,
 }
@@ -218,6 +262,13 @@ def iter_document_configs(document: dict[str, Any], mode: str) -> dict[str, Any]
         kind = entry.get("kind")
         value = entry.get("value")
         wire_name = node.get("protocolName") or ""
+        # Stock opens two ways without a mid-band DRC handle. Updating
+        # crossover parameters alone cannot allocate the missing handle.
+        if kind == "mdrc" and value["way_num"] != 2:
+            reason = "Three-way MDRC needs a firmware reload. Live preview skipped this node."
+            skipped.append({"node": wire_name, "type": node_type, "fields": list(value), "reason": reason})
+            warnings.append(f"{wire_name}: {reason}")
+            continue
         expander = KIND_EXPANDERS.get(kind or "")
         if expander is None or not wire_name.strip():
             reason = (

@@ -19,6 +19,11 @@ from tools.stream_tool import StreamFile
 _HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
+# Original v2 editors always supplied both of these kinds in full. Later
+# modules may be absent from old documents or only edited in one mode.
+_REQUIRED_KINDS = {"eq", "vbass"}
+
+
 def load_stream(path: str) -> dict[str, Any]:
     if not isinstance(path, (str, os.PathLike)):
         raise ValueError("stream path must be a string")
@@ -111,7 +116,7 @@ def validate(document: dict[str, Any]) -> dict[str, Any]:
             if config_id not in configs:
                 raise ValueError(f"missing config {config_id}")
         if mapping:
-            if set(mapping) != set(modes):
+            if set(mapping) != set(modes) and any(configs[cid]["kind"] in _REQUIRED_KINDS for cid in mapping.values()):
                 raise ValueError(f"{node_id}: config references required for every document mode")
             if not node["protocolName"].strip():
                 raise ValueError(f"{node_id}: config-bound nodes require a protocolName")
@@ -167,14 +172,33 @@ def _writable_ranges_for_spans(raw: bytes, changed: bytes, spans: list[tuple[int
     return changed_ranges
 
 
+def bind_missing_modules(document: dict[str, Any], baseline: dict[str, Any]) -> dict[str, Any]:
+    """Fill omitted optional slots from the actual destination, never UI defaults."""
+    missing = baseline["configs"].keys() - document["configs"].keys()
+    if missing:
+        additions = {cid: baseline["configs"][cid] for cid in missing
+                     if baseline["configs"][cid]["kind"] not in _REQUIRED_KINDS}
+        slots = {node["id"]: node["config"] for node in baseline["topology"]["nodes"]}
+        nodes = []
+        for node in document["topology"]["nodes"]:
+            refs = {mode: cid for mode, cid in slots.get(node["id"], {}).items() if cid in additions}
+            # Never replace a user-supplied reference. The signature check below
+            # still rejects rewired nodes, partial shared aliases and unknown slots.
+            nodes.append({**node, "config": {**refs, **node["config"]}} if refs else node)
+        document = {**document, "configs": {**document["configs"], **additions},
+                    "topology": {**document["topology"], "nodes": nodes}}
+    if (document["configs"].keys() != baseline["configs"].keys()
+            or topology_signature(document) != topology_signature(baseline)):
+        raise ValueError("topology or config references differ from source configuration layout")
+    return document
+
+
 def apply_tuning(raw: bytes, document: dict[str, Any]) -> tuple[bytes, dict[str, Any], dict[str, Any]]:
     """Patch the bound stream in memory and check the encoded values."""
     document = normalize_document(document)
     sf = StreamFile(raw)
     baseline, source_map = build_projection(sf, document["name"], raw)
-    if (document["configs"].keys() != baseline["configs"].keys()
-            or topology_signature(document) != topology_signature(baseline)):
-        raise ValueError("topology or config references differ from source configuration layout")
+    document = bind_missing_modules(document, baseline)
 
     write_spans: list[tuple[int, int]] = []
     changed_count = 0

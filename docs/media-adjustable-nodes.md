@@ -485,15 +485,21 @@ u32 private_type      // submodule selector, read first by the firmware
 ...                   // MDRC parameter data for that submodule
 ```
 
-The firmware uses `private_type` to keep separate online-cache entries for
-the same node name (`eff_check_mdrc_private_type()`), i.e. one record per
-submodule/band. The selector value map is part of the MDRC debug protocol and
-is **not** in the reference source subset; capture a vendor-tool session
-before scripting band-level MDRC edits. A bypass update with stock curves was
-accepted on hardware (`OK`, no clear audible difference, skipped).
+The [JL701N reference SDK media.a](https://gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0/-/raw/a72c3562262c3893b48a8fd136a215a31d9d842f/SDK/cpu/br28/liba/media.a)
+defines selectors in `multiband_drc_node.c.o`. The layout follows
+`multiband_drc_online_update_param_set` in `audio_multiband_drc.c.o`.
 
-Offline edits are safer for MDRC: `set_mdrc_bypass()` is implemented, and the
-drc_tool sub-blocks can be patched in place with the field offsets above.
+| Selector | Data following the little-endian selector |
+|---|---|
+| 1 | First 20 bytes of the offline header |
+| 2, 3, 4, 5 | Low, mid, high, whole respectively. Each includes its u32 length and drc_tool data. |
+
+Send common first. Stock two-way processing uses low_freq and selectors
+1, 2, 4, 5. The middle record and high_freq remain in the offline block.
+Studio skips three-way nodes in live preview because the two-way path opens
+no middle DRC handle and changing crossover parameters does not allocate it.
+This layout is SDK-derived and tested against sample bytes and simulated
+serial traffic. Band-level behavior on the speaker remains unverified.
 
 ### 4.9 Vendor effect - `EffectDev1Media`, `EffectDev2Media` (`0xa4e1`)
 
@@ -590,7 +596,7 @@ These have no online UUID registration. They can only be changed in
 
 ## 6. Open questions
 
-- MDRC `private_type` selector values (needed for band-level live editing).
+- MDRC band-level live behavior on the target speaker.
 - `EnergyDete` field semantics.
 - `EffectDev` vendor parameter meanings.
 - `MIXER7` and channel-merge semantics.

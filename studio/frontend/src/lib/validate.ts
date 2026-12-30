@@ -1,3 +1,4 @@
+import { isMediaKind, validMedia } from "@/lib/media-effects"
 import { t } from "@/i18n"
 import {
   CONTROL_DEFAULTS,
@@ -8,6 +9,7 @@ import {
 } from "@/lib/eq"
 import { clamp } from "@/lib/utils"
 import { DOCUMENT_FORMAT, DOCUMENT_VERSION, type StudioDocument } from "@/lib/types"
+import { validDynamics } from "./dynamics"
 import { VBASS_FIELDS } from "@/lib/vbass"
 
 export type ValidationResult =
@@ -104,11 +106,15 @@ export function validateDocument(input: unknown): ValidationResult {
       referencedConfigIds.add(cid)
     }
 
-    // Nodes with config references bind to protocol-named firmware parameters;
-    // every Document mode must be present for config-bound nodes.
+    // Legacy EQ and VBass require complete mappings. Newer modules may
+    // have been edited in only one mode of an older project.
     if (Object.keys(configMap).length > 0) {
+      const requireAll = Object.values(configMap).some(id => {
+        const entry = configs[String(id)]
+        return isRecord(entry) && (entry.kind === "eq" || entry.kind === "vbass")
+      })
       for (const mode of modes) {
-        if (!isNonEmptyString(configMap[mode])) {
+        if (requireAll && !isNonEmptyString(configMap[mode])) {
           return fail(t("validate.nodeMissingModeRef", { id: rawNode.id, mode }))
         }
       }
@@ -135,6 +141,14 @@ export function validateDocument(input: unknown): ValidationResult {
     if (typeof rawConfig.kind !== "string") return fail(t("validate.configKindString", { where }))
     const value = rawConfig.value
 
+    if (isMediaKind(rawConfig.kind)) {
+      if (!validMedia(rawConfig.kind, value)) return fail(t("media.invalid", { where }))
+      continue
+    }
+    if (rawConfig.kind === "dynamic_eq" || rawConfig.kind === "mdrc") {
+      if (!validDynamics(rawConfig.kind, value)) return fail(t("dyn.invalid", { where }))
+      continue
+    }
     if (rawConfig.kind === "eq") {
       if (!isRecord(value)) return fail(t("validate.valueObject", { where }))
       if (!isFiniteNumber(value.global_gain)) {

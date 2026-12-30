@@ -146,9 +146,9 @@ class PreviewSnapshotTests(unittest.TestCase):
 
         result = preview.build_preview_records(doc, "standard")
         self.assertEqual(result["mode"], "standard")
-        # 6 Media EQ nodes × (global gain + seg_num + 10 live bands) + 1 VBass = 73 records.
-        self.assertEqual(len(result["records"]), 73)
-        expected_names = ["Eq0Media", "EQ74Media", "EQ75Media", "EQ76Media", "EQ77Media", "EQ80Media", "VBassMedia"]
+        # 6 Media EQ nodes × (global gain + seg_num + 10 live bands) + 1 VBass + 2 Dynamic EQ + 8 MDRC + 5 Media controls = 88 records.
+        self.assertEqual(len(result["records"]), 88)
+        expected_names = ["HarmonicMedia", "DynamicMedia", "DynamicEQMedia", "Eq0Media", "EQ74Media", "EQ75Media", "EQ76Media", "EQ77Media", "EQ80Media", "MDRC1Media", "MDRC2Media", "Vol_BtmMusic", "StereoWide88E51", "Gain3Media", "Gain4Media", "VBassMedia"]
         self.assertEqual([n["name"] for n in result["nodes"]], expected_names)
         for scope in result["nodes"]:
             self.assertTrue(scope["id"].startswith("n-"))
@@ -157,7 +157,7 @@ class PreviewSnapshotTests(unittest.TestCase):
             self.assertEqual(scope["configId"], expected_cid)
         self.assertEqual(len(result["skipped"]), 6)
         self.assertEqual(result["skipped"][0]["fields"], ["bands[10]", "bands[11]"])
-        self.assertEqual(result["readonlyNodeCount"], len(doc["topology"]["nodes"]) - 7)
+        self.assertEqual(result["readonlyNodeCount"], len(doc["topology"]["nodes"]) - 16)
         self.assertEqual(sum("bands 10" in w for w in result["warnings"]), 6)
 
         eq75 = [r for r in result["records"] if r["nodeName"] == "EQ75Media"]
@@ -191,6 +191,17 @@ class PreviewSnapshotTests(unittest.TestCase):
         eq77_bass_scope = next(n for n in bass["nodes"] if n["name"] == "EQ77Media")
         eq77_std_scope = next(n for n in result["nodes"] if n["name"] == "EQ77Media")
         self.assertEqual(eq77_bass_scope["configId"], eq77_std_scope["configId"])
+
+    def test_mdrc_preview_order_and_three_way_skip(self):
+        doc = stock_document()
+        nodes = proto_nodes(doc)
+        config_value(doc, nodes["MDRC2Media"])["way_num"] = 3
+        snapshot = preview.build_preview_records(doc, "standard")
+        parts = [r["payload"] for r in snapshot["records"] if r["nodeName"].startswith("MDRC")]
+        self.assertEqual([struct.unpack_from("<I", p, 24)[0] for p in parts], [1, 2, 4, 5])
+        self.assertEqual([len(p) for p in parts], [48, 120, 120, 120])
+        self.assertTrue(all(p[4:8] == struct.pack("<HH", 0x74CB, 0) for p in parts))
+        self.assertIn("MDRC2Media", [r["node"] for r in snapshot["skipped"]])
 
     def test_wire_name_comes_from_protocol_name_not_node_id(self):
         doc = stock_document()
@@ -239,10 +250,10 @@ class PreviewSnapshotTests(unittest.TestCase):
         batches = preview.build_preview_batches(
             snapshot["records"], merge_supported=True, max_buffer_size=4118
         )
-        # 6 EQ × (global gain + seg_num) = 12 singles + 1 VBass single = 13 singles;
+        # 6 EQ × (global gain + seg_num) = 12 singles + 1 VBass + 2 Dynamic EQ + 8 MDRC + 5 Media controls = 28 singles;
         # 60 live EQ bands -> one merge frame of 60 records.
-        self.assertEqual([b["kind"] for b in batches], ["single"] * 13 + ["merge"])
-        self.assertEqual([len(b["records"]) for b in batches], [1] * 13 + [60])
+        self.assertEqual([b["kind"] for b in batches], ["single"] * 28 + ["merge"])
+        self.assertEqual([len(b["records"]) for b in batches], [1] * 28 + [60])
         for merge in batches[-1:]:
             self.assertEqual(struct.unpack_from("<IHH", merge["payload"], 0), (cfg.EFF_ADJ_CMD, 0, 1))
 
@@ -271,11 +282,11 @@ class FakeDevicePreviewTests(unittest.TestCase):
             result = preview.run_preview(doc, "standard", reply_timeout=0.05, probe_timeout=0.05)
         self.assertEqual(result["status"], "applied", result)
         self.assertIsNone(result["error"])
-        self.assertEqual(result["batches"], {"total": 14, "attempted": 14, "applied": 14})
-        self.assertEqual(result["recordCount"], 73)
+        self.assertEqual(result["batches"], {"total": 29, "attempted": 29, "applied": 29})
+        self.assertEqual(result["recordCount"], 88)
         self.assertEqual(len(result["skipped"]), 6)
         self.assertTrue(dev.closed)
-        self.assertEqual(len(dev.requests), 1 + 14)
+        self.assertEqual(len(dev.requests), 1 + 29)
 
         vbass_value = config_value(doc, nodes["VBassMedia"])
         vbass_reqs = [
@@ -325,8 +336,8 @@ class FakeDevicePreviewTests(unittest.TestCase):
         with p_open, p_ports:
             result = preview.run_preview(doc, "standard", reply_timeout=0.05, probe_timeout=0.05)
         self.assertEqual(result["status"], "applied", result)
-        self.assertEqual(result["batches"], {"total": 73, "attempted": 73, "applied": 73})
-        self.assertEqual(len(dev.requests), 1 + 73)
+        self.assertEqual(result["batches"], {"total": 88, "attempted": 88, "applied": 88})
+        self.assertEqual(len(dev.requests), 1 + 88)
         for _sq, payload in dev.requests[1:]:
             self.assertEqual(struct.unpack_from("<I", payload, 0)[0], cfg.EFF_ADJ_CMD)
         self.assertTrue(any(payload[8:24].split(b"\0")[0] == b"VBassMedia" for _sq, payload in dev.requests[1:]))
@@ -341,7 +352,7 @@ class FakeDevicePreviewTests(unittest.TestCase):
         with p_open, p_ports:
             result = preview.run_preview(doc, "standard", reply_timeout=0.01, probe_timeout=0.05)
         self.assertEqual(result["status"], "failed", result)
-        self.assertEqual(result["batches"], {"total": 14, "attempted": 1, "applied": 0})
+        self.assertEqual(result["batches"], {"total": 29, "attempted": 1, "applied": 0})
         self.assertIn("received no device reply", result["error"])
         self.assertIn("parameters may already be applied", result["error"])
         self.assertTrue(dev.closed)

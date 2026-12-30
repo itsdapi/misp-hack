@@ -1,3 +1,4 @@
+import { isMediaKind, validMedia } from "@/lib/media-effects"
 import { create } from "zustand"
 import { produce, type Draft } from "immer"
 
@@ -31,11 +32,23 @@ import type {
   VBassConfig,
 } from "@/lib/types"
 import { clamp } from "@/lib/utils"
+import { enabledModules, withModuleDefaults } from "@/lib/module-access"
+import { validDynamics } from "@/lib/dynamics"
 import { isValidVBassValue } from "@/lib/vbass"
 
 const HISTORY_LIMIT = 100
 const READY_TASK: LocalizedMessage = { key: "status.ready" }
 const AUTO_USB_REFRESH_KEY = "misp-studio.auto-usb-refresh"
+const UNVERIFIED_KEY = "misp-studio.unverified-modules"
+
+function readUnverifiedModules() {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(UNVERIFIED_KEY) === "true"
+  } catch {
+    return false
+  }
+}
+
 const EQ_BAND_LABEL_KEY = "misp-studio.eq-band-label"
 const USER_GUIDE_SEEN_KEY = "misp-studio.user-guide-seen"
 
@@ -113,6 +126,8 @@ export interface StudioState {
   usbDeviceCheck: UsbDeviceCheck | null
   usbCheckMode: "foreground" | "background" | null
   autoUsbRefresh: boolean
+  unverifiedModules: boolean
+  setUnverifiedModules: (enabled: boolean) => void
   showEqBandLabel: boolean
   userGuideOpen: boolean
   userGuideSeen: boolean
@@ -130,6 +145,9 @@ export interface StudioState {
   redo: () => void
   beginEdit: () => void
   liveUpdateConfig: (configId: string, updater: (config: Draft<EqConfig>) => void) => void
+  toggleModule: (id: string) => void
+  editMedia: (id: string, field: string, value: number, live?: boolean) => void
+  editDynamics: (id: string, update: (config: import("@/lib/dynamics").Dynamics) => void, live?: boolean) => void
   commitEdit: () => void
   cancelEdit: () => void
   applyConfigEdit: (configId: string, updater: (config: Draft<EqConfig>) => void) => void
@@ -247,12 +265,13 @@ function candidateModeSafe(doc: StudioDocument, mode: string) {
   return doc.modes.includes(mode) ? mode : doc.modes[0]
 }
 
-function loadedState(document: StudioDocument, options: LoadDocumentOptions) {
+function loadedState(source: StudioDocument, options: LoadDocumentOptions) {
+  const document = withModuleDefaults(source)
   const mode = candidateModeSafe(document, "standard")
   const positions = computeLayout(document)
   return {
     document,
-    baseline: options.baseline ?? document,
+    baseline: options.baseline && options.baseline !== source ? withModuleDefaults(options.baseline) : document,
     saved: document,
     baselineKind: options.baselineKind,
     sourcePath: options.sourcePath ?? null,
@@ -304,6 +323,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   usbDeviceCheck: null,
   usbCheckMode: null,
   autoUsbRefresh: readAutoUsbRefresh(),
+  unverifiedModules: readUnverifiedModules(),
   showEqBandLabel: readEqBandLabel(),
   userGuideOpen: false,
   userGuideSeen: readUserGuideSeen(),
@@ -404,6 +424,48 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     set({ document: next, pending: base })
   },
 
+  toggleModule: (id) => {
+    const state = get()
+    const entry = state.document?.configs[id]
+    if (state.pending || !entry || !("is_bypass" in entry.value)) return
+    const next = 1 - entry.value.is_bypass
+    if (entry.kind === "vbass") state.setVBassField(id, "is_bypass", next)
+    else if (entry.kind === "mdrc" || entry.kind === "dynamic_eq") {
+      state.editDynamics(id, config => { config.is_bypass = next })
+    } else if (isMediaKind(entry.kind)) state.editMedia(id, "is_bypass", next)
+  },
+
+  editMedia: (id, field, value, live = false) => {
+    const state = get()
+    if (!state.unverifiedModules || !state.document || state.viewingSnapshot || state.ui.compare === "A") return
+    const base = state.pending ?? state.document
+    const entry = base.configs[id]
+    if (!entry || !isMediaKind(entry.kind) || !Object.hasOwn(entry.value, field)) return
+    const kind = entry.kind
+    const updated = { ...entry.value, [field]: value }
+    if (!validMedia(entry.kind, updated)) return
+    const next = (entry.value as Record<string, number>)[field] === value ? base : produce(base, draft => {
+      draft.configs[id] = { kind, value: updated }
+    })
+    if (live) set({ document: next, pending: base })
+    else if (next !== base) set({ document: next, pending: null, past: [...state.past, base].slice(-HISTORY_LIMIT), future: [] })
+  },
+
+  editDynamics: (id, update, live = false) => {
+    const state = get()
+    if (!state.unverifiedModules) return
+    if (!state.document || state.viewingSnapshot || state.ui.compare === "A") return
+    const base = state.pending ?? state.document
+    const next = produce(base, (draft) => {
+      const entry = draft.configs[id]
+      if (entry?.kind === "dynamic_eq" || entry?.kind === "mdrc") update(entry.value)
+    })
+    const entry = next.configs[id]
+    if (!entry || (entry.kind !== "mdrc" && entry.kind !== "dynamic_eq") || !validDynamics(entry.kind, entry.value)) return
+    if (live) set({ document: next, pending: base })
+    else if (next !== base) set({ document: next, pending: null, past: [...state.past, base].slice(-HISTORY_LIMIT), future: [] })
+  },
+
   commitEdit: () => {
     const state = get()
     if (!state.pending) return
@@ -458,7 +520,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
         Object.values(node.config).filter((cid): cid is string => typeof cid === "string" && cid.length > 0)
       ),
     ]
-    if (cids.length === 0) return
+    if (cids.length === 0 || cids.some(cid => !enabledModules(doc, state.unverifiedModules).configs[cid])) return
     // All-or-nothing precheck: never partially restore a node when any referenced config
     // is missing or incompatible with the session baseline.
     for (const cid of cids) {
@@ -500,7 +562,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     const baseline = state.baseline
     if (!doc || !baseline || state.viewingSnapshot || state.pending || state.ui.compare === "A") return
     const next = produce(doc, (draft) => {
-      for (const [cid, baseEntry] of Object.entries(baseline.configs)) {
+      for (const [cid, baseEntry] of Object.entries(enabledModules(baseline, state.unverifiedModules).configs)) {
         const target = draft.configs[cid]
         if (!target || target.kind !== baseEntry.kind) continue
         target.value = JSON.parse(JSON.stringify(baseEntry.value)) as typeof target.value
@@ -765,6 +827,21 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     }
   },
 
+  setUnverifiedModules: (enabled) => {
+    const state = get()
+    if (state.unverifiedModules === enabled) return
+    state.commitEdit()
+    set({
+      unverifiedModules: enabled,
+      lastPreview: state.lastPreview ? { ...state.lastPreview, stale: true, staleReason: null } : null,
+    })
+    try {
+      if (typeof window !== "undefined") window.localStorage.setItem(UNVERIFIED_KEY, String(enabled))
+    } catch {
+      // The preference still applies to this session.
+    }
+  },
+
   setShowEqBandLabel: (show) => {
     set({ showEqBandLabel: show })
     try {
@@ -806,6 +883,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   },
 
   setViewingSnapshot: (v) => {
+    if (v) v = { ...v, document: withModuleDefaults(v.document) }
     set((state) => {
       let selectedNodeId = state.ui.selectedNodeId
       if (v) {
@@ -836,7 +914,6 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       document.topology.nodes.some((n) => n.id === prev.ui.selectedNodeId)
     set({
       ...base,
-      saved: document,
       snapshots: prev.snapshots,
       viewingSnapshot: null,
       // Keep previous workspace reachable via a single Ctrl+Z.
@@ -885,11 +962,13 @@ export function selectCanRedo(state: StudioState) {
 }
 
 export function selectDisplayedDocument(state: StudioState): StudioDocument | null {
-  return state.viewingSnapshot ? state.viewingSnapshot.document : state.document
+  const doc = state.viewingSnapshot?.document ?? state.document
+  return doc && enabledModules(doc, state.unverifiedModules)
 }
 
 export function selectDisplayedBaseline(state: StudioState): StudioDocument | null {
-  return state.viewingSnapshot?.document ?? state.baseline
+  const doc = state.viewingSnapshot?.document ?? state.baseline
+  return doc && enabledModules(doc, state.unverifiedModules)
 }
 
 export function selectMergedPositions(state: StudioState): Record<string, Point> {

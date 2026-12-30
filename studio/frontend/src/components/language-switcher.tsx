@@ -28,6 +28,8 @@ export function SettingsMenu({ labelText }: { labelText: string }) {
   const { locale, setLocale, t } = useI18n()
   const autoUsbRefresh = useStudioStore((state) => state.autoUsbRefresh)
   const setAutoUsbRefresh = useStudioStore((state) => state.setAutoUsbRefresh)
+  const unverifiedModules = useStudioStore(state => state.unverifiedModules)
+  const setUnverifiedModules = useStudioStore(state => state.setUnverifiedModules)
   const showEqBandLabel = useStudioStore((state) => state.showEqBandLabel)
   const setShowEqBandLabel = useStudioStore((state) => state.setShowEqBandLabel)
   const openUserGuide = useStudioStore((state) => state.openUserGuide)
@@ -88,6 +90,9 @@ export function SettingsMenu({ labelText }: { labelText: string }) {
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem checked={showEqBandLabel} onCheckedChange={setShowEqBandLabel}>
           {t("settings.eqBandLabel")}
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem checked={unverifiedModules} onCheckedChange={setUnverifiedModules}>
+          {t("settings.unverifiedModules")}
         </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void exportLogs()}>

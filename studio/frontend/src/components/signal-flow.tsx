@@ -147,8 +147,8 @@ function buildNodes(
         changeRows > 0
           ? t("signal.modifiedCount", { count: changeRows, gain: formatSigned(view.config.global_gain, 1) })
           : t("signal.globalGain", { gain: formatSigned(view.config.global_gain, 1) })
-    } else if (view.kind === "vbass" && view.config) {
-      const stateText = view.config.is_bypass ? t("vbass.off") : t("vbass.on")
+    } else if (view.config) {
+      const stateText = view.kind === "volume" ? t("media.table") : view.config.is_bypass ? t("vbass.off") : t("vbass.on")
       subtitle = changeRows > 0 ? t("signal.modifiedWithState", { count: changeRows, state: stateText }) : stateText
     }
     const fullTitle = [

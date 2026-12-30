@@ -1,3 +1,5 @@
+import { MediaEditor } from "./media-editor"
+import { isMediaKind } from "@/lib/media-effects"
 import { useMemo } from "react"
 import {
   Link2Icon,
@@ -7,6 +9,8 @@ import {
 import { Popover } from "radix-ui"
 
 import { BandInspector, BandSelector } from "@/components/band-inspector"
+import { isReferenceValue } from "@/lib/module-access"
+import { DynamicsEditor } from "./dynamics-editor"
 import { VBassEditor } from "@/components/vbass-editor"
 import { EqGraph } from "@/components/eq-graph"
 import { Badge } from "@/components/ui/badge"
@@ -51,6 +55,14 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
   const resetNodeToInitial = useStudioStore((state) => state.resetNodeToInitial)
   const selectNode = useStudioStore((state) => state.selectNode)
 
+  const disabledBySetting = useStudioStore(state => {
+    if (state.unverifiedModules) return false
+    const source = state.viewingSnapshot?.document ?? state.document
+    const id = source?.topology.nodes.find(n => n.id === ui.selectedNodeId)?.config[ui.mode]
+    const kind = id && source?.configs[id]?.kind
+    return !!kind && kind !== "eq" && kind !== "vbass"
+  })
+
   const activeNode = useMemo(() => {
     if (!doc) return null
     return (
@@ -87,7 +99,7 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
   const shared = isSharedNode(activeNode, doc.modes)
   const nodeDiffs = diffs.filter((diff) => diff.nodeId === activeNode.id)
   const changeRows = nodeDiffs.reduce((sum, diff) => sum + diff.rows.length, 0)
-  const hasBaseline = view.kind === "vbass" ? Boolean(baselineVBass) : Boolean(baselineEq)
+  const hasBaseline = baselineView.kind === view.kind
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
@@ -103,7 +115,7 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
             )}
           >
             {editable ? (
-              <span className="font-mono text-[9px] font-semibold">{view.kind === "vbass" ? "VB" : "EQ"}</span>
+              <span className="font-mono text-[9px] font-semibold">{isMediaKind(view.kind) ? view.kind.slice(0, 3).toUpperCase() : view.kind === "mdrc" ? "DRC" : view.kind === "dynamic_eq" ? "DEQ" : view.kind === "vbass" ? "VB" : "EQ"}</span>
             ) : (
               <LockIcon className="size-3.5" />
             )}
@@ -123,6 +135,9 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
               {t("eq.sharedBadge")}
             </Badge>
           ) : null}
+          {view.configId && isReferenceValue((readOnly && baseline) || doc, view.configId) && (
+            <Badge variant="outline">{t("eq.referenceDefault")}</Badge>
+          )}
           {readOnly && !isViewingHistory ? <Badge variant="outline">{t("eq.baselineBadge")}</Badge> : null}
         </div>
 
@@ -176,7 +191,14 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
 
       {/* Editor body */}
       <HistoryViewGuard>
-      {view.kind === "vbass" ? (
+      {view.kind === "gain" || view.kind === "harmonic" || view.kind === "stereo" || view.kind === "volume" ? (
+        <MediaEditor key={view.kind} kind={view.kind} id={view.configId} readOnly={readOnly}
+          value={readOnly && !isViewingHistory && baselineView.kind === view.kind ? baselineView.config : view.config} />
+      ) : view.kind === "dynamic_eq" || view.kind === "mdrc" ? (
+        <DynamicsEditor key={view.kind} id={view.configId} readOnly={readOnly}
+          value={readOnly && !isViewingHistory && (baselineView.kind === "dynamic_eq" || baselineView.kind === "mdrc")
+            ? baselineView.config : view.config} />
+      ) : view.kind === "vbass" ? (
         vbassValue && vbassConfigId ? (
           <VBassEditor configId={vbassConfigId} label={label} readOnly={readOnly} value={vbassValue} />
         ) : (
@@ -225,7 +247,7 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
                 <LockIcon />
               </EmptyMedia>
               <EmptyTitle>{label}</EmptyTitle>
-              <EmptyDescription>{t("eq.noEditableConfig")}</EmptyDescription>
+              <EmptyDescription>{t(disabledBySetting ? "settings.unverifiedHint" : "eq.noEditableConfig")}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="max-w-lg gap-3">
               <div className="flex w-full flex-col gap-1.5 text-left">

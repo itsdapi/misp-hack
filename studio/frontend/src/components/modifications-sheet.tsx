@@ -31,6 +31,13 @@ import { useStudioStore } from "@/store/studio"
 type TFunction = ReturnType<typeof useI18n>["t"]
 
 function fieldLabel(t: TFunction, field: ChangeField, bandIndex: number | null) {
+  if (field.startsWith("dyn.")) {
+    const parts = field.split(".")
+    if (parts[1].startsWith("level_")) return t("media.level", { n: parts[1].slice(6) })
+    const label = t(`dyn.${parts.at(-1)}` as import("@/i18n").MessageKey)
+    return [bandIndex === null ? "" : t("dyn.band", { n: bandIndex + 1 }),
+      parts[1] === "thresholds" ? t("dyn.point", { n: Number(parts[2]) + 1 }) : "", label].filter(Boolean).join(" · ")
+  }
   if (field === "is_bypass") return t("field.is_bypass")
   if (field === "keep_low_freq") return t("field.keep_low_freq")
   if (field === "ratio") return t("field.ratio")
@@ -52,8 +59,8 @@ function fieldLabel(t: TFunction, field: ChangeField, bandIndex: number | null) 
 
 function formatValue(t: TFunction, field: ChangeField, value: number | null) {
   if (value === null) return "—"
-  if (field === "is_bypass") return value ? t("mods.valueOff") : t("mods.valueOn")
-  if (field === "keep_low_freq") return value ? t("mods.valueOn") : t("mods.valueOff")
+  if (field === "is_bypass" || field === "dyn.is_bypass" || field === "dyn.bypass") return value ? t("mods.valueOff") : t("mods.valueOn")
+  if (field === "dyn.reverse_phase" || field === "keep_low_freq") return value ? t("mods.valueOn") : t("mods.valueOff")
   if (field === "ratio") return `${value}%`
   if (field === "boost") return `${value > 0 ? "+" : ""}${value} dB`
   if (field === "fc") return `${value} Hz`

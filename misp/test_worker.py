@@ -1,4 +1,5 @@
 import json
+import struct
 import os
 import subprocess
 import sys
@@ -11,6 +12,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from misp import codecs
+from misp.tuning import apply_tuning
+from tools.stream_tool import StreamFile
 from misp import worker
 from misp.worker import dispatch, load_stream, read_project, save_stream, validate, write_project
 from tools import cfg_tool_probe
@@ -24,6 +27,35 @@ def proto_nodes(document):
 
 
 class WorkerTests(unittest.TestCase):
+    def test_shared_media_blocks(self):
+        from misp.config_capabilities import iter_document_configs
+        doc = load_stream(SAMPLE)
+        nodes = proto_nodes(doc)
+        stream = StreamFile(SAMPLE.read_bytes())
+        for name, field, offset, new, invalid in (
+            ("Gain3Media", "reverse_phase", 4, 1, 2),
+            ("Gain4Media", "gain_db", 8, -12.3, -91),
+            ("StereoWide88E51", "intensity", 8, 80, 101),
+            ("HarmonicMedia", "wet_highpass_freq", 4, 155, 20000),
+            ("Vol_BtmMusic", "level_2", 20, -41.2, -30),
+        ):
+            ref = nodes[name]["config"]
+            self.assertEqual(ref["standard"], ref["bass"])
+            entry = doc["configs"][ref["standard"]]
+            kind, base = entry["kind"], entry["value"]
+            raw = stream.block(stream.find_form(name, 0))
+            target = dict(base, **{field: new})
+            patched = codecs.patch_block(kind, raw, base, target)
+            self.assertEqual(raw[:offset] + raw[offset+4:], patched[:offset] + patched[offset+4:])
+            self.assertTrue(codecs.values_match(kind, codecs.decode_value(kind, patched), target))
+            with self.assertRaises(ValueError):
+                codecs.patch_block(kind, raw, base, dict(base, **{field: invalid}))
+            entry["value"] = target
+            records = iter_document_configs(doc, "standard")["records"]
+            frame, = [r["payload"] for r in records if r["nodeName"] == name]
+            self.assertEqual(frame[6:8], bytes(2))
+            self.assertEqual(frame[24:], patched)
+
     def test_media_eq_and_vbass_editable_with_alias_derived_sharing(self):
         document = load_stream(str(SAMPLE))
         self.assertEqual(document["version"], 2)
@@ -32,8 +64,10 @@ class WorkerTests(unittest.TestCase):
 
         editable_names = {name for name, node in nodes.items() if node["config"]}
         self.assertEqual(editable_names, {
+            "Gain3Media", "Gain4Media", "HarmonicMedia", "StereoWide88E51", "Vol_BtmMusic",
             "Eq0Media", "EQ74Media", "EQ75Media", "EQ76Media",
             "EQ80Media", "EQ77Media", "VBassMedia",
+            "DynamicMedia", "DynamicEQMedia", "MDRC1Media", "MDRC2Media",
         })
         # Split physical blocks vs shared physical blocks derived from offsets.
         self.assertNotEqual(nodes["EQ75Media"]["config"]["standard"], nodes["EQ75Media"]["config"]["bass"])
@@ -45,15 +79,97 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(nodes["VBassMedia"]["config"]["standard"], nodes["VBassMedia"]["config"]["bass"])
 
         # Other kinds and non-Media EQs stay read-only.
-        self.assertEqual(nodes["Gain3Media"]["config"], {})
-        self.assertEqual(nodes["DynamicEQMedia"]["config"], {})
+        for name in ("Gain3Media", "Gain4Media", "HarmonicMedia", "StereoWide88E51", "Vol_BtmMusic",
+                     "DynamicEQMedia", "MDRC1Media", "MDRC2Media"):
+            self.assertEqual(nodes[name]["config"]["standard"], nodes[name]["config"]["bass"])
+        self.assertNotEqual(nodes["DynamicMedia"]["config"]["standard"], nodes["DynamicMedia"]["config"]["bass"])
         self.assertEqual(nodes["EQ70"]["config"], {})
 
-        self.assertEqual(len(document["configs"]), 10)
+        self.assertEqual(len(document["configs"]), 20)
         vbass_cid = nodes["VBassMedia"]["config"]["standard"]
         self.assertEqual(document["configs"][vbass_cid]["kind"], "vbass")
         self.assertIn("value", document["configs"][vbass_cid])
         self.assertTrue(validate(document)["valid"])
+
+    def test_dynamics_patch_preserves_unedited_bytes_and_modes(self):
+        raw = SAMPLE.read_bytes()
+        sf = StreamFile(raw)
+        doc = load_stream(SAMPLE)
+        nodes = proto_nodes(doc)
+
+        def value(name, mode="standard"):
+            return doc["configs"][nodes[name]["config"][mode]]["value"]
+
+        for name in ("DynamicMedia", "DynamicEQMedia"):
+            for i, mode in enumerate(("standard", "bass")):
+                self.assertEqual(codecs.dynamic_live_block(value(name, mode)), sf.block(sf.find_form(name, i)))
+
+        for name in ("MDRC1Media", "MDRC2Media"):
+            block = sf.block(sf.find_form(name, 0))
+            parts = dict(codecs.mdrc_live_parts(value(name)))
+            self.assertEqual(list(parts), [1, 2, 4, 5])
+            self.assertEqual(parts[1], block[:20])
+            for selector in (2, 4, 5):
+                start = 20 + 92 * (selector - 2)
+                self.assertEqual(parts[selector], block[start:start + 92])
+            three = dict(codecs.mdrc_live_parts({**value(name), "way_num": 3}))
+            self.assertEqual(three[3], block[112:204])
+
+        value("DynamicMedia", "bass")["bands"][0]["gain_db"] = -3.25
+        value("DynamicEQMedia")["bands"][1]["type"] = 4
+        value("MDRC1Media")["bands"][2]["thresholds"][1]["out"] = 99.125
+        value("MDRC2Media")["is_bypass"] = 0
+        result, _, stats = apply_tuning(raw, doc)
+        self.assertEqual(stats["changedConfigCount"], 4)
+        expected = bytearray(raw)
+        struct.pack_into("<f", expected, sf.block_off(sf.find_form("DynamicMedia", 1)) + 20, -3.25)
+        expected[sf.block_off(sf.find_form("DynamicEQMedia", 0)) + 8 + 52 + 28] = 4
+        struct.pack_into("<f", expected, sf.block_off(sf.find_form("MDRC1Media", 0)) + 24 + 2 * 92 + 76, 99.125)
+        expected[sf.block_off(sf.find_form("MDRC2Media", 0))] = 0
+        self.assertEqual(result, expected)
+        curve = value("MDRC1Media")["bands"][0]["thresholds"]
+        curve[1]["in"] = curve[0]["in"]
+        with self.assertRaisesRegex(ValueError, "increase"):
+            validate(doc)
+        del curve[1]
+        with self.assertRaisesRegex(ValueError, "point count"):
+            apply_tuning(raw, doc)
+
+    def test_studio_module_catalog_matches_current_profile(self):
+        reference = json.loads((ROOT / "studio/frontend/src/lib/demo-stock.json").read_bytes())
+        current = load_stream(SAMPLE)
+        self.assertEqual(reference["device"], current["device"])
+        self.assertEqual(reference["configs"], current["configs"])
+        self.assertEqual(reference["topology"], current["topology"])
+
+    def test_sparse_project_changes_only_selected_mode(self):
+        doc = load_stream(SAMPLE)
+        nodes = proto_nodes(doc)
+        for name in ("DynamicEQMedia", "MDRC1Media", "MDRC2Media"):
+            node = nodes[name]
+            for cid in set(node["config"].values()):
+                del doc["configs"][cid]
+            node["config"] = {}
+        low = nodes["DynamicMedia"]["config"]
+        del doc["configs"][low.pop("bass")]
+        doc["configs"][low["standard"]]["value"]["bands"][0]["fc"] = 123
+        raw = SAMPLE.read_bytes()
+        result, _, stats = apply_tuning(raw, doc)
+        expected = bytearray(raw)
+        sf = StreamFile(raw)
+        struct.pack_into("<i", expected, sf.block_off(sf.find_form("DynamicMedia", 0)) + 12, 123)
+        self.assertEqual(result, expected)
+        self.assertEqual(stats["changedConfigCount"], 1)
+
+    def test_legacy_project_keeps_original_dynamics(self):
+        doc = load_stream(SAMPLE)
+        for node in doc["topology"]["nodes"]:
+            if node["uuid"] in (0x4731, 0x74cb):
+                for cid in set(node["config"].values()):
+                    del doc["configs"][cid]
+                node["config"] = {}
+        raw = SAMPLE.read_bytes()
+        self.assertEqual(apply_tuning(raw, doc)[0], raw)
 
     def test_topology_preserves_unnamed_nodes_ports_and_pipelines(self):
         document = load_stream(str(SAMPLE))

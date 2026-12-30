@@ -1,3 +1,4 @@
+import { enabledModules, projectModules } from "@/lib/module-access"
 import { useMemo } from "react"
 import { toast } from "sonner"
 
@@ -319,7 +320,7 @@ export function useHardwareActions() {
       })
       useStudioStore.getState().setTask({ key: "hw.task.preparingFlash" })
       const prepared = await backend.request<HardwareJobDescriptor>("sound_flash_prepare", {
-        document: selection.document,
+        document: enabledModules(projectModules(selection.document), store.unverifiedModules),
       })
       if (!prepared.ok || !prepared.data) {
         failTask(classifyError(prepared.error ?? t("hw.error.prepareFlash")), t("hw.error.cannotFlash"))

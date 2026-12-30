@@ -1,7 +1,8 @@
 import * as React from "react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { cn, clamp } from "@/lib/utils"
+import { useStudioStore } from "@/store/studio"
 import { useI18n } from "@/i18n"
 
 const START_DEG = -135
@@ -9,6 +10,36 @@ const END_DEG = 135
 const SWEEP_DEG = END_DEG - START_DEG
 // Vertical mouse travel (px) needed to sweep the full range at normal speed.
 const DRAG_RANGE_PX = 340
+
+// Only interpolate the dial. Numeric readouts and DSP values stay authoritative.
+function useDialAngle(target: number, dragging: boolean) {
+  const liveEdit = useStudioStore(state => state.pending !== null)
+  const [angle, setAngle] = useState(target)
+  const current = useRef(target)
+
+  useLayoutEffect(() => {
+    const start = current.current
+    if (start === target) return
+    if (dragging || liveEdit || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      current.current = target
+      setAngle(target)
+      return
+    }
+
+    const started = performance.now()
+    let frame: number
+    const tick = (now: number) => {
+      const progress = clamp((now - started) / 180, 0, 1)
+      current.current = target + (start - target) * (1 - progress) ** 3
+      setAngle(current.current)
+      if (progress < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [target, dragging, liveEdit])
+
+  return angle
+}
 
 function polar(cx: number, cy: number, radius: number, deg: number) {
   const rad = (deg * Math.PI) / 180
@@ -49,6 +80,7 @@ export interface KnobProps {
   defaultValue: number
   disabled?: boolean
   modified?: boolean
+  compact?: boolean
   size?: number
   onBegin: () => void
   onLive: (value: number) => void
@@ -70,6 +102,7 @@ export function Knob({
   defaultValue,
   disabled = false,
   modified = false,
+  compact = false,
   size = 58,
   onBegin,
   onLive,
@@ -92,6 +125,8 @@ export function Knob({
 
   const safeValue = Number.isFinite(value) ? value : defaultValue
   const norm = useMemo(() => {
+    // Time constants include zero. Offset the logarithm by one millisecond.
+    if (log && min === 0) return Math.log1p(clamp(safeValue, 0, max)) / Math.log1p(max)
     if (log && min > 0 && max > min) {
       return clamp(Math.log(clamp(safeValue, min, max) / min) / Math.log(max / min), 0, 1)
     }
@@ -100,11 +135,12 @@ export function Knob({
 
   const fromNorm = (n: number) => {
     const clamped = clamp(n, 0, 1)
+    if (log && min === 0) return snapToStep(Math.expm1(clamped * Math.log1p(max)), min, max, step)
     if (log && min > 0) return snapToStep(min * Math.pow(max / min, clamped), min, max, step)
     return snapToStep(min + clamped * (max - min), min, max, step)
   }
 
-  const angle = START_DEG + norm * SWEEP_DEG
+  const angle = useDialAngle(START_DEG + norm * SWEEP_DEG, dragging)
 
   useEffect(() => {
     if (!editing) return
@@ -208,6 +244,10 @@ export function Knob({
     }
     if (next === null) return
     event.preventDefault()
+    if (log && min === 0 && next === safeValue && event.key.startsWith("Arrow")) {
+      const direction = event.key === "ArrowUp" || event.key === "ArrowRight" ? 1 : -1
+      next = snapToStep(safeValue + direction * step, min, max, step)
+    }
     if (Math.abs(next - safeValue) < 1e-12) return
     onBegin()
     onLive(next)
@@ -219,7 +259,7 @@ export function Knob({
   const accent = label === t("eq.global") ? "#f1c55a" : "#c77be0"
 
   return (
-    <div className={cn("flex h-full w-[92px] min-w-[92px] flex-none flex-col items-center justify-center gap-0.5", disabled && "opacity-50")}>
+    <div className={cn("flex h-full flex-none flex-col items-center justify-center gap-0.5", compact ? "w-[76px]" : "w-[92px] min-w-[92px]", disabled && "opacity-50")}>
       <div
         role="slider"
         data-knob-dragging={dragging || undefined}

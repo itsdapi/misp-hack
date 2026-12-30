@@ -28,6 +28,9 @@ export interface VBassConfig {
 
 /** A configuration entry in Document.configs; kind selects value schema/editor. */
 export type ConfigEntry =
+  | { kind: "dynamic_eq"; value: import("./dynamics").DynamicEQ }
+  | { kind: import("./media-effects").MediaKind; value: import("./media-effects").MediaValue }
+  | { kind: "mdrc"; value: import("./dynamics").MDRC }
   | { kind: "eq"; value: EqConfig }
   | { kind: "vbass"; value: VBassConfig }
 
