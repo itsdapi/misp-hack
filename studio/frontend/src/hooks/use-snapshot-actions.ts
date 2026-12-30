@@ -6,6 +6,7 @@ import { toastError } from "@/lib/toast-error"
 import { t } from "@/i18n"
 import { getBackend } from "@/lib/backend"
 import { projectModules } from "@/lib/module-access"
+import { recentHistoryStore } from "@/lib/recent-history"
 import {
   formatSnapshotTime,
   MAX_SNAPSHOT_NAME_LENGTH,
@@ -49,6 +50,7 @@ export function useSnapshotActions() {
       try {
         const loaded = await loadValidatedSnapshot(snapshotId)
         useStudioStore.getState().setViewingSnapshot(loaded)
+        recentHistoryStore.recordSnapshot(loaded.meta, "view")
         return true
       } catch (error) {
         toastError(t("snap.actionFailed"), { description: messageOf(error), duration: 8000 })
@@ -69,6 +71,7 @@ export function useSnapshotActions() {
         const hadWorkspace = useStudioStore.getState().document !== null
         const loaded = await loadValidatedSnapshot(snapshotId)
         useStudioStore.getState().replaceWorkspaceWithLoaded(loaded.document)
+        recentHistoryStore.recordSnapshot(loaded.meta, "open")
         if (hadWorkspace) {
           toast.success(t("snap.replacedToast"), { description: t("snap.replacedDesc") })
         } else {
@@ -105,6 +108,7 @@ export function useSnapshotActions() {
         toastError(t("snap.actionFailed"), { description: res.error || t("snap.actionFailed"), duration: 8000 })
         return false
       }
+      recentHistoryStore.recordSnapshot(res.data, "create")
       await refreshSnapshots()
       toast.success(t("snap.createdToast"), {
         description: t("snap.createdDesc", {
@@ -119,6 +123,7 @@ export function useSnapshotActions() {
       if (res.ok && res.data) {
         const current = useStudioStore.getState().snapshots
         useStudioStore.getState().setSnapshots(current.map((s) => (s.id === snapshotId ? { ...s, note: res.data!.note } : s)))
+        recentHistoryStore.recordSnapshot(res.data, "rename")
       } else if (!res.ok) {
         toastError(t("snap.actionFailed"), { description: res.error, duration: 8000 })
       }
@@ -133,6 +138,7 @@ export function useSnapshotActions() {
       if (useStudioStore.getState().viewingSnapshot?.meta.id === snapshotId) {
         useStudioStore.getState().clearViewingSnapshot()
       }
+      recentHistoryStore.removeSnapshots([snapshotId])
       await refreshSnapshots()
       return true
     }
@@ -148,6 +154,7 @@ export function useSnapshotActions() {
       }
       const deleted = res.data.deleted ?? []
       const skipped = res.data.skipped ?? []
+      recentHistoryStore.removeSnapshots(deleted)
       const store = useStudioStore.getState()
       if (store.viewingSnapshot && deleted.includes(store.viewingSnapshot.meta.id)) store.clearViewingSnapshot()
       await refreshSnapshots()

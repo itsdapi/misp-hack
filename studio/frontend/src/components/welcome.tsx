@@ -1,114 +1,73 @@
-import { useState, type ComponentType } from "react"
+import { useEffect, useState, useSyncExternalStore, type ComponentType } from "react"
 import {
+  ArchiveIcon,
   ArrowRightIcon,
+  BookmarkIcon,
   FileJsonIcon,
   FileUpIcon,
   HistoryIcon,
   SparklesIcon,
   UsbIcon,
+  XIcon,
+  ZapIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
 import { SnapshotStartDialog } from "@/components/snapshot-start-dialog"
-import { useProjectActions } from "@/hooks/use-project-actions"
-import { useStudioTasks } from "@/hooks/use-studio-tasks"
 import { LoadingIcon } from "@/components/ui/button"
-import { useI18n } from "@/i18n"
+import { Badge } from "@/components/ui/badge"
+import { useProjectActions } from "@/hooks/use-project-actions"
+import { useSnapshotActions } from "@/hooks/use-snapshot-actions"
+import { useStudioTasks } from "@/hooks/use-studio-tasks"
+import { useI18n, type MessageKey } from "@/i18n"
 import { getBackend } from "@/lib/backend"
+import {
+  baseNameOfPath,
+  directoryOfPath,
+  getRecentItemsSnapshot,
+  recentHistoryStore,
+  recentItemKey,
+  subscribeRecentItems,
+  type RecentItem,
+} from "@/lib/recent-history"
+import {
+  formatSnapshotTime,
+  snapshotKindBadge,
+  snapshotPrimaryLabel,
+  type SnapshotKind,
+  type SnapshotSummary,
+} from "@/lib/snapshots"
 import { cn } from "@/lib/utils"
 import { useStudioStore } from "@/store/studio"
 
-const CURVE_PATH =
-  "M 14 80 C 40 79 54 66 80 64 S 116 78 142 70 S 180 34 204 40 S 238 76 260 62 S 296 34 326 44"
-const BASE_PATH =
-  "M 14 74 C 52 72 84 68 118 68 S 176 58 210 56 S 270 50 326 48"
+/** Number of recent rows shown on Home; older entries remain in local storage. */
+const RECENT_DISPLAY_LIMIT = 6
 
-function HeroVisual() {
-  const verticals = [30, 80, 118, 152, 182, 210, 236, 260, 284, 306]
-  const horizontals = [25, 47, 69, 91, 113]
-  return (
-    <div
-      className="relative hidden h-[164px] w-[340px] shrink-0 overflow-hidden border border-border bg-card/70 lg:block"
-      aria-hidden="true"
-    >
-      <div className="flex h-8 items-center justify-between border-b border-border/70 px-3">
-        <div className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-primary" />
-          <span className="text-[10px] font-medium tracking-wide text-foreground/85">
-            EQ · 44.1 kHz
-          </span>
-        </div>
-        <span className="font-mono text-[9px] text-muted-foreground">±24 dB · LOG</span>
-      </div>
-      <svg viewBox="0 0 340 128" className="absolute bottom-0 left-0 h-[142px] w-full">
-        <defs>
-          <linearGradient id="welcome-curve-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.02" />
-          </linearGradient>
-          <linearGradient id="welcome-curve-stroke" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--chart-2)" />
-            <stop offset="100%" stopColor="var(--primary)" />
-          </linearGradient>
-        </defs>
-        {verticals.map((x) => (
-          <line key={`v-${x}`} x1={x} y1="0" x2={x} y2="128" stroke="var(--border)" strokeOpacity="0.55" />
-        ))}
-        {horizontals.map((y) => (
-          <line key={`h-${y}`} x1="0" y1={y} x2="340" y2={y} stroke="var(--border)" strokeOpacity="0.5" />
-        ))}
-        <line x1="0" y1="69" x2="340" y2="69" stroke="var(--muted-foreground)" strokeOpacity="0.45" strokeDasharray="3 4" />
-        <path d={`${BASE_PATH} L 326 90 L 14 90 Z`} fill="url(#welcome-curve-fill)" />
-        <path d={CURVE_PATH} fill="none" stroke="url(#welcome-curve-stroke)" strokeWidth="2.4" strokeLinecap="round" />
-        <path d={BASE_PATH} fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.6" strokeWidth="1.2" strokeDasharray="4 4" />
-        {[
-          [80, 64],
-          [142, 70],
-          [204, 40],
-          [260, 62],
-          [300, 43],
-        ].map(([x, y], index) => (
-          <g key={index}>
-            {index === 2 ? (
-              <circle cx={x} cy={y} r="10.5" fill="none" stroke="var(--primary)" strokeOpacity="0.35" />
-            ) : null}
-            <circle
-              cx={x}
-              cy={y}
-              r={index === 2 ? 6 : 4.2}
-              fill={index === 2 ? "var(--primary)" : "var(--background)"}
-              stroke="var(--primary)"
-              strokeWidth={index === 2 ? 0 : 1.8}
-            />
-            {index === 2 ? (
-              <text x={x} y={y + 3} textAnchor="middle" fontSize="8" fontWeight="800" fill="var(--primary-foreground)">
-                3
-              </text>
-            ) : null}
-          </g>
-        ))}
-        <text x="14" y="122" fontSize="8.5" fill="var(--muted-foreground)">20</text>
-        <text x="142" y="122" fontSize="8.5" textAnchor="middle" fill="var(--muted-foreground)">1k</text>
-        <text x="326" y="122" fontSize="8.5" textAnchor="end" fill="var(--muted-foreground)">20k Hz</text>
-      </svg>
-      <div className="absolute top-10 right-3 rounded-md border border-primary/30 bg-background/80 px-2 py-1 text-[9.5px] font-medium text-primary backdrop-blur-sm">
-        B3 · +3.2 dB
-      </div>
-    </div>
-  )
+async function syncSnapshotLibraryForHome() {
+  const backend = getBackend()
+  if (backend.runtime !== "tauri") return
+  try {
+    const response = await backend.request<SnapshotSummary[]>("list_snapshots", {})
+    if (!response.ok || !Array.isArray(response.data)) return
+    useStudioStore.getState().setSnapshots(response.data)
+    // Only prune after a confirmed list response, so a worker error never wipes history.
+    recentHistoryStore.reconcileSnapshots(response.data)
+  } catch {
+    // Keep cached history metadata available when the local worker is unreachable.
+  }
 }
 
-interface EntryCardProps {
+interface EntryRowProps {
   icon: ComponentType<{ className?: string }>
   title: string
+  description: string
   recommended?: boolean
   loading?: boolean
   disabled?: boolean
   onClick: () => void
 }
 
-function EntryCard({ icon: Icon, title, recommended, loading, disabled, onClick }: EntryCardProps) {
-  const { t } = useI18n()
+function EntryRow({ icon: Icon, title, description, recommended, loading, disabled, onClick }: EntryRowProps) {
   return (
     <button
       type="button"
@@ -116,48 +75,185 @@ function EntryCard({ icon: Icon, title, recommended, loading, disabled, onClick 
       aria-busy={loading}
       onClick={onClick}
       className={cn(
-        "group welcome-card flex min-h-[148px] w-full flex-col items-start gap-2.5 border bg-[#111313] p-4 text-left transition-colors outline-none",
-        "hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/60",
+        "group welcome-entry flex min-h-[50px] w-full items-center gap-3.5 border bg-[#111313] px-3.5 py-1.5 text-left transition-colors outline-none",
+        "hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-55",
         recommended
-          ? "border-primary/35 hover:border-primary/60"
-          : "border-border/80 hover:border-muted-foreground/40"
+          ? "border-primary/30 hover:border-primary/60"
+          : "border-border/80 hover:border-primary/35"
       )}
     >
-      <div className="flex w-full items-start justify-between">
-        <span
-          className={cn(
-            "flex size-9 items-center justify-center border",
-            recommended
-              ? "border-primary/30 bg-primary/12 text-primary"
-              : "border-border bg-secondary text-foreground/85 group-hover:text-primary"
-          )}
-        >
-          {loading ? <LoadingIcon className="size-4.5" /> : <Icon className="size-4.5" />}
-        </span>
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-[13px] font-semibold tracking-tight text-foreground">{title}</span>
-      </div>
       <span
         className={cn(
-          "mt-auto inline-flex items-center gap-1 text-[10.5px] font-medium",
-          recommended ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+          "flex size-7 shrink-0 items-center justify-center border transition-colors",
+          recommended
+            ? "border-primary/30 bg-primary/12 text-primary"
+            : "border-border bg-secondary/70 text-foreground/85 group-hover:border-primary/30 group-hover:text-primary"
         )}
       >
-        {t(loading ? "ui.loading" : "welcome.enter")}
-        {!loading && <ArrowRightIcon className="size-3 transition-transform group-hover:translate-x-0.5" />}
+        {loading ? <LoadingIcon className="size-4" /> : <Icon className="size-4" />}
+      </span>
+
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-[13px] leading-4 font-medium tracking-tight text-foreground">{title}</span>
+        <span className="welcome-entry-desc truncate text-[11px] leading-4 text-muted-foreground">
+          {description}
+        </span>
+      </span>
+
+      <span
+        className={cn(
+          "flex size-4 shrink-0 items-center justify-center",
+          recommended ? "text-primary" : "text-muted-foreground group-hover:text-primary"
+        )}
+      >
+        {!loading && <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" />}
       </span>
     </button>
+  )
+}
+
+function SnapshotKindIcon({ kind, className }: { kind: SnapshotKind; className?: string }) {
+  if (kind === "extract") return <ArchiveIcon className={className} />
+  if (kind === "flash") return <ZapIcon className={className} />
+  return <BookmarkIcon className={className} />
+}
+
+const ACTION_LABEL_KEYS: Record<RecentItem["lastAction"], MessageKey> = {
+  open: "welcome.actionOpen",
+  save: "welcome.actionSave",
+  create: "welcome.actionCreate",
+  rename: "welcome.actionRename",
+  view: "welcome.actionView",
+}
+
+interface RecentRowProps {
+  item: RecentItem
+  busy: boolean
+  disabled?: boolean
+  onOpen: () => void
+  onRemove: () => void
+}
+
+function RecentRow({ item, busy, disabled, onOpen, onRemove }: RecentRowProps) {
+  const { t } = useI18n()
+  const isJson = item.kind === "json"
+  const badgeLabels = {
+    workspaceLabel: "",
+    extractBadge: t("snap.extractBadge"),
+    flashBadge: t("snap.flashBadge"),
+    manualBadge: t("snap.manualBadge"),
+  }
+  const title = isJson
+    ? baseNameOfPath(item.path)
+    : snapshotPrimaryLabel(item.snapshotKind, item.createdAt, item.note, badgeLabels)
+  const subtitle = isJson
+    ? directoryOfPath(item.path) || item.path
+    : item.snapshotKind === "manual"
+      ? [item.model, item.note.trim() ? formatSnapshotTime(item.createdAt) : ""].filter(Boolean).join(" · ")
+      : [item.note.trim(), item.model].filter(Boolean).join(" · ") || formatSnapshotTime(item.createdAt)
+  const invalid = !isJson && !item.valid
+
+  return (
+    <div className="group flex items-center transition-colors hover:bg-accent/30 focus-within:bg-accent/25">
+      <button
+        type="button"
+        disabled={disabled || busy || invalid}
+        aria-busy={busy}
+        aria-label={t("welcome.openRecent", { name: title })}
+        title={isJson ? item.path : subtitle}
+        onClick={onOpen}
+        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 px-3 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span
+          className={cn(
+            "flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover:text-primary",
+            !isJson && item.snapshotKind === "manual" && "text-primary/90"
+          )}
+        >
+          {busy ? (
+            <LoadingIcon className="size-4" />
+          ) : isJson ? (
+            <FileJsonIcon className="size-4" />
+          ) : (
+            <SnapshotKindIcon kind={item.snapshotKind} className="size-4" />
+          )}
+        </span>
+
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-xs leading-4 font-medium text-foreground transition-colors group-hover:text-primary">
+              {title}
+            </span>
+            {isJson ? (
+              <Badge variant="outline" className="px-1.5 font-mono text-[9px]">
+                JSON
+              </Badge>
+            ) : null}
+            {!isJson && (
+              <>
+                <Badge variant="outline" className="px-1.5 text-[9px]">
+                  {snapshotKindBadge(item.snapshotKind, badgeLabels)}
+                </Badge>
+                {!item.valid && (
+                  <Badge variant="destructive" className="text-[9px]">
+                    {t("snap.invalidBadge")}
+                  </Badge>
+                )}
+              </>
+            )}
+          </span>
+          {subtitle ? (
+            <span className={cn("truncate text-[10px] leading-[14px] text-muted-foreground", isJson && "font-mono")}>
+              {subtitle}
+            </span>
+          ) : null}
+        </span>
+
+        <span className="flex shrink-0 flex-col items-end gap-0.5 pl-2">
+          <span className="font-mono text-[10px] tabular-nums text-foreground/80">
+            {formatSnapshotTime(item.lastOperatedAt)}
+          </span>
+          <span className="text-[10px] text-muted-foreground group-hover:text-primary">
+            {t(ACTION_LABEL_KEYS[item.lastAction])}
+          </span>
+        </span>
+
+        <ArrowRightIcon className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+      </button>
+
+      <button
+        type="button"
+        disabled={disabled || busy}
+        onClick={onRemove}
+        title={t("welcome.removeRecent", { name: title })}
+        aria-label={t("welcome.removeRecent", { name: title })}
+        className="mr-1.5 flex size-7 shrink-0 items-center justify-center bg-transparent text-muted-foreground/60 opacity-75 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/60 group-hover:opacity-100 disabled:opacity-30"
+      >
+        <XIcon className="size-3.5" />
+      </button>
+    </div>
   )
 }
 
 export function Welcome() {
   const { t } = useI18n()
   const actions = useProjectActions()
+  const snapshotActions = useSnapshotActions()
   const openHardwareDialog = useStudioStore((state) => state.openHardwareDialog)
   const importing = useStudioTasks((state) => Boolean(state.importFirmware))
   const opening = useStudioTasks((state) => Boolean(state.openProject))
+  const recentItems = useSyncExternalStore(
+    subscribeRecentItems,
+    getRecentItemsSnapshot,
+    getRecentItemsSnapshot
+  )
+  const visibleRecent = recentItems.slice(0, RECENT_DISPLAY_LIMIT)
   const [snapshotDialogOpen, setSnapshotDialogOpen] = useState(false)
+  const [recentBusyKey, setRecentBusyKey] = useState<string | null>(null)
+
+  useEffect(() => {
+    void syncSnapshotLibraryForHome()
+  }, [])
 
   const openSnapshotStart = () => {
     if (getBackend().runtime !== "tauri") {
@@ -167,63 +263,125 @@ export function Welcome() {
     setSnapshotDialogOpen(true)
   }
 
-  return (
-    <div className="welcome-surface studio-scroll relative min-h-0 flex-1 overflow-y-auto">
-      <div className="welcome-shell relative mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center gap-5 px-6 py-6 lg:px-8">
-        <div className="flex items-center justify-between gap-6 border-b border-border pb-5">
-          <div className="flex max-w-xl min-w-0 flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-medium tracking-[0.18em] text-muted-foreground uppercase">
-              <span className="inline-flex items-center gap-1.5 text-primary">
-                <span className="size-1.5 bg-primary" />
-                {t("welcome.localWorkbench")}
-              </span>
-              <span className="text-border">/</span>
-              <span>Xiaomi Sound Party · MDZ-39-DB</span>
-            </div>
-            <h1 className="welcome-hero-title text-3xl leading-[1.1] font-semibold tracking-tight text-foreground lg:text-[38px]">
-              MISP Studio
-              <span className="text-primary">.</span>
-            </h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">{t("welcome.subtitle")}</p>
-          </div>
-          <HeroVisual />
-        </div>
+  const openRecentItem = async (item: RecentItem) => {
+    const key = recentItemKey(item)
+    if (recentBusyKey) return
+    setRecentBusyKey(key)
+    try {
+      if (item.kind === "json") {
+        await actions.openProjectPath(item.path)
+      } else {
+        const ok = await snapshotActions.replaceWorkspaceFromSnapshot(item.snapshotId)
+        if (!ok) await syncSnapshotLibraryForHome()
+      }
+    } catch {
+      if (item.kind === "snapshot") await syncSnapshotLibraryForHome()
+    } finally {
+      setRecentBusyKey(null)
+    }
+  }
 
-        {/* Entry points */}
-        <div className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-5">
-          <EntryCard
+  const recentDisabled = Boolean(recentBusyKey) || importing || opening
+
+  return (
+    <div className="welcome-surface studio-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="welcome-shell m-auto flex w-full max-w-4xl flex-col gap-4 px-6 py-4 lg:px-8">
+        <header className="flex flex-col items-center gap-2 border-b border-border/90 pb-4 text-center">
+          <h1 className="welcome-hero-title text-[32px] leading-none font-semibold tracking-tight text-muted-foreground lg:text-[36px]">
+            MISP Studio<span className="text-primary">.</span>
+          </h1>
+          <p className="text-xs leading-5 text-muted-foreground sm:text-sm">{t("welcome.subtitle")}</p>
+        </header>
+
+        {/* Vertical slim entry bars */}
+        <section aria-label={t("welcome.subtitle")} className="flex flex-col gap-1.5">
+          <EntryRow
             icon={UsbIcon}
             title={t("welcome.extractFirmware")}
+            description={t("welcome.entryExtractDesc")}
+            disabled={importing || opening}
             onClick={() => openHardwareDialog("extract")}
           />
-          <EntryCard
+          <EntryRow
             icon={FileUpIcon}
             title={t("welcome.importFirmware")}
+            description={t("welcome.entryImportDesc")}
             loading={importing}
             disabled={opening}
             onClick={() => void actions.importFirmware()}
           />
-          <EntryCard
+          <EntryRow
             icon={FileJsonIcon}
             title={t("welcome.openStudioConfig")}
+            description={t("welcome.entryOpenJsonDesc")}
             loading={opening}
             disabled={importing}
             onClick={() => actions.openJsonPicker()}
           />
-          <EntryCard
+          <EntryRow
             icon={HistoryIcon}
             title={t("welcome.startFromSnapshot")}
+            description={t("welcome.entrySnapshotDesc")}
             disabled={importing || opening}
             onClick={openSnapshotStart}
           />
-          <EntryCard
+          <EntryRow
             icon={SparklesIcon}
             title={t("welcome.loadDemo")}
+            description={t("welcome.entryDemoDesc")}
             recommended
             onClick={() => actions.loadDemo()}
           />
-        </div>
+        </section>
 
+        {/* Recent JSON projects and snapshots, ordered by last operation */}
+        <section className="flex flex-col gap-2" aria-labelledby="welcome-recent-heading">
+          <div className="flex items-end justify-between gap-4 px-0.5">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2
+                id="welcome-recent-heading"
+                className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-foreground"
+              >
+                <HistoryIcon className="size-3.5 text-primary" />
+                {t("welcome.recentTitle")}
+              </h2>
+              <p className="text-[11px] text-muted-foreground">{t("welcome.recentSubtitle")}</p>
+            </div>
+            {recentItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => recentHistoryStore.clear()}
+                title={t("welcome.clearRecentHint")}
+                className="shrink-0 px-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+              >
+                {t("welcome.clearRecent")}
+              </button>
+            )}
+          </div>
+
+          {visibleRecent.length === 0 ? (
+            <div className="flex items-center gap-3 px-1 py-3.5 text-muted-foreground">
+              <HistoryIcon className="size-4 shrink-0 text-muted-foreground/60" />
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-xs font-medium text-foreground/85">{t("welcome.recentEmpty")}</span>
+                <span className="text-[11px] text-muted-foreground">{t("welcome.recentEmptyHint")}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-0.5">
+              {visibleRecent.map((item) => (
+                <RecentRow
+                  key={recentItemKey(item)}
+                  item={item}
+                  busy={recentBusyKey === recentItemKey(item)}
+                  disabled={recentDisabled}
+                  onOpen={() => void openRecentItem(item)}
+                  onRemove={() => recentHistoryStore.remove(recentItemKey(item))}
+                />
+              ))}
+            </div>
+          )}
+        </section>
       </div>
       <SnapshotStartDialog open={snapshotDialogOpen} onOpenChange={setSnapshotDialogOpen} />
     </div>

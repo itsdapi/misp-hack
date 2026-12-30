@@ -110,7 +110,6 @@ export const zh = {
   "baseline.demo": "示例初始基准",
 
   // Toolbar
-  "toolbar.startPage": "起始页 · 未打开工程",
   "toolbar.brandTitle": "MISP Studio · 返回起始页",
   "toolbar.fileMenu": "文件",
   "toolbar.settings": "设置",
@@ -167,14 +166,30 @@ export const zh = {
   "toolbar.flashTitle": "用当前音箱的固件构建并应用整套调音",
 
   // Welcome
-  "welcome.enter": "进入",
-  "welcome.localWorkbench": "本地 DSP 工作台",
   "welcome.subtitle": "Xiaomi Sound Party 音频配置编辑器",
   "welcome.extractFirmware": "从音箱提取固件",
   "welcome.importFirmware": "导入本地固件",
   "welcome.openStudioConfig": "打开 Studio 配置",
   "welcome.startFromSnapshot": "从快照启动",
   "welcome.loadDemo": "加载示例",
+  "welcome.entryExtractDesc": "连接音箱，读取并备份完整固件",
+  "welcome.entryImportDesc": "解析本地固件文件中的调音配置",
+  "welcome.entryOpenJsonDesc": "打开 .json 工程文件并继续编辑",
+  "welcome.entrySnapshotDesc": "浏览本地快照库，恢复任一保存版本",
+  "welcome.entryDemoDesc": "无需连接设备，体验完整调音界面",
+  "welcome.recentTitle": "最近打开",
+  "welcome.recentSubtitle": "JSON 与快照 · 按最后操作时间排序",
+  "welcome.recentEmpty": "暂无最近记录",
+  "welcome.recentEmptyHint": "打开或保存 JSON、创建或打开快照后，会显示在这里",
+  "welcome.clearRecent": "清除记录",
+  "welcome.clearRecentHint": "只清除此列表，不会删除 JSON 文件或快照",
+  "welcome.removeRecent": "移除「{name}」的历史记录",
+  "welcome.openRecent": "打开 {name}",
+  "welcome.actionOpen": "打开",
+  "welcome.actionSave": "保存",
+  "welcome.actionCreate": "创建",
+  "welcome.actionRename": "重命名",
+  "welcome.actionView": "查看",
 
   // Start from snapshot dialog
   "snapshotStart.title": "从快照启动",

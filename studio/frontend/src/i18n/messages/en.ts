@@ -112,7 +112,6 @@ export const en: Record<MessageKey, string> = {
   "baseline.demo": "Demo initial baseline",
 
   // Toolbar
-  "toolbar.startPage": "Start page · No project open",
   "toolbar.brandTitle": "MISP Studio · Back to start page",
   "toolbar.fileMenu": "File",
   "toolbar.settings": "Settings",
@@ -171,14 +170,30 @@ export const en: Record<MessageKey, string> = {
     "Apply the complete tuning using the connected speaker’s firmware",
 
   // Welcome
-  "welcome.enter": "Open",
-  "welcome.localWorkbench": "Local DSP workbench",
   "welcome.subtitle": "Xiaomi Sound Party audio configuration editor",
   "welcome.extractFirmware": "Extract firmware from speaker",
   "welcome.importFirmware": "Import local firmware",
   "welcome.openStudioConfig": "Open Studio project",
   "welcome.startFromSnapshot": "Start from snapshot",
   "welcome.loadDemo": "Load demo",
+  "welcome.entryExtractDesc": "Connect the speaker and back up its full firmware",
+  "welcome.entryImportDesc": "Parse tuning settings from a local firmware file",
+  "welcome.entryOpenJsonDesc": "Open a .json project file and keep editing",
+  "welcome.entrySnapshotDesc": "Browse local snapshots and restore any saved version",
+  "welcome.entryDemoDesc": "Explore the full tuning workspace without a device",
+  "welcome.recentTitle": "Recent",
+  "welcome.recentSubtitle": "JSON projects & snapshots · sorted by last operation",
+  "welcome.recentEmpty": "No recent items yet",
+  "welcome.recentEmptyHint": "Open or save JSON files, or create or open snapshots to see them here",
+  "welcome.clearRecent": "Clear",
+  "welcome.clearRecentHint": "Only clears this list; JSON files and snapshots are not deleted",
+  "welcome.removeRecent": "Remove {name} from history",
+  "welcome.openRecent": "Open {name}",
+  "welcome.actionOpen": "Opened",
+  "welcome.actionSave": "Saved",
+  "welcome.actionCreate": "Created",
+  "welcome.actionRename": "Renamed",
+  "welcome.actionView": "Viewed",
 
   // Start from snapshot dialog
   "snapshotStart.title": "Start from snapshot",

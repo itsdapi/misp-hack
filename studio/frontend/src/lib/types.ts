@@ -156,6 +156,7 @@ export interface LoadFirmwareResponse {
 }
 
 export type ExtractFinishResponse = {
+  snapshotId?: string | null
   snapshotSaved?: boolean
   baseline: { path: string; size: number; sha256: string }
   jobPath: string

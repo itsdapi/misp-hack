@@ -182,7 +182,7 @@
   .studio-scroll { scrollbar-color: #303633 transparent; }
 
   .welcome-surface {
-    background: var(--background);
+    background: radial-gradient(ellipse 75% 45% at 50% 0%, rgb(199 123 224 / 5%), transparent 70%), var(--background);
   }
 
   .inset-panel {
@@ -202,22 +202,27 @@
 /* Compact the launcher when the Tauri window is near its minimum height. */
 @media (max-height: 720px) {
   .welcome-shell {
-    gap: 1rem;
+    gap: 0.875rem;
     padding-top: 1rem;
     padding-bottom: 1rem;
   }
 
-  .welcome-card {
-    min-height: 128px;
-    gap: 0.45rem;
-    padding: 0.75rem 0.875rem;
+  .welcome-shell header {
+    padding-bottom: 0.875rem;
+    gap: 0.4rem;
   }
 
   .welcome-hero-title {
     font-size: 30px;
   }
 
-  .welcome-tags {
+  .welcome-entry {
+    min-height: 44px;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .welcome-entry-desc {
     display: none;
   }
 }

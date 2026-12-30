@@ -15,6 +15,7 @@ import {
 } from "@/lib/types"
 import { validateDocument } from "@/lib/validate"
 import { refreshSnapshots } from "@/hooks/use-snapshot-actions"
+import { recentHistoryStore } from "@/lib/recent-history"
 import { runStudioTask } from "@/hooks/use-studio-tasks"
 import { selectIsDirty, useStudioStore } from "@/store/studio"
 
@@ -24,6 +25,15 @@ function sleep(ms: number) {
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error)
+}
+
+function refreshAndRecordHardwareSnapshot(snapshotId?: string | null) {
+  void refreshSnapshots()
+    .then((items) => {
+      const saved = snapshotId ? items.find((item) => item.id === snapshotId) : undefined
+      if (saved) recentHistoryStore.recordSnapshot(saved, "create")
+    })
+    .catch(() => toastError(t("snap.actionFailed")))
 }
 
 function isRunning(task: HardwareTask | null) {
@@ -187,7 +197,7 @@ export function useHardwareActions() {
               ? data.warnings
               : [...data.warnings, t("hw.extractImportWarning", { error: importError })],
           } as const satisfies HardwareTask
-          if (data.snapshotSaved) void refreshSnapshots().catch(() => toastError(t("snap.actionFailed")))
+          if (data.snapshotSaved) refreshAndRecordHardwareSnapshot(data.snapshotId)
           if (validation?.ok && data.streamPath && !keepUnsaved) {
             current.loadDocument(validation.document, {
               baselineKind: "firmware",
@@ -361,7 +371,7 @@ export function useHardwareActions() {
         else if (changed) toast.success(t("hw.toast.flashDone"), { description: outcome })
         else toast.info(outcome)
 
-        if (data.snapshotSaved) void refreshSnapshots().catch(() => toastError(t("snap.actionFailed")))
+        if (data.snapshotSaved) refreshAndRecordHardwareSnapshot(data.snapshotId)
       } catch (error) {
         failTask(classifyError(messageOf(error)), t("hw.error.flashFailed"))
       }

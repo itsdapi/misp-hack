@@ -12,6 +12,7 @@ import { openJsonPicker as triggerJsonPicker } from "@/lib/json-picker"
 import { isTauriRuntime } from "@/lib/backend/tauri"
 import type { PreviewResponse, StudioDocument, UnsavedIntent } from "@/lib/types"
 import { parseDocumentText, validateDocument } from "@/lib/validate"
+import { recentHistoryStore } from "@/lib/recent-history"
 import { runStudioTask, useStudioTasks } from "@/hooks/use-studio-tasks"
 import { selectIsDirty, useStudioStore } from "@/store/studio"
 
@@ -140,6 +141,7 @@ export function useProjectActions() {
         projectPath: path,
         sourcePath: null,
       })
+      recentHistoryStore.recordJson({ path, action: "open" })
       toast.success(t("project.openedNamed", { name: validation.document.name || baseName(path) }), {
         description: t("project.openedCurrentFileDesc", { path }),
       })
@@ -307,6 +309,7 @@ export function useProjectActions() {
       }
       const savedPath = response.data?.path ?? path
       useStudioStore.getState().markSaved(doc, savedPath)
+      recentHistoryStore.recordJson({ path: savedPath, action: "save" })
       toast.success(t("project.savedNamed", { name: baseName(savedPath) }), { description: savedPath })
       return true
     }
