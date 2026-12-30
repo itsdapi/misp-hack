@@ -8,6 +8,7 @@ export const zh = {
   "media.invalid": "{where} 的参数无效",
   "media.level": "第 {n} 级",
   "media.table": "16 级音量曲线",
+  "media.axisLevel": "级",
   "dyn.reverse_phase": "反转相位",
   "dyn.wet_highpass_freq": "高通",
   "dyn.wet_lowpass_freq": "低通",

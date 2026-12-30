@@ -10,6 +10,7 @@ export const en: Record<MessageKey, string> = {
   "media.invalid": "Invalid settings at {where}",
   "media.level": "Level {n}",
   "media.table": "16 volume levels",
+  "media.axisLevel": "Level",
   "dyn.reverse_phase": "Invert phase",
   "dyn.wet_highpass_freq": "High pass",
   "dyn.wet_lowpass_freq": "Low pass",

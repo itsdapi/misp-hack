@@ -26,7 +26,7 @@ import { clamp, cn } from "@/lib/utils"
 import { useElementSize } from "@/hooks/use-element-size"
 import { useStudioStore } from "@/store/studio"
 
-const MARGIN = { top: 16, right: 16, bottom: 26, left: 46 }
+const MARGIN = { top: 16, right: 16, bottom: 36, left: 46 }
 
 const FREQ_MAJOR = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
 const FREQ_MINOR = [30, 40, 60, 70, 80, 90, 300, 400, 600, 700, 800, 900, 3000, 4000, 6000, 7000, 8000, 9000]
@@ -379,7 +379,7 @@ export function EqGraph({
               <text
                 key={`flabel-${freq}`}
                 x={x}
-                y={height - 8}
+                y={height - 16}
                 textAnchor={anchor}
                 fontSize={9.5}
                 fill="var(--muted-foreground)"
@@ -389,6 +389,17 @@ export function EqGraph({
               </text>
             )
           })}
+          <text
+            x={MARGIN.left + plotW}
+            y={height - 2}
+            textAnchor="end"
+            fontSize={8.5}
+            letterSpacing="0.08em"
+            fill="var(--muted-foreground)"
+            fillOpacity="0.7"
+          >
+            Hz
+          </text>
           {/* dB axis labels */}
           {DB_LABELS.map((db) => {
             const y = yForDb(db)

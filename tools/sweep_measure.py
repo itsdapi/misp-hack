@@ -528,7 +528,8 @@ def write_svg(path: str, freqs, delta, smooth, title: str):
         return mt + ph * (dmax - d) / (dmax - dmin)
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
              '<rect width="100%" height="100%" fill="#111313"/>',
-             f'<text x="{ml}" y="24" fill="#e6e6e6" font-family="sans-serif" font-size="14">{title}</text>']
+             f'<text x="{ml}" y="24" fill="#e6e6e6" font-family="sans-serif" font-size="14">{title}</text>',
+             f'<text x="{ml-8}" y="{mt-8}" fill="#9aa" font-family="monospace" font-size="11" text-anchor="end">dB</text>']
     for dbv in range(-24, 25, 6):
         y = y_of(dbv)
         parts.append(f'<line x1="{ml}" y1="{y:.1f}" x2="{ml+pw}" y2="{y:.1f}" stroke="#303534" stroke-width="1"/>')
@@ -539,6 +540,7 @@ def write_svg(path: str, freqs, delta, smooth, title: str):
         x = x_of(f)
         parts.append(f'<line x1="{x:.1f}" y1="{mt}" x2="{x:.1f}" y2="{mt+ph}" stroke="#303534" stroke-width="1"/>')
         parts.append(f'<text x="{x:.1f}" y="{mt+ph+18}" fill="#9aa" font-family="monospace" font-size="11" text-anchor="middle">{f}</text>')
+    parts.append(f'<text x="{ml+pw}" y="{mt+ph+36}" fill="#9aa" font-family="monospace" font-size="11" text-anchor="end">Hz</text>')
     for label, vals, color, width in [("raw", delta, "#91d7a0", 1.2), ("smooth", smooth, "#c77be0", 2.2)]:
         pts = []
         for f, d in zip(freqs, vals):

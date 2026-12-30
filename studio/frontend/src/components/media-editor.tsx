@@ -48,7 +48,7 @@ export function MediaEditor({ id, kind, value: v, readOnly }: Props) {
   }
 
   const w = Math.max(350, size.width), h = Math.max(148, size.height)
-  const l = 43, r = w - 32, top = 28, bottom = h - 29
+  const l = 43, r = w - 32, top = 28, bottom = h - 43
   const width = r - l, height = bottom - top
   const mid = (top + bottom) / 2
   const x = (n: number) => l + width * n
@@ -111,10 +111,12 @@ export function MediaEditor({ id, kind, value: v, readOnly }: Props) {
         {levels.map((key, i) => handle(key, x(i / 15), y(1 + v[key] / 52)))}
       </>
     }
+        <text x={l - 9} y="14" textAnchor="end" fontSize="9" letterSpacing="0.08em">dB</text>
     if (kind === "harmonic") {
       const a = freq(v.wet_highpass_freq), b = freq(v.wet_lowpass_freq)
       return <>
         {[0, .25, .5, .75, 1].map(n => <line key={n} x1={l} x2={r} y1={y(n)} y2={y(n)} stroke={grid} />)}
+        <text x={r} y={bottom + 32} textAnchor="end" fontSize="9" letterSpacing="0.08em">{t("media.axisLevel")}</text>
         {[20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].map(n => <g key={n}>
           <line x1={freq(n)} x2={freq(n)} y1={top} y2={bottom} stroke={grid} />
           <text x={freq(n)} y={bottom + 18}>{n >= 1000 ? n / 1000 + "k" : n}</text>
@@ -129,6 +131,7 @@ export function MediaEditor({ id, kind, value: v, readOnly }: Props) {
     }
   }
   return <div className="studio-scroll flex min-h-0 flex-1 flex-col overflow-auto bg-[#0a0b0b]">
+        <text x={r} y={bottom + 32} textAnchor="end" fontSize="9" letterSpacing="0.08em">Hz</text>
     <div className="flex shrink-0 items-center gap-3 whitespace-nowrap border-b border-border bg-[#101212] px-3 py-1.5 text-[10px] text-muted-foreground">
       {volume ? <span className="leading-6 text-foreground">{t("media.table")}</span> :
         <button className={button} aria-pressed={!v.is_bypass} disabled={readOnly} onClick={() => set("is_bypass", 1 - v.is_bypass)}>
