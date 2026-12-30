@@ -89,7 +89,11 @@ export function MediaEditor({ id, kind, value: v, readOnly }: Props) {
         }}
         onPointerUp={() => { if (drag.current === key) { drag.current = ""; commit() } }}
         onLostPointerCapture={() => { if (drag.current === key) { drag.current = ""; cancel(); setHover("") } }}
-        onDoubleClick={() => set(key, base?.[key] ?? v[key])} />
+        onDoubleClick={e => {
+          e.preventDefault()
+          e.stopPropagation()
+          set(key, base?.[key] ?? v[key])
+        }} />
       <g pointerEvents="none" className="transition-opacity duration-150" opacity={active ? 1 : 0}>
         <rect x={tipX - 49} y={tipY - 11} width="98" height="22" fill="#212427" stroke={color} />
         <text x={tipX} y={tipY + 4} fill="white">{volume ? (levels.indexOf(key) + 1) + " · " : ""}{Number(v[key].toFixed(2))} {unit(key)}</text>

@@ -4,6 +4,7 @@ import type { MDRC } from "@/lib/dynamics"
 import { freqToNorm, normToFreq } from "@/lib/eq"
 import { clamp } from "@/lib/utils"
 import { useStudioStore } from "@/store/studio"
+import { crossoverBounds, resetCrossoverFrequency } from "@/lib/point-reset"
 import { bandColors } from "./dynamics-graph"
 
 type Props = { id: string; value: MDRC; readOnly: boolean; index: number; select: (i: number) => void }
@@ -14,6 +15,10 @@ export function DynamicsSplit({ id, value, readOnly, index, select }: Props) {
   const [hovered, setHovered] = useState<typeof dragging>(null)
   const visible = dragging ?? hovered
   const edit = useStudioStore(s => s.editDynamics)
+  const base = useStudioStore(s => {
+    const entry = s.baseline?.configs[id]
+    return entry?.kind === "mdrc" ? entry.value : undefined
+  })
   const commit = useStudioStore(s => s.commitEdit)
   const cancel = useStudioStore(s => s.cancelEdit)
   const fields = value.way_num === 3 ? ["low_freq", "high_freq"] as const : ["low_freq"] as const
@@ -30,15 +35,23 @@ export function DynamicsSplit({ id, value, readOnly, index, select }: Props) {
       </button>
     })}
     {fields.map((k, i) => {
-      const min = k === "low_freq" ? 10 : value.low_freq + 1
-      const max = k === "low_freq" && value.way_num === 3 ? value.high_freq - 1 : 24000
+      const [min, max] = crossoverBounds(value, k)
       const update = (v: number, live = false) => edit(id, config => {
         if ("way_num" in config) config[k] = clamp(Math.round(v), min, max)
       }, live)
       return <button key={k} role="slider" aria-label={t(`dyn.${k}`)} aria-valuemin={min}
         aria-valuemax={max} aria-valuenow={value[k]} aria-valuetext={`${value[k]} Hz`} disabled={readOnly}
+        title={t("ui.doubleClickReset")}
         className="absolute inset-y-0 w-4 -translate-x-1/2 cursor-ew-resize touch-none border-x border-[#858b87] bg-[#292e2c] text-[10px] leading-none text-white hover:bg-primary"
         style={{ left: stops[i + 1] + "%" }}
+        onDoubleClick={e => {
+          e.preventDefault()
+          e.stopPropagation()
+          if (readOnly) return
+          edit(id, config => {
+            if ("way_num" in config) resetCrossoverFrequency(config, k, base)
+          })
+        }}
         onPointerEnter={e => { if (e.pointerType === "mouse") setHovered(k) }}
         onPointerLeave={() => setHovered(null)}
         onKeyDown={e => {

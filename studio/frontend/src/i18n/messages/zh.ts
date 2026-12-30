@@ -17,7 +17,7 @@ export const zh = {
   "dyn.intensity": "扩展强度",
   "media.algorithm": "算法",
   "media.drag": "上下拖动调整 · 双击还原",
-  "media.band": "拖动左右边界调整激励频段",
+  "media.band": "拖动左右边界调整 · 双击还原",
   "dyn.invalid": "{where} 的动态处理参数无效",
   "dyn.is_bypass": "启用",
   "dyn.bypass": "启用频段",
@@ -59,6 +59,7 @@ export const zh = {
   "ui.close": "关闭",
   "ui.cancel": "取消",
   "ui.loading": "处理中…",
+  "ui.doubleClickReset": "双击恢复初始值",
 
   // Language switcher
   "language.label": "语言",

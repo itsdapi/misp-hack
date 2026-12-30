@@ -158,7 +158,7 @@ export function DynamicsEditor({ id, value, readOnly }: Props) {
             {value.bands[index].fc} Hz · {formatSigned(value.bands[index].gain_db, 1)} dB
           </span>}
         </div>
-        <DynamicsGraph {...{ id, value, readOnly, index, point, select, selectPoint }} />
+        <DynamicsGraph {...{ id, value, baseline: base, readOnly, index, point, select, selectPoint }} />
       </div>
       {!eq && <div className="studio-scroll w-[194px] shrink-0 overflow-auto border-l border-border bg-[#101212] px-2" style={{ paddingBlock: small ? 2 : 12 }}>
         <div className="mb-2 grid grid-cols-[32px_1fr_1fr] text-center text-[10px] text-muted-foreground">

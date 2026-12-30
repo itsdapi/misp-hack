@@ -4,13 +4,13 @@ import { useI18n } from "@/i18n"
 import type { Dynamics, DynamicEQ } from "@/lib/dynamics"
 import { compositeResponseDb, freqToNorm, normToFreq } from "@/lib/eq"
 import { clamp } from "@/lib/utils"
+import { applyDynamicsDrag, createDynamicsDragOrigin, type DynamicsDragOrigin } from "@/lib/dynamics-drag"
 import { useStudioStore } from "@/store/studio"
+import { resetDynamicEqBandPoint, resetDynamicEqRangeHandle, resetMdrcThresholdPoint } from "@/lib/point-reset"
 
 export const bandColors = ["#c77be0", "#56b6f5", "#ffa23f", "#91d7a0"]
-const hz = (n: number) => normToFreq(n, 10, 24000)
-const frequencies = Array.from({ length: 481 }, (_, i) => hz(i / 480))
+const frequencies = Array.from({ length: 481 }, (_, i) => normToFreq(i / 480, 10, 24000))
 const raw = (v: number) => (v + 1.6) / 160
-const round = (n: number) => Number(n.toFixed(2))
 
 function response(bands: DynamicEQ["bands"], dynamic: boolean) {
   return compositeResponseDb({
@@ -24,6 +24,7 @@ function response(bands: DynamicEQ["bands"], dynamic: boolean) {
 type Props = {
   id: string
   value: Dynamics
+  baseline?: Dynamics
   readOnly: boolean
   index: number
   point: number
@@ -31,11 +32,11 @@ type Props = {
   selectPoint: (i: number) => void
 }
 
-export function DynamicsGraph({ id, value, readOnly, index, point, select, selectPoint }: Props) {
+export function DynamicsGraph({ id, value, baseline, readOnly, index, point, select, selectPoint }: Props) {
   const { t } = useI18n()
   const [measure, size] = useElementSize<HTMLDivElement>()
   const uid = useId()
-  const drag = useRef<{ i: number; range: boolean; x: number; y: number; start: number } | null>(null)
+  const drag = useRef<DynamicsDragOrigin | null>(null)
   const edit = useStudioStore(s => s.editDynamics)
   const commit = useStudioStore(s => s.commitEdit)
   const cancel = useStudioStore(s => s.cancelEdit)
@@ -61,39 +62,75 @@ export function DynamicsGraph({ id, value, readOnly, index, point, select, selec
     if (eq) select(i)
     else selectPoint(i)
     if (readOnly) return
-    drag.current = { i, range, x: e.clientX, y: e.clientY, start: bands[i]?.range2 ?? 0 }
-    e.currentTarget.ownerSVGElement!.setPointerCapture(e.pointerId)
+    const origin = createDynamicsDragOrigin(value, eq ? i : index, eq ? 0 : i, range, e.clientX, e.clientY)
+    if (!origin) return
+    drag.current = origin
+    try {
+      e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId)
+    } catch {
+      // pointer capture is best-effort
+    }
   }
   const move = (e: PointerEvent<SVGSVGElement>) => {
     const d = drag.current
-    if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return
-    const dx = (e.clientX - d.x) / w
-    const dy = (d.y - e.clientY) / h
+    if (readOnly || !d || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     edit(id, config => {
-      if ("n_section" in config) {
-        const b = config.bands[d.i]
-        if (d.range) b.range2 = round(clamp(d.start + dy * 48, -60, 24))
-        else {
-          b.fc = Math.round(hz(freqToNorm(b.fc, 10, 24000) + dx))
-          b.gain_db = round(clamp(b.gain_db + dy * 48, -60, 24))
-        }
-      } else {
-        const points = config.bands[index].thresholds
-        const lo = d.i ? points[d.i - 1].in + .01 : -1.6
-        const hi = d.i + 1 < points.length ? points[d.i + 1].in - .01 : 158.4
-        const p = points[d.i]
-        p.in = round(clamp(p.in + dx * 160, lo, hi))
-        p.out = round(clamp(p.out + dy * 160, -1.6, 158.4))
-      }
+      applyDynamicsDrag(config, d, e.clientX, e.clientY, w, h)
     }, true)
   }
+  const resetDot = (i: number) => {
+    if (readOnly) return
+    edit(id, config => {
+      if ("n_section" in config) {
+        if (eq) resetDynamicEqBandPoint(config.bands[i], baseline && "n_section" in baseline ? baseline.bands[i] : undefined)
+      } else {
+        resetMdrcThresholdPoint(config, index, i, baseline && !("n_section" in baseline) ? baseline : undefined)
+      }
+    })
+  }
+  const resetRange = () => {
+    if (readOnly || !active) return
+    edit(id, config => {
+      if (!("n_section" in config)) return
+      resetDynamicEqRangeHandle(config.bands[index], baseline && "n_section" in baseline ? baseline.bands[index] : undefined)
+    })
+  }
+  // Pointer capture lives on the <svg>, so native dblclick targets the <svg> rather
+  // than inner <g> handles. Resolve the handle under the double-click coordinates.
+  const doubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (readOnly) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const px = e.clientX - rect.left
+    const py = e.clientY - rect.top
+    if (active && Math.hypot(px - rangeX, py - rangeY) <= 16) {
+      e.preventDefault()
+      resetRange()
+      return
+    }
+    let hit = -1
+    let best = 16
+    dots.forEach(([dx, dy], i) => {
+      const dist = Math.hypot(px - dx, py - dy)
+      if (dist <= best) {
+        best = dist
+        hit = i
+      }
+    })
+    if (hit >= 0) {
+      e.preventDefault()
+      resetDot(hit)
+    }
+  }
+  const dotTitle = (i: number) => eq
+    ? `${t("dyn.band", { n: i + 1 })} · ${value.bands[i].fc} Hz · ${value.bands[i].gain_db} dB · ${t("ui.doubleClickReset")}`
+    : `${t("dyn.point", { n: i + 1 })} · ${value.bands[index].thresholds[i]?.in ?? 0} → ${value.bands[index].thresholds[i]?.out ?? 0} · ${t("ui.doubleClickReset")}`
   const selectedIndex = eq ? index : point
   const [cx, cy] = dots[selectedIndex]
   const rangeY = active ? dbY(active.gain_db + active.range2) : 0
   const rangeX = cx + (cx > x(.9) ? -24 : 24)
   return <div ref={measure} className="eq-surface relative min-w-0 flex-1">
     <svg className="absolute inset-0 size-full touch-none select-none font-mono text-[10px]"
-      aria-label={t(eq ? "dyn.response" : "dyn.curve")} onPointerMove={move}
+      aria-label={t(eq ? "dyn.response" : "dyn.curve")} onPointerMove={move} onDoubleClick={doubleClick}
       onPointerCancel={() => { if (drag.current) cancel(); drag.current = null }}
       onLostPointerCapture={() => { if (drag.current) commit(); drag.current = null }}>
       <defs>
@@ -124,8 +161,9 @@ export function DynamicsGraph({ id, value, readOnly, index, point, select, selec
       <polyline points={limit.join(" ")} fill="none" stroke={eq ? color : "#87908e"} strokeDasharray="4 4" />
       <polyline points={normal.join(" ")} fill="none" stroke="#c77be0" strokeWidth="2" />
       <path d={`M${cx} 19V${y(0)}`} stroke={color} opacity=".5" strokeDasharray="2 4" />
-      {active && <g onPointerDown={e => start(e, index, true)} className={readOnly ? "" : "cursor-ns-resize"}>
-        <title>{t("dyn.dragRange")} · {active.range2} dB</title>
+      {active && <g data-dyn-range="true" onPointerDown={e => start(e, index, true)}
+        className={readOnly ? "" : "cursor-ns-resize"}>
+        <title>{t("dyn.dragRange")} · {active.range2} dB · {t("ui.doubleClickReset")}</title>
         <path d={`M${cx} ${cy}H${rangeX}V${rangeY}H${cx}`} fill="none" stroke={color} strokeDasharray="3 2" />
         <circle cx={rangeX} cy={rangeY} r="10" fill="transparent" />
         <path d={`M${rangeX} ${rangeY - 6}l6 6 -6 6 -6 -6Z`} fill={color} stroke="#111313" />
@@ -134,8 +172,9 @@ export function DynamicsGraph({ id, value, readOnly, index, point, select, selec
         const [px, py] = dots[i]
         const selected = i === selectedIndex
         const ink = eq ? bandColors[i] : color
-        return <g key={i} transform={`translate(${px} ${py})`} opacity={bands[i]?.bypass ? .55 : 1}
+        return <g key={i} data-dyn-point={i} transform={`translate(${px} ${py})`} opacity={bands[i]?.bypass ? .55 : 1}
           className={readOnly ? "" : "cursor-grab active:cursor-grabbing"} onPointerDown={e => start(e, i)}>
+          <title>{dotTitle(i)}</title>
           <circle r="14" fill="transparent" />
           {selected && <circle r="13" stroke={ink} fill="none" opacity=".6" />}
           <circle r="9" fill={selected ? ink : "#101212"} stroke={ink} />

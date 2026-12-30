@@ -501,7 +501,7 @@ export function EqGraph({
                     gain: formatSigned(band.gain_db),
                     qLabel: filterTypeInfo(band.iir_type).qIsSlope ? t("eq.slopeLabel") : t("eq.qLabel"),
                     q: band.q,
-                  })}
+                  }) + " · " + t("ui.doubleClickReset")}
                 </title>
                 <circle cx={x} cy={y} r={14} fill="transparent" pointerEvents="all" />
                 {selected ? (

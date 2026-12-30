@@ -19,7 +19,7 @@ export const en: Record<MessageKey, string> = {
   "dyn.intensity": "Intensity",
   "media.algorithm": "Algorithm",
   "media.drag": "Drag vertically · Double-click to reset",
-  "media.band": "Drag the edges to adjust the exciter band",
+  "media.band": "Drag the edges to adjust · double-click to reset",
   "dyn.invalid": "Invalid dynamics parameters at {where}",
   "dyn.is_bypass": "Enabled",
   "dyn.bypass": "Band enabled",
@@ -61,6 +61,7 @@ export const en: Record<MessageKey, string> = {
   "ui.close": "Close",
   "ui.cancel": "Cancel",
   "ui.loading": "Working…",
+  "ui.doubleClickReset": "Double-click to reset to initial value",
 
   // Language switcher
   "language.label": "Language",
