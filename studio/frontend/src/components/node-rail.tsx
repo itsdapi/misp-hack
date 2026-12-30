@@ -28,7 +28,7 @@ function RailItem({ node, editable, shared, selected, modifiedRows, collapsed, v
   const protocol = node.protocolName || node.id
   const modifiedTitle = modifiedRows > 0 ? t("rail.modifiedRowsTitle", { count: modifiedRows }) : null
   const hint = modifiedTitle ? `${protocol}\n${modifiedTitle}` : protocol
-  const locked = useStudioStore(s => !!s.viewingSnapshot || s.ui.compare === "A" || !!s.pending)
+  const locked = useStudioStore(s => !!s.viewingSnapshot || s.ui.compare === "A")
   const toggle = useStudioStore(s => s.toggleModule)
   const configId = view?.configId
   const bypass = view?.config && "is_bypass" in view.config ? view.config.is_bypass : undefined

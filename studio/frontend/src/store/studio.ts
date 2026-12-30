@@ -497,7 +497,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   toggleModule: (id) => {
     const state = get()
     const entry = state.document?.configs[id]
-    if (state.pending || !entry || !("is_bypass" in entry.value)) return
+    if (!entry || !("is_bypass" in entry.value)) return
     const next = 1 - entry.value.is_bypass
     if (entry.kind === "vbass") state.setVBassField(id, "is_bypass", next)
     else if (entry.kind === "mdrc" || entry.kind === "dynamic_eq") {
@@ -508,32 +508,39 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   editMedia: (id, field, value, live = false) => {
     const state = get()
     if (!state.unverifiedModules || !state.document || state.viewingSnapshot || state.ui.compare === "A") return
-    const base = state.pending ?? state.document
-    const entry = base.configs[id]
+    const current = state.document
+    const entry = current.configs[id]
     if (!entry || !isMediaKind(entry.kind) || !Object.hasOwn(entry.value, field)) return
     const kind = entry.kind
     const updated = { ...entry.value, [field]: value }
     if (!validMedia(entry.kind, updated)) return
-    const next = (entry.value as Record<string, number>)[field] === value ? base : produce(base, draft => {
+    const next = (entry.value as Record<string, number>)[field] === value ? current : produce(current, draft => {
       draft.configs[id] = { kind, value: updated }
     })
-    if (live) set({ document: next, pending: base })
-    else if (next !== base) set({ document: next, pending: null, past: [...state.past, base].slice(-HISTORY_LIMIT), future: [] })
+    if (live) set({ document: next, pending: state.pending ?? current })
+    else if (next !== current) {
+      // During an open gesture, fold non-live edits into its pre-drag undo snapshot.
+      if (state.pending) set({ document: next, future: [] })
+      else set({ document: next, pending: null, past: [...state.past, current].slice(-HISTORY_LIMIT), future: [] })
+    }
   },
 
   editDynamics: (id, update, live = false) => {
     const state = get()
     if (!state.unverifiedModules) return
     if (!state.document || state.viewingSnapshot || state.ui.compare === "A") return
-    const base = state.pending ?? state.document
-    const next = produce(base, (draft) => {
+    const current = state.document
+    const next = produce(current, (draft) => {
       const entry = draft.configs[id]
       if (entry?.kind === "dynamic_eq" || entry?.kind === "mdrc") update(entry.value)
     })
     const entry = next.configs[id]
     if (!entry || (entry.kind !== "mdrc" && entry.kind !== "dynamic_eq") || !validDynamics(entry.kind, entry.value)) return
-    if (live) set({ document: next, pending: base })
-    else if (next !== base) set({ document: next, pending: null, past: [...state.past, base].slice(-HISTORY_LIMIT), future: [] })
+    if (live) set({ document: next, pending: state.pending ?? current })
+    else if (next !== current) {
+      if (state.pending) set({ document: next, future: [] })
+      else set({ document: next, pending: null, past: [...state.past, current].slice(-HISTORY_LIMIT), future: [] })
+    }
   },
 
   commitEdit: () => {
@@ -649,7 +656,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   setVBassField: (configId, field, value) => {
     const state = get()
     const doc = state.document
-    if (!doc || state.viewingSnapshot || state.pending || state.ui.compare === "A") return
+    if (!doc || state.viewingSnapshot || state.ui.compare === "A") return
     const entry = doc.configs[configId]
     if (!entry || entry.kind !== "vbass" || !isValidVBassValue(field, value)) return
     if (entry.value[field] === value) return
@@ -657,7 +664,8 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       const target = draft.configs[configId]
       if (target && target.kind === "vbass") target.value[field] = value
     })
-    set({ document: next, past: [...state.past, doc].slice(-HISTORY_LIMIT), future: [] })
+    if (state.pending) set({ document: next, future: [] })
+    else set({ document: next, past: [...state.past, doc].slice(-HISTORY_LIMIT), future: [] })
   },
 
   liveUpdateVBassField: (configId, field, value) => {

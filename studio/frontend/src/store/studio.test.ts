@@ -633,3 +633,69 @@ test("rail power toggles one module without selecting it and respects compare an
     assert.equal(state().document, before)
   }
 })
+
+test("rail power toggle during a live edit keeps drag values and folds into one undo", context => {
+  const state = useStudioStore.getState
+  const baseline = createDemoProject().baseline
+  state().replaceWorkspaceWithLoaded(cloneDoc(baseline))
+  state().setUnverifiedModules(true)
+  context.after(() => state().setUnverifiedModules(false))
+
+  const vbNode = baseline.topology.nodes.find((n) => n.protocolName === "VBassMedia")!
+  const vbId = vbNode.config.standard
+  const vbEntry = state().document!.configs[vbId]
+  assert.equal(vbEntry.kind, "vbass")
+  if (vbEntry.kind !== "vbass") return
+  const baseRatio = vbEntry.value.ratio
+  const nextRatio = baseRatio < 90 ? baseRatio + 7 : baseRatio - 7
+  const baseBypass = vbEntry.value.is_bypass
+
+  const pastBefore = state().past.length
+  state().beginEdit()
+  state().liveUpdateVBassField(vbId, "ratio", nextRatio)
+  assert.notEqual(state().pending, null)
+  state().toggleModule(vbId)
+
+  let after = state().document!.configs[vbId]
+  assert.equal(after.kind, "vbass")
+  if (after.kind !== "vbass") return
+  assert.equal(after.value.ratio, nextRatio, "toggle must not revert in-flight drag value")
+  assert.equal(after.value.is_bypass, 1 - baseBypass, "VBass power toggles while pending")
+  assert.notEqual(state().pending, null, "active drag transaction stays open")
+
+  state().commitEdit()
+  assert.equal(state().pending, null)
+  assert.equal(state().past.length, pastBefore + 1, "drag + toggle share one undo entry")
+  state().undo()
+  after = state().document!.configs[vbId]
+  if (after.kind !== "vbass") return
+  assert.equal(after.value.ratio, baseRatio)
+  assert.equal(after.value.is_bypass, baseBypass)
+
+  // Dynamics non-live toggle during a pending curve edit preserves current live values.
+  const dynNode = baseline.topology.nodes.find((n) => n.protocolName === "DynamicMedia")!
+  const dynId = dynNode.config.standard
+  const dynEntry = state().document!.configs[dynId]
+  assert.equal(dynEntry.kind, "dynamic_eq")
+  if (dynEntry.kind !== "dynamic_eq") return
+  const baseFc = dynEntry.value.bands[0].fc
+  const baseDynBypass = dynEntry.value.is_bypass
+
+  state().beginEdit()
+  state().editDynamics(dynId, (config) => {
+    if ("n_section" in config) config.bands[0].fc = baseFc + 200
+  }, true)
+  state().editDynamics(dynId, (config) => {
+    if ("is_bypass" in config) config.is_bypass = 1 - config.is_bypass
+  })
+  const editedDyn = state().document!.configs[dynId]
+  assert.equal(editedDyn.kind, "dynamic_eq")
+  if (editedDyn.kind !== "dynamic_eq") return
+  assert.equal(editedDyn.value.bands[0].fc, baseFc + 200, "non-live edit during pending keeps current document values")
+  assert.equal(editedDyn.value.is_bypass, 1 - baseDynBypass)
+  state().commitEdit()
+  state().undo()
+  const undoneDyn = state().document!.configs[dynId]
+  assert.equal(undoneDyn.kind === "dynamic_eq" ? undoneDyn.value.bands[0].fc : null, baseFc)
+  assert.equal(undoneDyn.value && "is_bypass" in undoneDyn.value ? undoneDyn.value.is_bypass : null, baseDynBypass)
+})
