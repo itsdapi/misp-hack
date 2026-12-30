@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { EyeIcon, EyeOffIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -8,7 +8,10 @@ import {
   GRAPH_F_MAX,
   GRAPH_F_MIN,
   bandResponseDb,
+  canEstimateHighPass,
   compositeResponseDb,
+  estimatedHighPassDb,
+  SAMPLE_RATE,
   dbToNorm,
   filterTypeInfo,
   freqToNorm,
@@ -93,16 +96,23 @@ export function EqGraph({
   const xForFreq = (freq: number) => MARGIN.left + freqToNorm(freq) * plotW
   const yForDb = (db: number) => MARGIN.top + (1 - dbToNorm(db)) * plotH
 
-  const currentDb = useMemo(() => compositeResponseDb(config, freqs), [config, freqs])
+  const [estimateHP, setEstimateHP] = useState(false)
+  const hasEstimate = config.bands.some((band) => canEstimateHighPass(band))
+    || (showReference && baselineConfig?.bands.some((band) => canEstimateHighPass(band)))
+  const currentDb = useMemo(
+    () => compositeResponseDb(config, freqs, SAMPLE_RATE, estimateHP),
+    [config, freqs, estimateHP]
+  )
   const baselineDb = useMemo(
-    () => (baselineConfig ? compositeResponseDb(baselineConfig, freqs) : null),
-    [baselineConfig, freqs]
+    () => (baselineConfig ? compositeResponseDb(baselineConfig, freqs, SAMPLE_RATE, estimateHP) : null),
+    [baselineConfig, freqs, estimateHP]
   )
   const selectedBand = config.bands[selectedBandIndex] ?? null
   const selectedBandDb = useMemo(() => {
-    if (!selectedBand || !isComputedBand(selectedBand)) return null
+    if (!selectedBand) return null
+    if (!isComputedBand(selectedBand)) return estimateHP ? estimatedHighPassDb(selectedBand, freqs) : null
     return bandResponseDb(selectedBand, freqs)
-  }, [selectedBand, freqs])
+  }, [selectedBand, freqs, estimateHP])
 
   const buildLine = (values: number[]) => {
     let d = ""
@@ -597,6 +607,18 @@ export function EqGraph({
 
       {/* Legend / status overlays */}
       <div className="pointer-events-none absolute top-2 left-[52px] right-[150px] z-10 flex flex-wrap items-center gap-1">
+        {hasEstimate ? (
+          <button
+            type="button"
+            className={cn("pointer-events-auto border bg-[#0a0b0b]/90 px-2 py-1 text-[10px] hover:border-primary",
+              estimateHP ? "border-primary text-primary" : "border-border text-muted-foreground")}
+            aria-pressed={estimateHP}
+            title={t("eq.unplottedNotice")}
+            onClick={() => setEstimateHP((value) => !value)}
+          >
+            {t(estimateHP ? "eq.hpEstimateOn" : "eq.hpEstimateOff")}
+          </button>
+        ) : null}
         {readOnly ? (
           <span className="border border-border bg-[#0a0b0b]/90 px-2 py-1 text-[9px] font-medium text-foreground">
             {t("eq.graphReadOnlyNotice")}

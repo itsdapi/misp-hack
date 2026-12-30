@@ -59,14 +59,15 @@ export function projectModules(doc: Workspace): StudioDocument {
   return excluding(doc, new Set([...ids].filter(id => isReferenceValue(doc, id))))
 }
 
+export function isUnverifiedKind(kind: string | undefined) {
+  return kind === "vbass"
+}
+
 export function enabledModules(doc: StudioDocument, unverified: boolean): StudioDocument {
   if (unverified) return doc
   const cached = verifiedViews.get(doc)
   if (cached) return cached
-  const excluded = new Set(Object.keys(doc.configs).filter(id => {
-    const kind = doc.configs[id].kind
-    return !!kind && kind !== "eq" && kind !== "vbass"
-  }))
+  const excluded = new Set(Object.keys(doc.configs).filter(id => isUnverifiedKind(doc.configs[id].kind)))
   const view = excluding(doc, excluded)
   verifiedViews.set(doc, view)
   return view

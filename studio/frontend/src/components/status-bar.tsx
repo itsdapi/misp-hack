@@ -53,9 +53,10 @@ export function StatusBar() {
       <TooltipHint content={doc.device.model}>
         <span className="min-w-0 max-w-[150px] truncate">{doc.device.model}</span>
       </TooltipHint>
-      <TooltipHint content={fileTitle}>
-        <span className="hidden min-w-0 max-w-[280px] truncate border-l border-border pl-2 sm:inline">
-          {fileLabel}
+      <TooltipHint content={isDirty ? `${t("status.unsaved")} · ${fileTitle}` : fileTitle}>
+        <span className="hidden min-w-0 max-w-[280px] items-center gap-1.5 border-l border-border pl-2 sm:flex">
+          {isDirty && <span role="img" aria-label={t("status.unsaved")} className="size-1.5 shrink-0 rounded-full bg-primary" />}
+          <span className="truncate">{fileLabel}</span>
         </span>
       </TooltipHint>
       <span className="hidden shrink-0 border-l border-border pl-2 md:inline">{modeLabel(mode)}</span>
@@ -103,7 +104,7 @@ export function StatusBar() {
           </span>
         </TooltipHint>
       ) : null}
-      {projectPath ? <span className={`shrink-0 border-l border-border pl-2 ${isDirty ? "text-primary" : ""}`}>{isDirty ? t("status.unsaved") : t("status.saved")}</span> : isDirty ? <span className="shrink-0 border-l border-border pl-2 text-primary">{t("status.unsaved")}</span> : null}
+      {projectPath && !isDirty ? <span className="shrink-0 border-l border-border pl-2">{t("status.saved")}</span> : null}
       {error ? (
         <TooltipHint content={error}>
           <span

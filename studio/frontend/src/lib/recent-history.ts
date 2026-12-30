@@ -2,7 +2,7 @@ import type { SnapshotKind, SnapshotSummary } from "./snapshots"
 
 export const RECENT_HISTORY_STORAGE_KEY = "misp-studio.recent-history.v1"
 /** Maximum number of entries kept in local storage. */
-export const RECENT_HISTORY_STORAGE_LIMIT = 30
+export const RECENT_HISTORY_STORAGE_LIMIT = 60
 
 export type RecentJsonAction = "open" | "save"
 export type RecentSnapshotAction = "open" | "view" | "create" | "rename"

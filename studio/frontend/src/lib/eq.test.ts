@@ -89,3 +89,20 @@ test("composite response includes HP/LP at zero gain and skips unplotted types",
   const [at1k] = compositeResponseDb(hp, [1000])
   assert.ok(Math.abs(at1k - (1 - 3.0116)) < 0.03)
 })
+
+test("optional Butterworth estimate combines both stock high passes without changing confirmed curves", () => {
+  const hp = (freq: number, order: number) => band({ iir_type: 7, freq, gain_db: order, q: 0 })
+  const config = { global_gain: 0, bands: [hp(40, 2), hp(45, 3)] }
+  const freqs = [30, 40, 50]
+  assert.deepEqual(compositeResponseDb(config, freqs), [0, 0, 0])
+  const db = compositeResponseDb(config, freqs, SAMPLE_RATE, true)
+  for (const [i, expected] of [-17.12, -7.82, -3.34].entries()) {
+    assert.ok(Math.abs(db[i] - expected) < 0.01)
+  }
+  for (const b of config.bands) {
+    const [cutoff] = compositeResponseDb({ global_gain: 1, bands: [b] }, [b.freq], SAMPLE_RATE, true)
+    assert.ok(Math.abs(cutoff - (1 - 10 * Math.log10(2))) < 1e-6)
+  }
+  const skipped = [hp(40, 0), hp(40, 2.5), hp(40, 4), hp(24000, 2), { ...hp(40, 2), iir_type: 8 }]
+  assert.deepEqual(compositeResponseDb({ global_gain: 0, bands: skipped }, freqs, SAMPLE_RATE, true), [0, 0, 0])
+})

@@ -318,8 +318,31 @@ Acoustic sweep measurements (ECM8000; two-run averaged; baseline/test differenti
 
 - Sample rate was identified with a 15 kHz, -18 dB, Q8 bell on `EQ75Media`: RMS 0.13 dB at 44.1 kHz vs 0.66 dB at 48 kHz.
 - Types 0–6 matched RBJ models within about 0.1–0.6 dB across cut, boost (-24…+24 dB), and Q/S boundary tests (Q 0.1–20, S 0.1–2).
-- Types 7/8 are not plotted by Studio because their `gain` semantics differ and some order values behave non-standardly.
+- Studio omits types 7/8 by default. The optional Butterworth estimate plots type 7 orders 2 and 3 for the displayed EQ node and its reference. It ignores Q and leaves playback and stored parameters unchanged.
 - Live EQ writes beyond band 9 are unsafe: the online overlay allocates 10 segments (`default_section = 10`), so writing bands 10/11 can corrupt memory. Also, when a live overlay is first created, explicitly set `is_bypass` and `global_gain` (stock: `EQ77Media` +17.7 dB, `EQ75Media` +7.0 dB) before measuring.
+
+### Stock bass roll-off below 50 Hz
+
+Both modes route the bass signal through the 40 Hz second-order HP in EQ76Media
+and the 45 Hz third-order HP in EQ77Media. EQ80Media boosts 50 Hz by 5 dB
+at Q 3. The separate 50 Hz third-order HP at stream offset `0x2426` belongs
+to EQ82 outside the Media graph.
+
+For a 1 kHz cutoff at 44.1 kHz, the Butterworth model has RMS errors of
+0.29 dB and 0.48 dB against the archived `builds/sweep/m_advhp_o2.csv` and
+`eq77_type7_advhp_q0_g3.csv` respectively (20 raw delta_db samples from
+500 to 1600 Hz). Another run, `m_advhp_o3.csv`, differs by 4.00 dB RMS.
+These measurements do not establish the firmware coefficient algorithm.
+
+| Relative to 50 Hz | 30 Hz | 35 Hz | 40 Hz | 45 Hz |
+|---|---:|---:|---:|---:|
+| Mode 0 static peaks and estimated HPs (dB) | -21.0 | -15.0 | -9.7 | -4.6 |
+| Archived final_stock.wav (dB) | -20.5 | -17.0 | -10.4 | -3.6 |
+
+The recording comparison uses channel 2 at 48 kHz, a 960000-point FFT,
+and median magnitudes within ±1.25 Hz divided by the corresponding sweep
+magnitudes from `sweep_20-20k_8s_48k.wav`. This includes the speaker, room
+and dynamic processing. Other stock captures varied substantially.
 
 ## Tone path
 

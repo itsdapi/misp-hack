@@ -16,6 +16,7 @@ import { toast } from "sonner"
 import { SnapshotStartDialog } from "@/components/snapshot-start-dialog"
 import { LoadingIcon } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { useProjectActions } from "@/hooks/use-project-actions"
 import { useSnapshotActions } from "@/hooks/use-snapshot-actions"
 import { useStudioTasks } from "@/hooks/use-studio-tasks"
@@ -282,6 +283,19 @@ export function Welcome() {
   }
 
   const recentDisabled = Boolean(recentBusyKey) || importing || opening
+  const renderRecentRow = (item: RecentItem) => {
+    const key = recentItemKey(item)
+    return (
+      <RecentRow
+        key={key}
+        item={item}
+        busy={recentBusyKey === key}
+        disabled={recentDisabled}
+        onOpen={() => void openRecentItem(item)}
+        onRemove={() => recentHistoryStore.remove(key)}
+      />
+    )
+  }
 
   return (
     <div className="welcome-surface studio-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -369,16 +383,31 @@ export function Welcome() {
             </div>
           ) : (
             <div className="flex flex-col gap-0.5">
-              {visibleRecent.map((item) => (
-                <RecentRow
-                  key={recentItemKey(item)}
-                  item={item}
-                  busy={recentBusyKey === recentItemKey(item)}
-                  disabled={recentDisabled}
-                  onOpen={() => void openRecentItem(item)}
-                  onRemove={() => recentHistoryStore.remove(recentItemKey(item))}
-                />
-              ))}
+              {visibleRecent.map(renderRecentRow)}
+              <Dialog>
+                <DialogTrigger asChild>
+                  <button
+                    type="button"
+                    className="mt-1 flex w-full items-center justify-center gap-1.5 border-t border-border py-2 text-xs text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground focus-visible:ring-1 focus-visible:ring-primary"
+                  >
+                    {t("welcome.showAll")}
+                    <ArrowRightIcon className="size-3.5" />
+                  </button>
+                </DialogTrigger>
+                <DialogContent className="max-h-[85vh] grid-rows-[auto_minmax(0,1fr)] sm:max-w-3xl">
+                  <DialogHeader className="border-b border-border pb-3 pr-8">
+                    <DialogTitle className="flex items-center gap-2">
+                      <HistoryIcon className="size-4 text-primary" />
+                      {t("welcome.allRecent")}
+                      <Badge variant="outline">{recentItems.length}</Badge>
+                    </DialogTitle>
+                    <DialogDescription>{t("welcome.recentSubtitle")}</DialogDescription>
+                  </DialogHeader>
+                  <div className="studio-scroll min-w-0 space-y-0.5 overflow-y-auto">
+                    {recentItems.map(renderRecentRow)}
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
           )}
         </section>

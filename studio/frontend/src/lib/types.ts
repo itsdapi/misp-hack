@@ -229,6 +229,7 @@ export interface UiState {
   splitRatio: number
   nodeRailWidth: number
   nodeRailCollapsed: boolean
+  flowCollapsed: boolean
   nodePositions: Record<string, Point>
   showReference: boolean
   modSheetOpen: boolean

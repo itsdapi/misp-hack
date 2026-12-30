@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils"
 import {
   selectCanRedo,
   selectCanUndo,
+  selectIsDirty,
   useStudioStore,
 } from "@/store/studio"
 
@@ -61,6 +62,7 @@ export function Toolbar() {
   const projectPath = useStudioStore((state) => state.projectPath)
   const ui = useStudioStore((state) => state.ui)
   const canUndo = useStudioStore(selectCanUndo)
+  const isDirty = useStudioStore(selectIsDirty)
   const canRedo = useStudioStore(selectCanRedo)
   const undo = useStudioStore((state) => state.undo)
   const redo = useStudioStore((state) => state.redo)
@@ -224,6 +226,13 @@ export function Toolbar() {
 
       {/* Project name */}
       <div className="flex min-w-0 shrink items-center gap-1.5">
+        <span className="flex w-2 shrink-0 items-center">
+          {isDirty && (
+            <TooltipHint content={t("status.unsaved")}>
+              <span role="img" aria-label={t("status.unsaved")} className="size-2 rounded-full bg-primary" />
+            </TooltipHint>
+          )}
+        </span>
         <TooltipHint
           content={t("toolbar.projectNameTitle", {
             path: projectPath ?? t("toolbar.notSavedToFile"),

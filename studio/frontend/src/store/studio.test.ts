@@ -3,7 +3,9 @@ import test from "node:test"
 
 import type { EqConfig, StudioDocument, VBassConfig } from "@/lib/types"
 import { tauriBackend } from "@/lib/backend/tauri"
-import { enabledModules, projectModules } from "@/lib/module-access"
+import { projectModules } from "@/lib/module-access"
+import { resetEqToFlat } from "@/lib/eq"
+import stock from "@/lib/demo-stock.json"
 import { createDemoProject } from "@/lib/demo"
 import { diffDocuments } from "@/lib/diff"
 import { validateDocument } from "@/lib/validate"
@@ -91,6 +93,22 @@ test("store no longer exposes view-only bypass state", () => {
   assert.equal("bypassed" in state.ui, false)
 })
 
+test("flatten uses stock EQ0 for the selected config, is idempotent and undoable", () => {
+  loadFirmwareDoc(makeDoc())
+  const state = useStudioStore.getState
+  const before = state().document!
+  state().applyConfigEdit("eq-s", resetEqToFlat)
+  const flat = state().document!
+  assert.deepEqual(eqValueOf(state(), "eq-s"), stock.configs["eq-737b-62-0"].value)
+  assert.equal(flat.configs["eq-b"], before.configs["eq-b"])
+  state().applyConfigEdit("eq-s", resetEqToFlat)
+  assert.equal(state().document, flat)
+  state().undo()
+  assert.equal(state().document, before)
+  state().redo()
+  assert.equal(state().document, flat)
+})
+
 test("split EQ node resets all mode configs in one undoable operation without touching topology", () => {
   const base = makeDoc()
   loadFirmwareDoc(base)
@@ -128,7 +146,9 @@ test("split EQ node resets all mode configs in one undoable operation without to
   assert.equal(useStudioStore.getState().future.length, 0)
 })
 
-test("shared EQ and VBass configs restore entire value including real is_bypass", () => {
+test("shared EQ and VBass configs restore entire value including real is_bypass", context => {
+  useStudioStore.getState().setUnverifiedModules(true)
+  context.after(() => useStudioStore.getState().setUnverifiedModules(false))
   const base = makeDoc()
   loadFirmwareDoc(base)
   const s = useStudioStore.getState()
@@ -148,7 +168,9 @@ test("shared EQ and VBass configs restore entire value including real is_bypass"
   assert.deepEqual(vbValueOf("vb-sh"), makeVBass(1, 35), "real is_bypass and ratio restored to initial firmware values")
 })
 
-test("VBass live knob drag can return to baseline without leaving an edit", () => {
+test("VBass live knob drag can return to baseline without leaving an edit", context => {
+  useStudioStore.getState().setUnverifiedModules(true)
+  context.after(() => useStudioStore.getState().setUnverifiedModules(false))
   loadFirmwareDoc(makeDoc())
   const store = useStudioStore.getState()
   store.beginEdit()
@@ -161,7 +183,9 @@ test("VBass live knob drag can return to baseline without leaving an edit", () =
   assert.equal(selectIsDirty(useStudioStore.getState()), false)
 })
 
-test("VBass live updates commit as one undo and reject invalid bounds", () => {
+test("VBass live updates commit as one undo and reject invalid bounds", context => {
+  useStudioStore.getState().setUnverifiedModules(true)
+  context.after(() => useStudioStore.getState().setUnverifiedModules(false))
   loadFirmwareDoc(makeDoc())
   const store = useStudioStore.getState()
   store.beginEdit()
@@ -337,7 +361,9 @@ test("baseline follows current session: F1 -> F2 or F1 -> JSON never leaks F1 in
   assert.equal(eqValueOf(useStudioStore.getState(), "eq-s").global_gain, 6, "restored opened JSON baseline, consistent with A/B")
 })
 
-test("viewing a snapshot is read-only and does not touch workspace, then replace is single-undoable", () => {
+test("viewing a snapshot is read-only and does not touch workspace, then replace is single-undoable", context => {
+  useStudioStore.getState().setUnverifiedModules(true)
+  context.after(() => useStudioStore.getState().setUnverifiedModules(false))
   const ws = makeDoc("a", "Workspace")
   loadFirmwareDoc(ws)
   useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
@@ -393,14 +419,16 @@ test("unverified modules are opt-in and disabling preserves project values", () 
   assert.equal(state().unverifiedModules, false)
   const restricted = selectDisplayedDocument(state())!
   assert.equal(validateDocument(restricted).ok, true)
-  assert.equal(Object.keys(restricted.configs).length, 10)
-  for (const name of ["MDRC1Media", "MDRC2Media", "DynamicMedia", "DynamicEQMedia"]) {
-    assert.deepEqual(restricted.topology.nodes.find(n => n.protocolName === name)?.config, {})
+  for (const [id, entry] of Object.entries(baseline.configs)) {
+    assert.deepEqual(restricted.configs[id], entry.kind === "vbass" ? undefined : entry)
   }
-  const id = baseline.topology.nodes.find(n => n.protocolName === "DynamicMedia")!.config.standard
-  const change = () => state().editDynamics(id, config => {
-    if ("n_section" in config) config.bands[0].fc = 123
-  })
+  const vb = baseline.topology.nodes.find(n => n.protocolName === "VBassMedia")!
+  assert.deepEqual(restricted.topology.nodes.find(n => n.id === vb.id)?.config, {})
+  const id = vb.config.standard
+  const change = () => state().setVBassField(id, "ratio", 88)
+  state().toggleModule(id)
+  state().liveUpdateVBassField(id, "fc", 100)
+  assert.equal(state().pending, null)
   change()
   assert.equal(selectIsDirty(state()), false)
   state().setUnverifiedModules(true)
@@ -415,9 +443,8 @@ test("unverified modules are opt-in and disabling preserves project values", () 
   state().setUnverifiedModules(false)
 })
 
-test("dynamics edits respect shared modes, history, A/B and curve validation", context => {
-  useStudioStore.getState().setUnverifiedModules(true)
-  context.after(() => useStudioStore.getState().setUnverifiedModules(false))
+test("dynamics edits respect shared modes, history, A/B and curve validation", () => {
+  useStudioStore.getState().setUnverifiedModules(false)
   const { baseline } = createDemoProject()
   loadFirmwareDoc(baseline)
   const state = useStudioStore.getState
@@ -455,8 +482,20 @@ test("dynamics edits respect shared modes, history, A/B and curve validation", c
   assert.equal(validateDocument(state().document).ok, true)
 })
 
+// Emulate projects saved before dynamics and media controls were introduced.
+function legacyProject() {
+  const doc = cloneDoc(createDemoProject().baseline)
+  for (const [id, entry] of Object.entries(doc.configs)) {
+    if (entry.kind !== "eq" && entry.kind !== "vbass") delete doc.configs[id]
+  }
+  for (const node of doc.topology.nodes) {
+    node.config = Object.fromEntries(Object.entries(node.config).filter(([, id]) => doc.configs[id]))
+  }
+  return doc
+}
+
 test("old snapshots expose current controls and persist only edited mode bindings", context => {
-  const legacy = enabledModules(createDemoProject().baseline, false)
+  const legacy = legacyProject()
   const state = useStudioStore.getState
   state().setUnverifiedModules(true)
   context.after(() => state().setUnverifiedModules(false))
@@ -483,9 +522,9 @@ test("old snapshots expose current controls and persist only edited mode binding
   assert.equal(Object.keys(state().document!.configs).length, 20)
 })
 
-test("shared media edits on older snapshots are opt-in and reversible", context => {
+test("shared media edits on older snapshots work by default and are reversible", context => {
   const state = useStudioStore.getState
-  const legacy = enabledModules(createDemoProject().baseline, false)
+  const legacy = legacyProject()
   state().replaceWorkspaceWithLoaded(legacy)
   context.after(() => state().setUnverifiedModules(false))
   const output = () => projectModules(state().document!)
@@ -498,9 +537,6 @@ test("shared media edits on older snapshots are opt-in and reversible", context 
     const id = node.config.standard
     assert.equal(node.config.bass, id)
     state().setUnverifiedModules(false)
-    state().editMedia(id, field, next)
-    assert.equal(output().configs[id], undefined)
-    state().setUnverifiedModules(true)
     state().editMedia(id, field, 25000)
     assert.equal(output().configs[id], undefined)
     state().editMedia(id, field, next, true)
@@ -565,13 +601,54 @@ test("revealModification switches context atomically to the changed parameter wi
     field: "dyn.gain_db",
     bandIndex: null,
   })
-  assert.equal(state().unverifiedModules, true)
+  assert.equal(state().unverifiedModules, false)
   assert.equal(state().ui.selectedNodeId, "n-gain")
   assert.equal(state().modificationFocus?.kind, "gain")
   assert.equal(state().modificationFocus?.nonce, 1, "loading a document resets previous focus token")
 
+  state().revealModification({
+    nodeId: "n-vb", configId: "vb-sh", modes: ["standard"], field: "ratio", bandIndex: null,
+  })
+  assert.equal(state().unverifiedModules, true)
   state().setModSheetOpen(false)
   state().setUnverifiedModules(false)
+})
+
+test("rail and flow layout survive project changes and persist independently", context => {
+  const state = useStudioStore.getState
+  const originalUi = state().ui
+  const host = globalThis as { window?: unknown }
+  const previousWindow = host.window
+  const values = new Map<string, string>()
+  host.window = { localStorage: {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  } }
+  context.after(() => {
+    if (previousWindow === undefined) delete host.window
+    else host.window = previousWindow
+    useStudioStore.setState({ ui: originalUi })
+  })
+  const check = (rail: boolean, flow: boolean) => {
+    const expected = { nodeRailCollapsed: rail, flowCollapsed: flow, splitRatio: 0.7, nodeRailWidth: 188 }
+    assert.deepEqual(JSON.parse(values.get("misp-studio.ui-layout")!), expected)
+    for (const [key, value] of Object.entries(expected)) assert.equal(state().ui[key as keyof typeof expected], value)
+  }
+  state().loadDemo()
+  state().setNodeRailWidth(188)
+  state().setSplitRatio(0.7)
+  state().setNodeRailCollapsed(true)
+  state().setFlowCollapsed(true)
+  check(true, true)
+  state().closeProject()
+  state().loadDocument(makeDoc(), { baselineKind: "firmware" })
+  check(true, true)
+  state().setNodeRailCollapsed(false)
+  state().replaceWorkspaceWithLoaded(makeDoc())
+  check(false, true)
+  state().setFlowCollapsed(false)
+  state().loadDemo()
+  check(false, false)
 })
 
 test("preview confirmation setting defaults on, persists locally and survives project reload", context => {

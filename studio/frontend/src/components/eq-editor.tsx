@@ -2,6 +2,7 @@ import { MediaEditor } from "./media-editor"
 import { isMediaKind } from "@/lib/media-effects"
 import { useEffect, useMemo, useRef } from "react"
 import {
+  AlignVerticalJustifyCenterIcon,
   Link2Icon,
   LockIcon,
   RotateCcwIcon,
@@ -9,7 +10,7 @@ import {
 import { Popover } from "radix-ui"
 
 import { BandInspector, BandSelector } from "@/components/band-inspector"
-import { isReferenceValue } from "@/lib/module-access"
+import { isReferenceValue, isUnverifiedKind } from "@/lib/module-access"
 import { DynamicsEditor } from "./dynamics-editor"
 import { VBassEditor } from "@/components/vbass-editor"
 import { EqGraph } from "@/components/eq-graph"
@@ -27,6 +28,7 @@ import {
   resolveBaselineNodeConfig,
   resolveNodeConfig,
 } from "@/lib/nodes"
+import { LIMITS, resetEqToFlat } from "@/lib/eq"
 import { modeLabel } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { selectDisplayedBaseline, selectDisplayedDocument, useStudioStore } from "@/store/studio"
@@ -53,6 +55,7 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
   const workspaceBaselineKind = useStudioStore((state) => state.baselineKind)
   const baselineKind = isViewingHistory ? "firmware" : workspaceBaselineKind
   const ui = useStudioStore((state) => state.ui)
+  const applyConfigEdit = useStudioStore((state) => state.applyConfigEdit)
   const resetNodeToInitial = useStudioStore((state) => state.resetNodeToInitial)
   const selectNode = useStudioStore((state) => state.selectNode)
   const modificationFocus = useStudioStore((state) => state.modificationFocus)
@@ -118,7 +121,7 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
     const source = state.viewingSnapshot?.document ?? state.document
     const id = source?.topology.nodes.find(n => n.id === ui.selectedNodeId)?.config[ui.mode]
     const kind = id && source?.configs[id]?.kind
-    return !!kind && kind !== "eq" && kind !== "vbass"
+    return isUnverifiedKind(kind)
   })
 
   const activeNode = useMemo(() => {
@@ -200,6 +203,19 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {editable ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={readOnly || !eqConfigId || eqConfig?.bands.length !== LIMITS.maxBands}
+              title={t(shared ? "eq.resetFlatShared" : "eq.resetFlatCurrent")}
+              onClick={() => eqConfigId && applyConfigEdit(eqConfigId, resetEqToFlat)}
+            >
+              <AlignVerticalJustifyCenterIcon data-icon="inline-start" />
+              {t("eq.resetFlat")}
+            </Button>
+          ) : null}
           {editable ? (
             <Popover.Root>
               <Popover.Trigger asChild>

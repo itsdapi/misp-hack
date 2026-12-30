@@ -183,6 +183,8 @@ export const en: Record<MessageKey, string> = {
   "welcome.entrySnapshotDesc": "Browse local snapshots and restore any saved version",
   "welcome.entryDemoDesc": "Explore the full tuning workspace without a device",
   "welcome.recentTitle": "Recent",
+  "welcome.showAll": "Show all",
+  "welcome.allRecent": "All recent items",
   "welcome.recentSubtitle": "JSON projects & snapshots · sorted by last operation",
   "welcome.recentEmpty": "No recent items yet",
   "welcome.recentEmptyHint": "Open or save JSON files, or create or open snapshots to see them here",
@@ -262,6 +264,9 @@ export const en: Record<MessageKey, string> = {
   "eq.sharedBadge": "Shared config",
   "eq.sharedBadgeTitle": "Every mode references the same config; edits affect all modes at once",
   "eq.baselineBadge": "Baseline A · read-only",
+  "eq.resetFlat": "Flatten EQ",
+  "eq.resetFlatCurrent": "Reset this mode to stock EQ0 frequencies, filter types and Q. Zero all gains and disable advanced HP/LP. Undo available.",
+  "eq.resetFlatShared": "Reset all modes sharing this EQ to stock EQ0 frequencies, filter types and Q. Zero all gains and disable advanced HP/LP. Undo available.",
   "eq.resetInitial": "Reset to initial",
   "eq.resetInitialTooltip":
     "Restore this node's parameters in all modes to their values when the firmware was first imported. Local and undoable only; nothing is sent to or flashed on the speaker.",
@@ -302,8 +307,9 @@ export const en: Record<MessageKey, string> = {
   "eq.slopeTitle": "Shelf slope S · drag up/down",
   "eq.qDisabledTitle": "This filter type has no adjustable Q",
   "eq.filterType": "Filter type",
-  "eq.unplottedNotice":
-    "Advanced HP/LP store filter order in the gain field, so their response is not plotted; values remain editable and saved to the Document.",
+  "eq.hpEstimateOn": "Butterworth estimate on · HP orders 2 & 3",
+  "eq.hpEstimateOff": "Estimate HP orders 2 & 3",
+  "eq.unplottedNotice": "Advanced HP/LP gain stores order (0 disables). The graph can estimate order 2 and 3 HP using a Butterworth model that ignores Q. Firmware behavior is unconfirmed. Other orders and advanced LP are omitted.",
   "eq.selectBandPrompt": "Select a band to edit frequency, gain, and Q.",
 
   // EQ graph
@@ -547,6 +553,8 @@ export const en: Record<MessageKey, string> = {
   "signal.showAll": "Show all nodes",
   "signal.mediaOnlyTitle": "Show only nodes in the Media pipeline",
   "signal.mediaOnly": "Media chain only",
+  "signal.expand": "Expand signal flow",
+  "signal.collapse": "Collapse signal flow",
   "signal.resetLayout": "Reset layout",
   "signal.zoomInAria": "Zoom in canvas",
   "signal.zoomIn": "Zoom in",

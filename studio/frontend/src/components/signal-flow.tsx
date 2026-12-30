@@ -16,6 +16,8 @@ import {
   type NodeTypes,
 } from "@xyflow/react"
 import {
+  ChevronDownIcon,
+  ChevronUpIcon,
   Maximize2Icon,
   MinusIcon,
   PlusIcon,
@@ -235,7 +237,13 @@ function buildEdges(
   return { edges, hiddenCount }
 }
 
-function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
+interface SignalFlowProps {
+  diffs: NodeDiff[]
+  collapsed: boolean
+  onToggle: () => void
+}
+
+function SignalFlowCanvas({ diffs, collapsed, onToggle }: SignalFlowProps) {
   const { t, locale } = useI18n()
   const doc = useStudioStore(selectDisplayedDocument)
   const baseline = useStudioStore(selectDisplayedBaseline)
@@ -321,7 +329,7 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
   }, [doc, baseline, ui.mode, ui.selectedNodeId, ui.nodePositions, diffsByNode, visibleIds, bands, setNodes, locale])
 
   useEffect(() => {
-    if (!topologyNodesRef) return
+    if (!topologyNodesRef || collapsed) return
     if (fitPending.current !== null) cancelAnimationFrame(fitPending.current)
     const instant = firstFitRef.current
     firstFitRef.current = false
@@ -333,7 +341,7 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
       if (fitPending.current !== null) cancelAnimationFrame(fitPending.current)
       fitPending.current = null
     }
-  }, [topologyNodesRef, topologyEdgesRef, visibleIds, focusSelectedNode])
+  }, [topologyNodesRef, topologyEdgesRef, visibleIds, focusSelectedNode, collapsed])
 
   // Selecting a node (rail, canvas or editor shortcut) centers and zooms to it.
   useEffect(() => {
@@ -349,13 +357,14 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
 
   if (!doc) return null
 
+  const toggleLabel = t(collapsed ? "signal.expand" : "signal.collapse")
   const handleResetLayout = () => {
     resetLayout()
     window.setTimeout(() => focusSelectedNode(220), 40)
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#0d0f0e]">
+    <div className="flex min-h-0 flex-auto flex-col bg-[#0d0f0e]">
       <div className="flex h-[37px] shrink-0 items-center gap-2 border-b border-border bg-[#101212] px-3">
         <div className="flex min-w-[90px] shrink-0 items-center gap-2">
           <span className="whitespace-nowrap text-[10px] font-semibold tracking-tight text-foreground">{t("signal.title")}</span>
@@ -378,12 +387,12 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
                 })}
           </span>
           <TooltipHint content={t("signal.focusSelectedTitle")}>
-            <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={() => focusSelectedNode(200)}>
+            <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" disabled={collapsed} onClick={() => focusSelectedNode(200)}>
               {t("signal.focusSelected")}
             </Button>
           </TooltipHint>
           <TooltipHint content={t("signal.fitAllTitle")}>
-            <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" onClick={() => fitOverview(260)}>
+            <Button type="button" variant="ghost" size="xs" className="flow-action h-6 shrink-0 rounded-none px-1 text-[9px]" disabled={collapsed} onClick={() => fitOverview(260)}>
               {t("signal.fitAll")}
             </Button>
           </TooltipHint>
@@ -416,9 +425,22 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
             {t("signal.resetLayout")}
           </Button>
         </div>
+        <TooltipHint content={toggleLabel}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="flow-action shrink-0 rounded-none"
+            aria-label={toggleLabel}
+            aria-expanded={!collapsed}
+            onClick={onToggle}
+          >
+            {collapsed ? <ChevronUpIcon /> : <ChevronDownIcon />}
+          </Button>
+        </TooltipHint>
       </div>
 
-      <div ref={containerRef} className="relative min-h-0 flex-1">
+      {!collapsed && <div ref={containerRef} className="relative min-h-0 flex-1">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -482,15 +504,15 @@ function SignalFlowCanvas({ diffs }: { diffs: NodeDiff[] }) {
             </TooltipHint>
           </Panel>
         </ReactFlow>
-      </div>
+      </div>}
     </div>
   )
 }
 
-export function SignalFlow({ diffs }: { diffs: NodeDiff[] }) {
+export function SignalFlow(props: SignalFlowProps) {
   return (
     <ReactFlowProvider>
-      <SignalFlowCanvas diffs={diffs} />
+      <SignalFlowCanvas {...props} />
     </ReactFlowProvider>
   )
 }

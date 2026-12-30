@@ -18,6 +18,8 @@ export function StudioWorkspace() {
   const railCollapsed = useStudioStore((state) => state.ui.nodeRailCollapsed)
   const setRailWidth = useStudioStore((state) => state.setNodeRailWidth)
   const containerRef = useRef<HTMLDivElement>(null)
+  const flowCollapsed = useStudioStore((state) => state.ui.flowCollapsed)
+  const setFlowCollapsed = useStudioStore((state) => state.setFlowCollapsed)
   const [dragging, setDragging] = useState(false)
   const [railDragging, setRailDragging] = useState(false)
   const railDragStart = useRef<{ x: number; width: number } | null>(null)
@@ -74,12 +76,12 @@ export function StudioWorkspace() {
       <section
         aria-label={t("workspace.editorAria")}
         className="flex min-h-0 shrink-0 overflow-hidden"
-        style={{ flexBasis: `${splitRatio * 100}%` }}
+        style={{ flex: flowCollapsed ? "1 1 0%" : `0 0 ${splitRatio * 100}%` }}
       >
         <EqEditor diffs={diffs} />
       </section>
 
-      <div
+      {!flowCollapsed && <div
         role="separator"
         aria-orientation="horizontal"
         aria-label={t("workspace.splitterAria")}
@@ -138,10 +140,13 @@ export function StudioWorkspace() {
             dragging && "bg-primary"
           )}
         />
-      </div>
+      </div>}
 
-      <section aria-label={t("workspace.flowAria")} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <SignalFlow diffs={diffs} />
+      <section
+        aria-label={t("workspace.flowAria")}
+        className={cn("flex min-h-0 flex-col overflow-hidden", flowCollapsed ? "flex-none border-t border-border" : "flex-1")}
+      >
+        <SignalFlow diffs={diffs} collapsed={flowCollapsed} onToggle={() => setFlowCollapsed(!flowCollapsed)} />
       </section>
       </div>
       </div>

@@ -44,6 +44,22 @@ export const CONTROL_DEFAULTS = {
   iir_type: 2,
 } as const
 
+// Stock Eq0Media layout. Keep this independent of the user's edited EQ0.
+const FLAT_EQ_FREQUENCIES = [25, 53, 112, 238, 505, 1070, 2268, 4807, 10190, 21599, 40, 18000]
+
+export function resetEqToFlat(config: EqConfig) {
+  if (config.bands.length !== FLAT_EQ_FREQUENCIES.length) return
+  config.global_gain = 0
+  config.bands.forEach((band, i) => {
+    Object.assign(band, {
+      freq: FLAT_EQ_FREQUENCIES[i],
+      gain_db: 0,
+      q: 0.7,
+      iir_type: i === 10 ? 7 : i === 11 ? 8 : 2,
+    })
+  })
+}
+
 export interface FilterTypeInfo {
   value: number
   label: string
@@ -85,7 +101,7 @@ export function isComputedBand(band: Band) {
  *   2 Bell        RBJ peaking, Q direct
  *   3 HS / 4 LS   RBJ shelf with shelf slope S stored in the Q field
  *   5 HS-Q / 6 LS-Q  RBJ shelf with Q direct
- * Types 7/8 store filter order in the gain field and stay unplotted.
+ * Types 7/8 store order in the gain field and have no confirmed biquad model.
  */
 export function biquadCoeffs(band: Band, fs = SAMPLE_RATE) {
   if (!isComputedBand(band)) return null
@@ -202,14 +218,36 @@ export function bandResponseDb(band: Band, freqs: number[], fs = SAMPLE_RATE) {
   return freqs.map((f) => biquadMagnitudeDb(coeffs, f, fs))
 }
 
+// Only model the two orders on the stock bass path. This is a visual estimate.
+export function canEstimateHighPass(band: Band, fs = SAMPLE_RATE) {
+  return band.iir_type === 7 && (band.gain_db === 2 || band.gain_db === 3)
+    && band.freq > 0 && band.freq < fs / 2
+}
+
+export function estimatedHighPassDb(band: Band, freqs: number[], fs = SAMPLE_RATE) {
+  if (!canEstimateHighPass(band, fs)) return null
+  const cutoff = Math.tan(Math.PI * band.freq / fs)
+  return freqs.map((f) => {
+    const ratio = cutoff / Math.tan(Math.PI * clamp(f, 1, fs * 0.499) / fs)
+    return -10 * Math.log10(1 + ratio ** (2 * band.gain_db))
+  })
+}
+
 export function compositeResponseDb(
   config: Pick<EqConfig, "global_gain" | "bands">,
   freqs: number[],
-  fs = SAMPLE_RATE
+  fs = SAMPLE_RATE,
+  estimateHighPass = false
 ) {
   const out = new Array<number>(freqs.length).fill(Number(config.global_gain) || 0)
   for (const band of config.bands) {
-    if (!isComputedBand(band)) continue
+    if (!isComputedBand(band)) {
+      const estimate = estimateHighPass && estimatedHighPassDb(band, freqs, fs)
+      if (estimate) {
+        for (let i = 0; i < freqs.length; i++) out[i] += estimate[i]
+      }
+      continue
+    }
     if (band.iir_type !== 0 && band.iir_type !== 1 && Math.abs(Number(band.gain_db) || 0) < 1e-9) continue
     const coeffs = biquadCoeffs(band, fs)
     if (!coeffs) continue

@@ -34,7 +34,7 @@ import type {
   VBassConfig,
 } from "@/lib/types"
 import { clamp } from "@/lib/utils"
-import { enabledModules, withModuleDefaults } from "@/lib/module-access"
+import { enabledModules, isUnverifiedKind, withModuleDefaults } from "@/lib/module-access"
 import { validDynamics } from "@/lib/dynamics"
 import { isValidVBassValue } from "@/lib/vbass"
 
@@ -184,6 +184,7 @@ export interface StudioState {
   setSplitRatio: (ratio: number, immediate?: boolean) => void
   setNodeRailWidth: (width: number, immediate?: boolean) => void
   setNodeRailCollapsed: (collapsed: boolean) => void
+  setFlowCollapsed: (collapsed: boolean) => void
   updateNodePosition: (nodeId: string, position: Point) => void
   resetLayout: () => void
   setShowReference: (show: boolean) => void
@@ -220,7 +221,12 @@ export const NODE_RAIL_MIN_WIDTH = 140
 export const NODE_RAIL_DEFAULT_WIDTH = 164
 export const NODE_RAIL_MAX_WIDTH = 260
 const UI_LAYOUT_KEY = "misp-studio.ui-layout"
-const DEFAULT_LAYOUT = { splitRatio: 0.65, nodeRailWidth: NODE_RAIL_DEFAULT_WIDTH, nodeRailCollapsed: false }
+const DEFAULT_LAYOUT = { splitRatio: 0.65, nodeRailWidth: NODE_RAIL_DEFAULT_WIDTH, nodeRailCollapsed: false, flowCollapsed: false }
+
+function layoutOf({ splitRatio, nodeRailWidth, nodeRailCollapsed, flowCollapsed }: UiState) {
+  return { splitRatio, nodeRailWidth, nodeRailCollapsed, flowCollapsed }
+}
+
 function readUiLayout() {
   try {
     if (typeof window === "undefined") return DEFAULT_LAYOUT
@@ -230,16 +236,17 @@ function readUiLayout() {
     return {
       splitRatio: typeof value.splitRatio === "number" && Number.isFinite(value.splitRatio) ? clamp(value.splitRatio, 0.3, 0.8) : DEFAULT_LAYOUT.splitRatio,
       nodeRailWidth: typeof value.nodeRailWidth === "number" && Number.isFinite(value.nodeRailWidth) ? clamp(value.nodeRailWidth, NODE_RAIL_MIN_WIDTH, NODE_RAIL_MAX_WIDTH) : DEFAULT_LAYOUT.nodeRailWidth,
+      flowCollapsed: typeof value.flowCollapsed === "boolean" ? value.flowCollapsed : DEFAULT_LAYOUT.flowCollapsed,
       nodeRailCollapsed: typeof value.nodeRailCollapsed === "boolean" ? value.nodeRailCollapsed : DEFAULT_LAYOUT.nodeRailCollapsed,
     }
   } catch { return DEFAULT_LAYOUT }
 }
 let layoutWriteTimer: ReturnType<typeof setTimeout> | null = null
-let queuedLayout: Pick<UiState, "splitRatio" | "nodeRailWidth" | "nodeRailCollapsed"> | null = null
+let queuedLayout: typeof DEFAULT_LAYOUT | null = null
 function persistUiLayout(ui: UiState) {
   if (typeof window === "undefined") return
   if (layoutWriteTimer) clearTimeout(layoutWriteTimer)
-  queuedLayout = { splitRatio: ui.splitRatio, nodeRailWidth: ui.nodeRailWidth, nodeRailCollapsed: ui.nodeRailCollapsed }
+  queuedLayout = layoutOf(ui)
   layoutWriteTimer = setTimeout(() => {
     layoutWriteTimer = null
     try {
@@ -251,7 +258,7 @@ function persistUiLayout(ui: UiState) {
 function persistUiLayoutNow(ui: UiState) {
   if (layoutWriteTimer) clearTimeout(layoutWriteTimer)
   layoutWriteTimer = null
-  queuedLayout = { splitRatio: ui.splitRatio, nodeRailWidth: ui.nodeRailWidth, nodeRailCollapsed: ui.nodeRailCollapsed }
+  queuedLayout = layoutOf(ui)
   try { if (typeof window !== "undefined") window.localStorage.setItem(UI_LAYOUT_KEY, JSON.stringify(queuedLayout)) } catch { /* storage may be unavailable */ }
   queuedLayout = null
 }
@@ -287,7 +294,7 @@ function candidateModeSafe(doc: StudioDocument, mode: string) {
   return doc.modes.includes(mode) ? mode : doc.modes[0]
 }
 
-function loadedState(source: StudioDocument, options: LoadDocumentOptions) {
+function loadedState(source: StudioDocument, options: LoadDocumentOptions, currentUi: UiState) {
   const document = withModuleDefaults(source)
   const mode = candidateModeSafe(document, "standard")
   const positions = computeLayout(document)
@@ -310,6 +317,7 @@ function loadedState(source: StudioDocument, options: LoadDocumentOptions) {
     unsavedIntent: null as UnsavedIntent | null,
     ui: {
       ...initialUi,
+      ...layoutOf(currentUi),
       mode,
       selectedNodeId: pickInitialSelection(document, mode),
       selectedBandIndex: 0,
@@ -366,7 +374,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     const entry = doc.configs[input.configId]
     const mode = resolveModificationMode(doc, input.nodeId, input.configId, input.modes, state.ui.mode)
     const modeChanged = mode !== state.ui.mode
-    const needsUnverified = Boolean(entry && entry.kind !== "eq" && entry.kind !== "vbass" && !state.unverifiedModules)
+    const needsUnverified = isUnverifiedKind(entry?.kind) && !state.unverifiedModules
 
     let selectedBandIndex =
       state.ui.selectedNodeId === input.nodeId ? state.ui.selectedBandIndex : 0
@@ -402,12 +410,12 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   },
 
   loadDocument: (document, options) => {
-    set({ ...loadedState(document, options), snapshots: get().snapshots })
+    set({ ...loadedState(document, options, get().ui), snapshots: get().snapshots })
   },
 
   loadDemo: () => {
     const { document, baseline } = createDemoProject()
-    set({ ...loadedState(document, { baselineKind: "demo", baseline }), snapshots: get().snapshots })
+    set({ ...loadedState(document, { baselineKind: "demo", baseline }, get().ui), snapshots: get().snapshots })
   },
 
   closeProject: () => {
@@ -422,7 +430,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       past: [],
       future: [],
       pending: null,
-      ui: { ...initialUi },
+      ui: { ...initialUi, ...layoutOf(get().ui) },
       lastPreview: null,
       previewRunning: false,
       previewPending: null,
@@ -507,7 +515,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
 
   editMedia: (id, field, value, live = false) => {
     const state = get()
-    if (!state.unverifiedModules || !state.document || state.viewingSnapshot || state.ui.compare === "A") return
+    if (!state.document || state.viewingSnapshot || state.ui.compare === "A") return
     const current = state.document
     const entry = current.configs[id]
     if (!entry || !isMediaKind(entry.kind) || !Object.hasOwn(entry.value, field)) return
@@ -527,7 +535,6 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
 
   editDynamics: (id, update, live = false) => {
     const state = get()
-    if (!state.unverifiedModules) return
     if (!state.document || state.viewingSnapshot || state.ui.compare === "A") return
     const current = state.document
     const next = produce(current, (draft) => {
@@ -656,7 +663,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   setVBassField: (configId, field, value) => {
     const state = get()
     const doc = state.document
-    if (!doc || state.viewingSnapshot || state.ui.compare === "A") return
+    if (!state.unverifiedModules || !doc || state.viewingSnapshot || state.ui.compare === "A") return
     const entry = doc.configs[configId]
     if (!entry || entry.kind !== "vbass" || !isValidVBassValue(field, value)) return
     if (entry.value[field] === value) return
@@ -670,7 +677,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
 
   liveUpdateVBassField: (configId, field, value) => {
     const state = get()
-    if (!state.document || state.viewingSnapshot || state.ui.compare === "A" || !isValidVBassValue(field, value)) return
+    if (!state.unverifiedModules || !state.document || state.viewingSnapshot || state.ui.compare === "A" || !isValidVBassValue(field, value)) return
     const currentEntry = state.document.configs[configId]
     if (!currentEntry || currentEntry.kind !== "vbass" || currentEntry.value[field] === value) return
     const base = state.pending ?? state.document
@@ -743,6 +750,12 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
 
   setNodeRailCollapsed: (collapsed) => set((state) => {
     const ui = { ...state.ui, nodeRailCollapsed: collapsed }
+    persistUiLayoutNow(ui)
+    return { ui }
+  }),
+
+  setFlowCollapsed: (collapsed) => set((state) => {
+    const ui = { ...state.ui, flowCollapsed: collapsed }
     persistUiLayoutNow(ui)
     return { ui }
   }),
@@ -995,7 +1008,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   replaceWorkspaceWithLoaded: (document) => {
     const prev = get()
     const prevDoc = prev.document
-    const base = loadedState(document, { baselineKind: "snapshot" })
+    const base = loadedState(document, { baselineKind: "snapshot" }, prev.ui)
     const selectedStillValid =
       prev.ui.selectedNodeId &&
       document.topology.nodes.some((n) => n.id === prev.ui.selectedNodeId)
