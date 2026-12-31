@@ -122,6 +122,7 @@ def build_preview_batches(
 class _SerialSession:
     def __init__(self, port: str):
         self.port = port
+        self.trace: list[dict[str, Any]] | None = None
         self.rx = None
         self.tx = None
         self.close = None
@@ -149,10 +150,20 @@ class _SerialSession:
             else:
                 break
 
-    def exchange(self, payload: bytes, sq: int, timeout: float) -> list[tuple[int, int, bytes]]:
-        self.tx(cfg.frame(payload, sq=sq))
-        deadline = time.monotonic() + timeout
+    def exchange(self, payload: bytes, sq: int, timeout: float, batch=None) -> list[tuple[int, int, bytes]]:
+        frame = cfg.frame(payload, sq=sq)
         buf = bytearray()
+        event = None
+        if self.trace is not None:
+            event = {"sq": sq, "kind": batch["kind"] if batch else "probe",
+                     "records": batch["records"] if batch else [], "tx": frame,
+                     "rx": buf, "sent": False, "replies": []}
+            self.trace.append(event)
+        self.tx(frame)
+        if event is not None:
+            event["sent"] = True
+        deadline = time.monotonic() + timeout
+        replies = []
         while time.monotonic() < deadline:
             chunk = self.rx(4096)
             if chunk:
@@ -161,10 +172,15 @@ class _SerialSession:
                     break
                 replies = [reply for reply in cfg.parse_reply(bytes(buf)) if reply[1] == (sq & 0xFF)]
                 if replies:
-                    return replies
+                    break
             elif time.monotonic() >= deadline:
                 break
-        return [reply for reply in cfg.parse_reply(bytes(buf)) if reply[1] == (sq & 0xFF)]
+        if not replies:
+            replies = [reply for reply in cfg.parse_reply(bytes(buf)) if reply[1] == (sq & 0xFF)]
+        if event is not None:
+            event["replies"] = [{"channel": ch, "payload": data,
+                                 "tag": _reply_tag(data) if batch else None} for ch, _, data in replies]
+        return replies
 
 
 def _reply_tag(payload: bytes) -> str:
@@ -196,6 +212,7 @@ def run_preview(
     reply_timeout: float = REPLY_TIMEOUT,
     probe_timeout: float = PROBE_TIMEOUT,
     merge_limit: int = MAX_MERGE_RECORDS,
+    trace: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Submit the full supported configuration for ``mode`` and return a result."""
     if not isinstance(mode, str):
@@ -236,6 +253,7 @@ def run_preview(
         return base_result
 
     session = _SerialSession(ports[0])
+    session.trace = trace
     try:
         session.open()
     except (Exception, SystemExit) as error:
@@ -266,7 +284,7 @@ def run_preview(
         sq = 0x02
         for batch_index, batch in enumerate(batches):
             base_result["batches"]["attempted"] += 1
-            replies = session.exchange(batch["payload"], sq, reply_timeout)
+            replies = session.exchange(batch["payload"], sq, reply_timeout, batch)
             if not replies:
                 base_result["status"] = "partial" if base_result["batches"]["applied"] > 0 else "failed"
                 base_result["error"] = (

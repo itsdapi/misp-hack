@@ -121,6 +121,7 @@ export const en: Record<MessageKey, string> = {
   "toolbar.requiresHardware": "Needs hardware",
   "toolbar.importFirmware": "Import local firmware…",
   "toolbar.openStudioConfig": "Open Studio project…",
+  "toolbar.loadFactoryTuning": "Load factory tuning",
   "toolbar.saveGroup": "Save & offline build",
   "toolbar.save": "Save",
   "toolbar.saveAs": "Save as…",
@@ -747,6 +748,7 @@ export const en: Record<MessageKey, string> = {
   "project.hardwareBusyDesc": "Wait for the current extraction or flash task to finish before previewing.",
   "hw.error.deviceBusy": "Speaker operation in progress",
   "hw.error.deviceBusyDesc": "Wait for the current preview or hardware task to finish before starting another operation.",
+  "project.error.previewLog": "Could not save or rotate the preview log",
   "project.error.previewValidation": "Config validation failed: {error}",
 
   // Hardware actions

@@ -356,7 +356,17 @@ def dispatch(request: dict[str, Any]) -> Any:
     if operation == "preview":
         from misp.preview import run_preview
 
-        return run_preview(payload["document"], payload["mode"])
+        from misp.preview_log import save_preview
+
+        trace = []
+        started = time.time()
+        result = run_preview(payload["document"], payload["mode"], trace=trace)
+        try:
+            save_preview(payload, result, trace, started, _atomic_write)
+        except Exception as error:
+            result["logError"] = str(error)
+            result["warnings"].append(f"Could not save preview log: {error}")
+        return result
     if operation == "sound_flash_prepare":
         from misp.hardware_jobs import prepare_device_tuning
 

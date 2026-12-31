@@ -35,7 +35,7 @@ All runtime EQ blocks are 200 bytes:
 
 ```text
 f32 global_gain
-u8  0
+u8  is_bypass (1 on stock Eq0Media, 0 on the other five Media EQs)
 u8  seg_num = 12
 u16 0
 12 × eq_seg_info:
@@ -319,7 +319,7 @@ Acoustic sweep measurements (ECM8000; two-run averaged; baseline/test differenti
 - Sample rate was identified with a 15 kHz, -18 dB, Q8 bell on `EQ75Media`: RMS 0.13 dB at 44.1 kHz vs 0.66 dB at 48 kHz.
 - Types 0–6 matched RBJ models within about 0.1–0.6 dB across cut, boost (-24…+24 dB), and Q/S boundary tests (Q 0.1–20, S 0.1–2).
 - Studio omits types 7/8 by default. The optional Butterworth estimate plots type 7 orders 2 and 3 for the displayed EQ node and its reference. It ignores Q and leaves playback and stored parameters unchanged.
-- Live EQ writes beyond band 9 are unsafe: the online overlay allocates 10 segments (`default_section = 10`), so writing bands 10/11 can corrupt memory. Also, when a live overlay is first created, explicitly set `is_bypass` and `global_gain` (stock: `EQ77Media` +17.7 dB, `EQ75Media` +7.0 dB) before measuring.
+- The initial live EQ cache has ten records. Keep writes within its capacity and preserve the stored bypass and global gain. See the [slot 11/12 audit](eq-tail-analysis.md) for the distinction between file records, cache capacity and filter sections.
 
 ### Stock bass roll-off below 50 Hz
 

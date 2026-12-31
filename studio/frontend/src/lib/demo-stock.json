@@ -1,7 +1,7 @@
 {
   "format": "misp-studio",
   "version": 2,
-  "name": "Xiaomi Sound Party · 原厂示例基准",
+  "name": "xiaomi_sound_party_stock_dump1",
   "device": {
     "model": "Xiaomi Sound Party (MDZ-39-DB)",
     "profileId": "mdz-39-db.stock-v4",

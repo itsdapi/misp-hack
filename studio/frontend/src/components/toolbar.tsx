@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import {
   AudioWaveformIcon,
   DownloadIcon,
+  FactoryIcon,
   FileJsonIcon,
   FileOutputIcon,
   FileUpIcon,
@@ -174,6 +175,10 @@ export function Toolbar() {
               {opening ? <LoadingIcon /> : <FileJsonIcon />}
               {t("toolbar.openStudioConfig")}
               <DropdownMenuShortcut>Ctrl O</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={importing || opening} onSelect={() => actions.loadFactoryTuning()}>
+              <FactoryIcon />
+              {t("toolbar.loadFactoryTuning")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />

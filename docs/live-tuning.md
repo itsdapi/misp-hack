@@ -178,6 +178,81 @@ RX: 5a aa a5 c2 57 04 00 00 55 4f 4b   # OK
 - Shared vs per-mode only affects how `stream.bin` stores parameters, not live
   persistence.
 
+### USB mode notification
+
+The [JL701N SDK header](https://gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0/-/raw/a72c3562262c3893b48a8fd136a215a31d9d842f/SDK/interface/media/effects/effects_adj.h) defines `EFF_MODE_CMD = 0x502`.
+The packed payload is little-endian `<IHHH` (command, pipeline UUID, mode count,
+mode index). The stock Media pipeline is `0x1408` with two modes.
+
+On 2026-12-31, `jl701n_V100-@20250212-$33cdc64c` acknowledged both USB CDC
+notifications five seconds apart. Frames include the transport header.
+
+| Requested mode | TX | Reply |
+|---|---|---|
+| BASS | `5a aa a5 a9 2c 0c 00 21 02 02 05 00 00 08 14 02 00 01 00` | SQ 2, OK |
+| Standard | `5a aa a5 d1 c7 0c 00 21 03 02 05 00 00 08 14 02 00 00 00` | SQ 3, OK |
+
+The reference `eff_mode_switch()` only logs the fields and the dispatcher returns
+success. An ACK alone establishes neither a hardware mode change nor a reload
+of the stored DSP configuration. Keep this separate from the physical button test.
+
+### EQ77 segment count and update order (2026-12-31)
+
+On the stock Xiaomi Sound Party, all 23 stored EQ blocks have type 7 then
+type 8 at indices 10 and 11. The [JL701N audio_eq.h](https://gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0/-/raw/a72c3562262c3893b48a8fd136a215a31d9d842f/SDK/interface/media/effects/audio_eq.h)
+documents two additional entries in `eq_tool.seg_num` and places higher-order
+HP/LP filters at the tail. The separate `eq_online.seg_num` comment omits the
+plus-two convention. The runtime EQ has its own `max_nsection`. The reference
+online cache starts with 10 slots and can reallocate, but this does not establish
+the stock device's runtime limit or successful updates of indices 10 and 11.
+
+Measured only EQ77Media (same stock configuration for both modes, 45 Hz HP
+and 4 kHz LP). The speaker and microphone stayed under the same cover.
+Windows volume 44.9%, ffplay 30, 30 Hz to 12 kHz sweep at -30 dBFS, Rubix IN 2.
+After two physical button toggles the 50 Hz to 11 kHz baseline returned within
+0.18 dB median absolute difference. The mode LED was obscured.
+
+| Run in chronological order | Update | 50 Hz | 3 kHz | 4 kHz |
+|---|---|---:|---:|---:|
+| First | Stock gain and slots 0–9 individually without count | +0.81 | -0.01 | +0.03 |
+| First | Count 10 alone | -1.27 | +0.01 | +0.02 |
+| First | Stock gain, count 10, merged slots 0–9 | +3.50 | +10.45 | -1.22 |
+| Second | Stock gain, merged slots 0–9 without count | -0.12 | -0.02 | -0.02 |
+| Second | Stock gain, count 10, individual slots 0–9 | +2.68 | +10.95 | -1.33 |
+
+Values are tracked sweep level changes in dB from the immediately preceding
+measurement at the nearest sampled frequency. The first two separate steps
+in run one had median absolute changes of 0.04 and 0.03 dB over 50 Hz to
+11 kHz. In run two the no-count merge gave 0.03 dB. The two count-then-update
+curves correlated at 0.991 over 2.5–4.5 kHz. Local measurements are in
+`builds/sweep/eq77_isolation.csv` (ignored by Git). No Flash writes.
+
+The large changes followed coefficient updates after count 10 with either
+transport. The runs were sequential and cannot establish internal filter
+state or absolute phase. Test omission of the count across all six EQs with
+a real reversible edit before changing Studio. Separately validate a complete
+stock round trip before editing either tail filter. Never try an out-of-range
+index against the default cache. A USB ACK alone is insufficient.
+
+### Live edits without a segment count (2026-12-31)
+
+A later double button press left the EQ77 10-slot response essentially
+unchanged (0.10 dB median absolute difference from the previous test).
+The LED was obscured. Verify the baseline acoustically after switching.
+For this run the user power-cycled the speaker and we took a new baseline.
+
+With no segment-count commands, changing EQ77's 150 Hz bell from -2.5 to
+-5.5 dB gave a median -2.91 dB change at 145–155 Hz. Restoring the stock
+value brought that band within 0.04 dB of baseline. Then all six Media EQs
+received standard-mode stock global gains and a merged frame of 60 ordinary
+slots. Across 554 usable points from 50 Hz to 11 kHz the median absolute
+difference from boot was 0.030 dB (95th percentile 0.152 dB). At 2.5–4.5 kHz
+the median was 0.010 dB. Data: local `builds/sweep/eq_no_count_validation.csv`.
+
+The physical mode was unconfirmed. This tests magnitude response with
+EQ-only updates, not phase equivalence, other DSP modules, or editing the
+two tail filters. No Flash writes were performed.
+
 ## Audible live-update verification summary
 
 | Node / command | Test | Result |

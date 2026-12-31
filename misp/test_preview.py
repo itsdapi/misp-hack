@@ -1,4 +1,6 @@
 import copy
+import json
+import tempfile
 import struct
 import unittest
 from pathlib import Path
@@ -385,8 +387,12 @@ class FakeDevicePreviewTests(unittest.TestCase):
         doc = stock_document()
         dev = FakeSerialDevice(silent_preview=True)
         p_open, p_ports = patched_device(dev)
+        trace = []
         with p_open, p_ports:
-            result = preview.run_preview(doc, "standard", reply_timeout=0.01, probe_timeout=0.05)
+            result = preview.run_preview(doc, "standard", reply_timeout=0.01, probe_timeout=0.05, trace=trace)
+        self.assertTrue(trace[-1]["sent"])
+        self.assertEqual(trace[-1]["replies"], [])
+        self.assertEqual(trace[-1]["rx"], b"")
         self.assertEqual(result["status"], "failed", result)
         self.assertEqual(result["batches"], {"total": 29, "attempted": 1, "applied": 0})
         self.assertIn("received no device reply", result["error"])
@@ -418,10 +424,55 @@ class FakeDevicePreviewTests(unittest.TestCase):
         self.assertIn("no basic device information was received", result["error"])
         self.assertTrue(dev.closed)
 
+    def test_preview_log_matches_wire_and_latest_flash(self):
+        doc = stock_document()
+        with tempfile.TemporaryDirectory() as tmp, patch("misp.preview_log.work_root", return_value=Path(tmp)):
+            job = Path(tmp) / "jobs/job-test"
+            job.mkdir(parents=True)
+            (job / "result.json").write_text(json.dumps({
+                "op": "sound_flash", "success": True, "status": "unchanged", "finishedAt": 1}))
+            (job / "document.json").write_text(json.dumps(doc))
+            config_value(doc, proto_nodes(doc)["EQ77Media"])["bands"][10]["freq"] = 50
+            payload = {"document": doc, "mode": "standard", "side": "A", "source": "baseline"}
+            for failure in (None, 3):
+                dev = FakeSerialDevice(fail_preview_at=failure)
+                opened, ports = patched_device(dev)
+                with opened, ports, patch("misp.preview_log.KEEP", 1):
+                    result = worker.dispatch({"op": "preview", "payload": payload})
+                files = list((Path(tmp) / "previews").glob("*.json"))
+                self.assertEqual(len(files), 1, result["warnings"])
+                log = json.loads(files[0].read_bytes())
+                self.assertEqual(log["side"], "A")
+                self.assertEqual(log["document"], doc)
+                self.assertEqual(log["result"]["skipped"], result["skipped"])
+                frames = log["exchanges"]
+                self.assertEqual([e["tx"] for e in frames],
+                                 [cfg.frame(data, sq=sq).hex() for sq, data in dev.requests])
+                last = frames[-1]
+                tag = "ER:rejected" if failure else "OK"
+                self.assertEqual(last["replies"][0]["tag"], tag)
+                self.assertEqual(last["rx"], cfg.frame(tag.encode(), ch=0, sq=last["sq"]).hex())
+                diff = log["flashComparison"]
+                self.assertEqual(diff["requestedChanges"], [
+                    {"field": "EQ77Media.bands[10].freq", "flash": 45, "requested": 50}])
+                if not failure:
+                    self.assertEqual(diff["eqSegmentCounts"]["EQ77Media"], {"flash": 12, "sent": 10})
+                    self.assertEqual(sum(len(e["records"]) for e in frames), 88)
+
+    def test_preview_log_failure_does_not_change_device_result(self):
+        opened, ports = patched_device(FakeSerialDevice())
+        with opened, ports, patch("misp.preview_log.work_root", side_effect=OSError("disk full")):
+            result = worker.dispatch({"op": "preview", "payload": {"document": stock_document(), "mode": "bass"}})
+        self.assertEqual(result["status"], "applied")
+        self.assertIn("disk full", result["warnings"][-1])
+
     def test_worker_dispatches_preview_without_hardware(self):
         doc = stock_document()
-        with patch.object(cfg, "find_speaker_ports", lambda: []):
+        with tempfile.TemporaryDirectory() as tmp, patch("misp.preview_log.work_root", return_value=Path(tmp)), \
+                patch.object(cfg, "find_speaker_ports", lambda: []):
             result = worker.dispatch({"op": "preview", "payload": {"document": doc, "mode": "standard"}})
+            log = json.loads(next((Path(tmp) / "previews").glob("*.json")).read_bytes())
+            self.assertEqual(log["exchanges"], [])
         self.assertEqual(result["status"], "failed")
         self.assertIn("No normal-mode speaker serial port found", result["error"])
         with self.assertRaisesRegex(ValueError, "unsupported mode"):

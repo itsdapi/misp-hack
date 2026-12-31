@@ -179,7 +179,7 @@ Other effects commands used in this project:
 | `EFF_ADJ_CMD` | `0x500` | set node parameters |
 | `EFF_FORM_CMD` | `0x506` | read current value of a form node (volume verified) |
 | `EFF_ONLINE_CMD` | `0x507` | query the supported UUID list (reply: `u16` array) |
-| `EFF_MODE_CMD` | - | tell the device which UI mode is selected |
+| `EFF_MODE_CMD` | `0x502` | notify the device of the selected UI mode. [USB test](live-tuning.md#usb-mode-notification) |
 | `EFF_CRC_CMD` | - | compare the tool's stream CRC with the running firmware |
 
 `EFF_CRC_CMD` payload is `{cmd u32, id u16, crc u16}`; the `crc` is the stored
@@ -389,7 +389,7 @@ Verified: `DynamicMedia` band 0 gain +5 -> -20 dB was audible (less bass).
 
 ```text
 f32 global_gain
-u8  reserved (stock 0; probably is_bypass)
+u8  is_bypass (1 on stock Eq0Media, 0 on the other five Media EQs)
 u8  seg_num = 12
 u16 reserved = 0
 12 x eq_seg_info:
@@ -427,9 +427,9 @@ changes; the verified single-band frames omitted it.
 Notes:
 
 - `index` inside `eq_seg_info` must be the target band slot (0..11).
-- The online EQ cache defaults to 10 segments; bands 10 and 11 are the
-  HP/LP extremes. Sending `seg_num > 10` is accepted but not hardware-verified
-  beyond the default.
+- The initial online cache holds ten records. The [tail audit](eq-tail-analysis.md)
+  covers the high-order filters at zero-based indices 10 and 11. Their live
+  update and readback on the stock speaker remain unverified.
 - Each band record is mergeable: one record = `len(2) + uuid/reserve(4) +
   name(16) + type(4) + band(16) = 42` bytes.
 - Verified: band gain/freq/Q edits, global gain, bypass and the

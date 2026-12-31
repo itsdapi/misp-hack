@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { toastError } from "@/lib/toast-error"
 
 import { t } from "@/i18n"
+import factoryTuning from "@/lib/demo-stock.json"
 import { FIRMWARE_FILTER, JSON_FILTER, getBackend } from "@/lib/backend"
 import { releaseDeviceFlow, tryAcquireDeviceFlow } from "@/lib/device-guard"
 import { sanitizeFilename } from "@/lib/format"
@@ -106,6 +107,12 @@ export function useProjectActions() {
         description: t("project.openedSnapshotDesc"),
       })
       return true
+    }
+
+    const loadFactoryTuning = () => {
+      runGuarded({ type: "open-project", label: factoryTuning.name }, () =>
+        loadParsedText(JSON.stringify(factoryTuning), factoryTuning.name, null)
+      )
     }
 
     const openJsonFile = async (file: File) => {
@@ -460,8 +467,13 @@ export function useProjectActions() {
           finishFailed(t("project.error.previewValidation", { error: validation.error }))
           return
         }
+        const project = projectModules(validation.document)
+        const document = enabledModules(project, state.unverifiedModules)
         const response = await getBackend().request<PreviewResponse>("preview", {
-          document: enabledModules(projectModules(validation.document), state.unverifiedModules),
+          document,
+          project: project === document ? undefined : project,
+          side,
+          source: state.viewingSnapshot ? "snapshot" : side === "A" && state.baseline ? "baseline" : "editor",
           mode,
         })
         // Always finish so previewRunning is cleared even if the document was edited meanwhile;
@@ -477,6 +489,9 @@ export function useProjectActions() {
           stale: false,
           staleReason: null,
         })
+        if (response.data.logError) {
+          toastError(t("project.error.previewLog"), { description: response.data.logError })
+        }
       } finally {
         releaseDeviceFlow("preview")
       }
@@ -516,6 +531,7 @@ export function useProjectActions() {
 
     return {
       loadDemo,
+      loadFactoryTuning,
       openJsonPicker,
       openJsonFile,
       openProjectDialog,

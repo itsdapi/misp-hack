@@ -276,6 +276,7 @@ export interface PreviewDeviceInfo {
 }
 
 export interface PreviewResponse {
+  logError?: string
   status: PreviewStatus
   mode: string
   recordCount: number

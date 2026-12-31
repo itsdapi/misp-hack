@@ -119,6 +119,7 @@ export const zh = {
   "toolbar.requiresHardware": "需硬件",
   "toolbar.importFirmware": "导入本地固件…",
   "toolbar.openStudioConfig": "打开 Studio 配置…",
+  "toolbar.loadFactoryTuning": "加载原厂调音",
   "toolbar.saveGroup": "保存与离线构建",
   "toolbar.save": "保存",
   "toolbar.saveAs": "另存为…",
@@ -721,6 +722,7 @@ export const zh = {
   "project.hardwareBusyDesc": "请等待当前的提取或刷入任务完成后再试听。",
   "hw.error.deviceBusy": "音箱操作进行中",
   "hw.error.deviceBusyDesc": "请等待当前的试听或硬件任务完成后再操作，不要同时运行多个设备流程。",
+  "project.error.previewLog": "试听日志写入或清理失败",
   "project.error.previewValidation": "配置校验失败：{error}",
 
   // Hardware actions
