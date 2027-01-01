@@ -1,13 +1,18 @@
 import unittest
 
 from misp import firmware
-from tools.audit_eq_tail import STOCK, audit
+from tools.audit_eq_tail import audit
 from tools.stream_tool import StreamFile
+from tests.fixtures import require_image_path
 
 
 class EqTailTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.raw = firmware.detect_image_layout(require_image_path().read_bytes()).stream
+
     def test_patch_order_range(self):
-        stream = StreamFile(firmware.detect_image_layout(STOCK.read_bytes()).stream)
+        stream = StreamFile(self.raw)
         for slot in (10, 11):
             for order in range(7):
                 stream.set_eq_band("EQ77Media", 0, slot, gain_db=order)
@@ -17,7 +22,7 @@ class EqTailTests(unittest.TestCase):
         stream.set_eq_band("EQ77Media", 0, 0, gain_db=24)
 
     def test_stock_tail_edits_are_reversible_and_confined_to_the_field(self):
-        raw = firmware.detect_image_layout(STOCK.read_bytes()).stream
+        raw = self.raw
         result = audit(raw)
         self.assertEqual(result["eqDescriptors"], 23)
         self.assertEqual(result["uniqueDescriptorOffsets"], 18)

@@ -72,13 +72,14 @@ The factory backup SHA-256 is `bddb5ec7ee32ad30b94c87469b95e13e55a0280482d4eb666
 
 Each record is 16 bytes: index, type, frequency, order, Q. Frequency is at +4, order at +8. The field is still named `gain_db` but stores the order as a float. Block header +4 is bypass, +5 is record count. The two modes share EQ77, so editing either changes the same physical block. The two filter types follow the reference library: for non-negative integer order N, each higher-order filter contributes ceil(N/2) sections and order 0 contributes none (EQ77: 12 − 2 + 2 + 1 = 13); type 7/8 designs skip the Q check and use Butterworth high-pass/low-pass design with the gain rounded to an integer order.
 
-Offline checks, run from the repository root:
+Offline checks, run from the repository root with your own firmware file:
 
 ```sh
-python -m tools.audit_eq_tail
-python -m tools.audit_eq_tail reference/unpacked/files/stream.bin
+python -m tools.audit_eq_tail path/to/your-backup.bin
 python -m unittest misp.test_eq_tail misp.test_preview
 ```
+
+Firmware-dependent tests skip unless `MISP_TEST_STREAM` or `MISP_TEST_FIRMWARE` points to your local file.
 
 ## Firmware Evidence
 

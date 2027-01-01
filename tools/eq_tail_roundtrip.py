@@ -106,9 +106,16 @@ def analyze(root, block):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="Mac 100 percent sweep directory")
+    parser.add_argument("--stock", required=True, type=Path,
+                        help="stock unpacked stream.bin or 2 MiB backup")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
-    raw = (Path(__file__).resolve().parents[1]/"reference/unpacked/files/stream.bin").read_bytes()
+    raw = args.stock.read_bytes()
+    if len(raw) > 0x200000:
+        raise SystemExit("stock file is too large")
+    from tools.firmware_layout import detect_image_layout
+    if len(raw) == 0x200000:
+        raw = detect_image_layout(raw).stream
     data = analyze(args.root, raw[0x28f6:0x29be])
     with args.out.open("w", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")

@@ -6,7 +6,6 @@ __pycache__/
 Thumbs.db
 builds/
 decoded_tones/
-tests/
 
 # Local notes kept out of the repository
 studio.md

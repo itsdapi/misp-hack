@@ -40,7 +40,7 @@ python tools/stream_tool.py verify builds/tuning/my_tune_stream.bin
 | Full 2 MiB target image | `builds/tuning/my_tune_full.bin` |
 | Changed 4 KiB sectors, manifest and flash plan | `builds/tuning/my_tune_sectors/` |
 
-The build checks that the target image contains the exact patched `stream.bin`. For offline experiments, omitting `--stock` uses the repository's reference image.
+The build checks that the target image contains the exact patched `stream.bin`. `--stock` must point to your own verified backup; no firmware image is bundled in this repository.
 
 ## Flash the Plan
 
@@ -100,7 +100,7 @@ The desktop flashing workflow is validated on Windows. The experimental CLI uses
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install pyusb PyYAML pyserial
-.venv/bin/python -m unittest discover -s tools -p test_usb_uboot.py
+.venv/bin/python -m unittest discover -s tests -t . -p test_usb_uboot.py
 .venv/bin/python tools/uboot.py devices
 .venv/bin/python tools/uboot.py ready
 ```

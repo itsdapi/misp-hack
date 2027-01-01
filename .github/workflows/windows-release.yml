@@ -131,10 +131,7 @@ jobs:
 
       - name: Run hardware-free offline tests
         run: |
-          mkdir -p tests
-          cp reference/unpacked/files/stream.bin tests/eq_playground_stock_copy.bin
-          python -m unittest discover -s misp
-          python -m unittest discover -s tools -p test_usb_uboot.py
+          python -m unittest discover -s tests -t .
           node studio/frontend/scripts/run-tests.mjs
 
       - name: Build macOS arm64 DMG

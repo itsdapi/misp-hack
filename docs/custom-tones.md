@@ -14,7 +14,7 @@ Common tones: `power_on.wts`, `power_off.wts`, `bt_conn.wts`, `bt_dconn.wts`, `b
 
 ## Extracting WTS Files
 
-An unpacked image has them under `reference/unpacked/files/tone_en-extracted/`.
+Use your own stock backup. There is no bundled firmware dump or unpacked sample in this repository.
 
 From the stock 2 MB dump, the resource area is encrypted. Extract with the same parsers as `tools/build_tone_patch.py`:
 
@@ -32,7 +32,7 @@ from build_tone_patch import (
     parse_outer_entries, parse_inner_entries,
 )
 
-stock = bytearray(Path("reference/dumps/xiaomi_sound_party_stock_dump1.bin").read_bytes())
+stock = bytearray(Path("path/to/your-backup.bin").read_bytes())
 jl_sfc_cipher(stock, RES_START, RES_OLD_END - RES_START, APP_BASE, CHIPKEY)
 entries = parse_outer_entries(stock, RES_START, RES_OLD_END)
 tone = next(e for e in entries if e["name"] == "tone_en")
@@ -48,7 +48,7 @@ The general unpacker also works (requires `pyyaml` and `jl-uboot-tool/requiremen
 
 ```bash
 PYTHONPATH=tools/_vendored python3 jl-misctools/firmware/fwunpack_newfw.py \
-  --dirname reference/unpacked reference/dumps/xiaomi_sound_party_stock_dump1.bin
+  --dirname unpacked path/to/your-backup.bin
 ```
 
 ## Decoding WTS to WAV

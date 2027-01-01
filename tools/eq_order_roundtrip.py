@@ -19,7 +19,6 @@ from tools.cfg_tool_probe import frame
 from tools.eq_tail_compare import band, db, inverse_butter
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_STREAM = REPO / "reference/unpacked/files/stream.bin"
 STREAM_SHA256 = "a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5"
 NODE_UUID_EQ = 0x737B
 EFF_ADJ_CMD = 0x500
@@ -307,7 +306,7 @@ def _select_run_dir(root: Path, case: str, run_dir: Path | None) -> Path:
     return matches[0]
 
 
-def load_reference_block(case: str, stream: Path = DEFAULT_STREAM) -> bytes:
+def load_reference_block(case: str, stream: Path) -> bytes:
     raw = stream.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     if digest != STREAM_SHA256:
@@ -462,9 +461,11 @@ def analyze_run(
     out: Path,
     *,
     block: bytes | None = None,
-    stream: Path = DEFAULT_STREAM,
+    stream: Path | None = None,
 ) -> list[dict[str, object]]:
     if block is None:
+        if stream is None:
+            raise ValueError("a stock stream or explicit block is required")
         block = load_reference_block(case, stream)
     frame_count = verify_log(run_dir / "events.log", case, block)
     f, curves = load_response(run_dir / "response.csv", case)
@@ -507,7 +508,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--case", choices=sorted(CASES), required=True)
     parser.add_argument("--run-dir", type=Path)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--stream", type=Path, default=DEFAULT_STREAM)
+    parser.add_argument("--stream", type=Path, required=True,
+                        help="stock unpacked stream.bin")
     args = parser.parse_args(argv)
     run_dir = _select_run_dir(args.root, args.case, args.run_dir)
     analyze_run(args.case, run_dir, args.out, stream=args.stream)

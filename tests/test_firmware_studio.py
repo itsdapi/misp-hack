@@ -8,9 +8,10 @@ from unittest.mock import patch
 
 from misp import firmware, hardware_helper, hardware_jobs
 from tools import windows_uboot, offline_artifacts
+from tests.fixtures import require_image_path, require_stream_path
 
 ROOT = Path(__file__).resolve().parents[1]
-STOCK = ROOT / "reference" / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
+STOCK = require_image_path()
 
 
 class FirmwareBuildTests(unittest.TestCase):
@@ -46,12 +47,13 @@ class FirmwareBuildTests(unittest.TestCase):
                 offline_artifacts.build_flash(loaded["baseline"]["path"], other, temp)
 
     def test_rejects_non_image_baseline(self):
-        stream = firmware.load_firmware(str(ROOT / "tests" / "eq_playground_stock_copy.bin"))
+        stream_path = require_stream_path()
+        stream = firmware.load_firmware(str(stream_path))
         self.assertEqual(stream["source"]["kind"], "stream")
         self.assertIsNone(stream["baseline"])
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(ValueError, "2 MiB full image"):
-                offline_artifacts.build_flash(str(ROOT / "tests" / "eq_playground_stock_copy.bin"), stream["document"], temp)
+                offline_artifacts.build_flash(str(stream_path), stream["document"], temp)
 
     def test_device_comparison_allows_only_tuning_and_runtime_state(self):
         from tools.firmware_layout import detect_image_layout, validate_device_matches_target

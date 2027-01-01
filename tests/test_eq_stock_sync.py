@@ -6,11 +6,12 @@ from pathlib import Path
 from misp.config_capabilities import eq_record_payload, make_eq_band_payload
 from tools.cfg_tool_probe import frame, parse_reply
 from tools.stream_tool import StreamFile
+from tests.fixtures import require_stream_path
 
 
 class StockSyncTest(unittest.TestCase):
     def test_reference_header_then_contiguous_records(self):
-        raw = (Path(__file__).resolve().parents[1] / "reference/unpacked/files/stream.bin").read_bytes()
+        raw = require_stream_path().read_bytes()
         block = raw[0x28f6:0x28f6 + 200]
         gain, bypass, count, reserved = struct.unpack_from("<fBBH", block)
         self.assertEqual((bypass, count, reserved), (0, 12, 0))

@@ -17,3 +17,9 @@
 - Document results, conclusions and how-to steps only. Do not include experiment logs, intermediate progress, personal details, local machine paths, or environment-specific troubleshooting history.
 - Prefer concise tables and short bullets. Remove duplicated content and link to the canonical document instead.
 - Keep `docs/` focused on outcomes that readers can act on; trim anything that does not help them understand or use the project.
+
+## Proprietary Firmware
+
+- Never commit vendor firmware dumps, extracted firmware files, unpacked resources, or stock stream fixtures. Users supply their own backup from a device they own.
+- Tools must require an explicit firmware or stream path argument. Do not hardcode defaults under `reference/`.
+- Firmware-dependent tests use `MISP_TEST_STREAM` or `MISP_TEST_FIRMWARE` via `tests/fixtures.py` and skip when unset. Tests that can run from `studio/frontend/src/lib/demo-stock.json` should use it instead.

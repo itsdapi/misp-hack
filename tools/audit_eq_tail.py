@@ -15,7 +15,6 @@ from pathlib import Path
 from misp import firmware, tuning
 from tools.stream_tool import StreamFile
 
-STOCK = Path(__file__).resolve().parents[1] / "reference/dumps/xiaomi_sound_party_stock_dump1.bin"
 FIELDS = {"freq": (4, "<I"), "gain_db": (8, "<f")}
 
 
@@ -84,7 +83,7 @@ def audit(raw):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("path", nargs="?", type=Path, default=STOCK)
+    parser.add_argument("path", type=Path, help="stock 2 MiB backup or unpacked stream.bin")
     args = parser.parse_args()
     raw = args.path.read_bytes()
     if len(raw) == firmware.IMAGE_SIZE:

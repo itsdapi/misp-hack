@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from misp import firmware, snapshots, worker
+from misp import snapshots, worker
+from tests.fixtures import demo_document
 
 
 class LibraryRootTests(unittest.TestCase):
@@ -40,7 +41,7 @@ class LibraryRootTests(unittest.TestCase):
 class SnapshotTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.doc = firmware.load_firmware(Path(__file__).resolve().parents[1] / "tests/eq_playground_stock_copy.bin")["document"]
+        cls.doc = demo_document()
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

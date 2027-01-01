@@ -18,7 +18,7 @@ from misp import firmware, preview
 from tools import cfg_tool_probe as cfg
 
 REPO = Path(__file__).resolve().parents[1]
-STOCK_DUMP = REPO / "reference/dumps/xiaomi_sound_party_stock_dump1.bin"
+DEMO_DOCUMENT = REPO / "studio/frontend/src/lib/demo-stock.json"
 EXPECTED_RECORDS = 28
 EXPECTED_BATCHES = {"total": 28, "attempted": 28, "applied": 28}
 EQ_UUID = 0x737B
@@ -36,7 +36,7 @@ _STOCK_CACHE = None
 def _stock_document():
     global _STOCK_CACHE
     if _STOCK_CACHE is None:
-        _STOCK_CACHE = firmware.load_firmware(str(STOCK_DUMP))["document"]
+        _STOCK_CACHE = json.loads(DEMO_DOCUMENT.read_text(encoding="utf-8"))
     return copy.deepcopy(_STOCK_CACHE)
 
 

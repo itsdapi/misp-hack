@@ -31,7 +31,6 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REFERENCE_IMAGE = ROOT / "reference" / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
 IMAGE_SIZE = 0x200000
 SECTOR_SIZE = 0x1000
 
@@ -55,25 +54,6 @@ def _load_image(path: Path) -> tuple[bytes, object]:
         raise ValueError(f"image must be exactly 2 MiB: {path} ({len(raw)} bytes)")
     info = detect_image_layout(raw)
     return raw, info
-
-
-def _validate_international_layout(info) -> None:
-    """Reject China-layout images before any write to an international unit."""
-    if REFERENCE_IMAGE.is_file():
-        ref_raw = REFERENCE_IMAGE.read_bytes()
-        if len(ref_raw) == IMAGE_SIZE:
-            _prepare_paths()
-            from firmware_layout import detect_image_layout
-
-            ref_layout = detect_image_layout(ref_raw).layout
-            if info.layout != ref_layout:
-                raise ValueError(
-                    "target image has a different layout from the international "
-                    f"reference ({info.layout.resource_start:#x}.."
-                    f"{info.layout.resource_end:#x} vs "
-                    f"{ref_layout.resource_start:#x}..{ref_layout.resource_end:#x}); "
-                    "refusing to use a China-layout image"
-                )
 
 
 def _stream_sectors(layout) -> tuple[int, ...]:
@@ -144,7 +124,6 @@ def _open_loader(path: str):
 
 def command_dry_run(args) -> int:
     good, info = _load_image(Path(args.image))
-    _validate_international_layout(info)
     offsets = _stream_sectors(info.layout)
     path = _find_uboot(args.switch)
     if not path:
@@ -169,7 +148,6 @@ def command_dry_run(args) -> int:
 
 def command_restore(args) -> int:
     good, info = _load_image(Path(args.image))
-    _validate_international_layout(info)
     offsets = _stream_sectors(info.layout)
     path = _find_uboot(args.switch)
     if not path:
@@ -273,7 +251,6 @@ def command_restore(args) -> int:
 
 def command_patch_backup(args) -> int:
     good, info = _load_image(Path(args.image))
-    _validate_international_layout(info)
     current = bytearray(Path(args.current_dump).read_bytes())
     if len(current) != IMAGE_SIZE:
         raise ValueError(
@@ -320,8 +297,8 @@ def main() -> int:
         cmd = sub.add_parser(name, help=help_text)
         cmd.add_argument(
             "--image",
-            default=str(REFERENCE_IMAGE),
-            help="known-good international 2 MiB image (default: repository reference dump)",
+            required=True,
+            help="known-good international 2 MiB image from your own backup",
         )
         cmd.add_argument("--switch", action="store_true", help="request UBOOT if normal mode 3654:4655 is present")
         if name == "restore":
@@ -333,7 +310,7 @@ def main() -> int:
         "patch-backup",
         help="offline: patch the six stream sectors in a full 2 MiB dump (e.g. from an SPI programmer)",
     )
-    patch.add_argument("--image", default=str(REFERENCE_IMAGE), help="known-good international 2 MiB image")
+    patch.add_argument("--image", required=True, help="known-good international 2 MiB image from your own backup")
     patch.add_argument("--current-dump", required=True, help="full 2 MiB dump read from the bricked speaker")
     patch.add_argument("--out", required=True, help="patched 2 MiB image to write back to the flash chip")
 

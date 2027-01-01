@@ -17,8 +17,9 @@ from unittest.mock import patch
 from tools.firmware_layout import detect_image_layout
 
 from misp import sound_flash
+from tests.fixtures import require_image_path
 
-STOCK_DUMP = Path(__file__).resolve().parents[1] / "reference" / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
+STOCK_DUMP = require_image_path()
 STOCK_IMAGE = STOCK_DUMP.read_bytes()
 STOCK_INFO = detect_image_layout(STOCK_IMAGE)
 STOCK_LAYOUT = STOCK_INFO.layout

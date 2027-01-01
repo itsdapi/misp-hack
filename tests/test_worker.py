@@ -17,9 +17,10 @@ from tools.stream_tool import StreamFile
 from misp import worker
 from misp.worker import dispatch, load_stream, read_project, save_stream, validate, write_project
 from tools import cfg_tool_probe
+from tests.fixtures import require_stream_path
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE = ROOT / "tests" / "eq_playground_stock_copy.bin"
+SAMPLE = require_stream_path()
 
 
 def proto_nodes(document):

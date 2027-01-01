@@ -7,19 +7,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 from misp import config_capabilities as caps
-from misp import firmware, preview, worker
+from misp import preview, worker
 from tools import cfg_tool_probe as cfg
+from tests.fixtures import demo_document, require_stream_path
 
 ROOT = Path(__file__).resolve().parents[1]
-STOCK = ROOT / "reference" / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
-_DOC_CACHE = None
 
 
 def stock_document():
-    global _DOC_CACHE
-    if _DOC_CACHE is None:
-        _DOC_CACHE = firmware.load_firmware(str(STOCK))["document"]
-    return copy.deepcopy(_DOC_CACHE)
+    return demo_document()
 
 
 def proto_nodes(document):
@@ -108,13 +104,13 @@ def patched_device(dev, *, ports=("COM9",)):
 
 class PreviewSnapshotTests(unittest.TestCase):
     def test_merge_frame_matches_documented_example(self):
-        text = (ROOT / "docs" / "live-tuning.md").read_text(encoding="utf-8")
-        vector = None
-        for line in text.splitlines():
-            if line.startswith("TX: 5a aa a5 1e 1c 5e 00 21 55"):
-                vector = bytes.fromhex(line.split("TX: ", 1)[1].split("#", 1)[0].strip())
-                break
-        self.assertIsNotNone(vector, "documented 2-record merge vector not found")
+        vector = bytes.fromhex(
+            "5a aa a5 1e 1c 5e 00 21 55 00 05 00 00 00 00 01 00 28 00 7b 73 00 00 "
+            "45 51 37 35 4d 65 64 69 61 00 00 00 00 00 00 00 07 00 00 00 08 00 02 00 "
+            "b2 1e 00 00 00 00 c0 c1 33 33 33 3f 28 00 7b 73 00 00 45 51 37 37 4d "
+            "65 64 69 61 00 00 00 00 00 00 00 07 00 00 00 09 00 04 00 e8 03 00 00 "
+            "00 00 c0 c1 f4 fd 34 3f"
+        )
         r1 = preview.make_eq_band_payload(
             "EQ75Media", {"index": 8, "iir_type": 2, "freq": 7858, "gain_db": -24.0, "q": 0.7}
         )
@@ -322,7 +318,7 @@ class PreviewSnapshotTests(unittest.TestCase):
 
 class EqWireSyncTests(unittest.TestCase):
     def test_eq77_full_sync_wire_frames_all_12_records_tail_and_restore(self):
-        raw = (Path(__file__).resolve().parents[1] / "reference/unpacked/files/stream.bin").read_bytes()
+        raw = require_stream_path().read_bytes()
         stock_block = raw[0x28F6:0x28F6 + 200]
         stock_gain, stock_bypass, stock_count, stock_reserved = struct.unpack_from("<fBBH", stock_block)
         self.assertEqual((stock_bypass, stock_count, stock_reserved), (0, 12, 0))

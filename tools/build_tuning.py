@@ -19,7 +19,6 @@ from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
-DEFAULT_STOCK = ROOT / "reference" / "dumps" / "xiaomi_sound_party_stock_dump1.bin"
 DEFAULT_OUTDIR = ROOT / "builds" / "tuning"
 SECTOR_SIZE = 4096
 IMAGE_SIZE = 2097152
@@ -194,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("patch_json", help="tuning patch JSON understood by stream_tool.py")
     ap.add_argument("--name", default="tuning", help="output prefix (default: tuning)")
-    ap.add_argument("--stock", default=str(DEFAULT_STOCK), help="stock 2 MB dump")
+    ap.add_argument("--stock", required=True, help="your own stock 2 MB dump")
     ap.add_argument("--outdir", default=str(DEFAULT_OUTDIR), help="output directory")
     args = ap.parse_args(argv)
 
