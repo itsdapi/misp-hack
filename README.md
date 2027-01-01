@@ -35,7 +35,7 @@ Linux support is still in development.
 An easy way to tune, preview, and flash.
 
 <p align="center">
-  <img src="docs/misp-studio-screenshot.jpg" alt="MISP Studio screenshot" width="900">
+  <img src="screenshots/eq76-media.png" alt="MISP Studio screenshot" width="900">
 </p>
 
 
