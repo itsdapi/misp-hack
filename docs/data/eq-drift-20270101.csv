@@ -1,0 +1,37 @@
+comparison,kind,metric_band,signed_median_db,notes
+A1-A0,adjacent,45-80 Hz,0.4625,No tuning commands; A0..A5 continuous control
+A1-A0,adjacent,145-155 Hz,0.4503,No tuning commands
+A1-A0,adjacent,500-2000 Hz,0.6674,No tuning commands
+A1-A0,adjacent,2500-4500 Hz,-0.0598,No tuning commands
+A1-A0,adjacent,3700-4300 Hz,-0.4301,No tuning commands
+A1-A0,adjacent,6000-9000 Hz,-0.4289,No tuning commands
+A2-A1,adjacent,45-80 Hz,-0.6340,No tuning commands
+A2-A1,adjacent,145-155 Hz,-0.4071,No tuning commands
+A2-A1,adjacent,500-2000 Hz,-0.4204,No tuning commands
+A2-A1,adjacent,2500-4500 Hz,0.0554,No tuning commands
+A2-A1,adjacent,3700-4300 Hz,0.2286,No tuning commands
+A2-A1,adjacent,6000-9000 Hz,0.1497,No tuning commands
+A3-A2,adjacent,45-80 Hz,-0.0295,Core Audio output stop 5 s / start between A2 and A3; no tuning commands
+A3-A2,adjacent,145-155 Hz,0.1038,Core Audio output stop 5 s / start
+A3-A2,adjacent,500-2000 Hz,-0.0912,Core Audio output stop 5 s / start
+A3-A2,adjacent,2500-4500 Hz,-0.1328,Core Audio output stop 5 s / start
+A3-A2,adjacent,3700-4300 Hz,-0.1774,Core Audio output stop 5 s / start
+A3-A2,adjacent,6000-9000 Hz,-0.2592,Core Audio output stop 5 s / start
+A4-A3,adjacent,45-80 Hz,0.0314,No tuning commands
+A4-A3,adjacent,145-155 Hz,-0.2134,No tuning commands
+A4-A3,adjacent,500-2000 Hz,0.0693,No tuning commands
+A4-A3,adjacent,2500-4500 Hz,0.0426,No tuning commands
+A4-A3,adjacent,3700-4300 Hz,0.0480,No tuning commands
+A4-A3,adjacent,6000-9000 Hz,0.2789,No tuning commands
+A5-A4,adjacent,45-80 Hz,-0.1277,Single read-only basic-info probe between A4 and A5; no tuning commands
+A5-A4,adjacent,145-155 Hz,-0.1664,Read-only basic-info probe only
+A5-A4,adjacent,500-2000 Hz,-0.0539,Read-only basic-info probe only
+A5-A4,adjacent,2500-4500 Hz,-0.2584,Read-only basic-info probe only
+A5-A4,adjacent,3700-4300 Hz,-0.3193,Read-only basic-info probe only
+A5-A4,adjacent,6000-9000 Hz,-0.3137,Read-only basic-info probe only
+max_abs_adjacent,max_abs,45-80 Hz,0.6340,From A2-A1
+max_abs_adjacent,max_abs,145-155 Hz,0.4503,From A1-A0
+max_abs_adjacent,max_abs,500-2000 Hz,0.6674,From A1-A0
+max_abs_adjacent,max_abs,2500-4500 Hz,0.2584,From A5-A4
+max_abs_adjacent,max_abs,3700-4300 Hz,0.4301,From A1-A0
+max_abs_adjacent,max_abs,6000-9000 Hz,0.4289,From A1-A0
