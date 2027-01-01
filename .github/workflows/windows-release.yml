@@ -205,7 +205,11 @@ jobs:
           sha256sum "$dmg" | cmp - "$dmg.sha256"
 
           if ! existing=$(gh release view --repo "$GH_REPO" --json assets --jq '.assets[].name' -- "$TAG_NAME"); then
-            gh release create --repo "$GH_REPO" --verify-tag --generate-notes \
+            prerelease=false
+            if [[ "$TAG_NAME" == *-alpha* || "$TAG_NAME" == *-beta* || "$TAG_NAME" == *-rc* ]]; then
+              prerelease=true
+            fi
+            gh release create --repo "$GH_REPO" --verify-tag --generate-notes --prerelease="$prerelease" \
               --title "$TAG_NAME" -- "$TAG_NAME" "${assets[@]}"
             exit 0
           fi

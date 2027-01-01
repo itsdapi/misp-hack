@@ -1,6 +1,6 @@
 [package]
 name = "misp-studio"
-version = "0.1.0"
+version = "0.3.0-alpha"
 description = "Offline MISP Studio desktop shell"
 edition = "2021"
 
