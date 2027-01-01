@@ -217,7 +217,7 @@ The script reports the new resource length and changed 4 KiB sectors. Notes:
   the current plan validator requires both images to have the same parsed
   resource structure and rejects changes outside the parsed resource area.
 
-Generate a flash plan from the same verified device backup used to build the target. Check the [Windows hardware prerequisites](../README.md#windows-hardware-prerequisites) before applying the plan.
+Generate a flash plan from the same verified device backup used to build the target. Check the [Windows hardware prerequisites](flash-and-validation.md#windows-hardware-prerequisites) before applying the plan.
 
 ```bash
 python3 tools/build_sector_patch.py \
@@ -233,8 +233,7 @@ The flasher reads target sectors as baseline, writes only the changed 4 KiB
 sectors, reads them back for SHA256 verification and resets the device. Stock
 values can be restored with the same flow using the original `tone_en` files
 or by restoring the stock dump sectors. Do not use whole-image writes or
-`erasechip`; see [topology-and-recovery.md](topology-and-recovery.md) and
-[flash-and-validation.md](flash-and-validation.md) for recovery limits and
+`erasechip`; see [flash and recovery](flash-and-validation.md#recovery-limits) for recovery limits and
 safety notes.
 
 For a smaller single-tone test, start with `power_on.wts` or `power_off.wts`,

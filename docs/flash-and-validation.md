@@ -1,6 +1,106 @@
-# Hardware backup and flash validation
+# Backup, flashing and recovery
 
-Desktop hardware operations are supported on Windows. For the macOS Terminal workflow, see [macOS and Linux](#experimental-macos-and-linux-cli). See the [README for connection, input and command requirements](../README.md#windows-hardware-prerequisites).
+**Flashing can brick the speaker.** Keep a verified backup of this exact device.
+Only changed resource sectors have been tested. Read [recovery limits](#recovery-limits) before writing.
+
+[Windows CLI](#windows-hardware-prerequisites) · [macOS and Linux CLI](#experimental-macos-and-linux-cli) · [Troubleshooting](#troubleshooting) · [Validation results](#native-windows-hardware-results)
+
+Run commands from the repository root.
+
+## Windows hardware prerequisites
+
+**Start with the speaker powered off. Connect it directly to Windows with a USB data cable and leave the power button alone.** Wait until Windows detects exactly one Xiaomi Sound Party (MDZ-39-DB) as USB `3654:4655`. Its serial port can be any COM number. Leave the cable connected while switching modes, backing up or flashing.
+
+- Tested with Windows 11 x64, Python 3.14.2 and [usbipd-win 5.3](https://github.com/dorssel/usbipd-win/releases). The local usbipd-win service handles the switch to UBOOT. Windows then reads and writes the flash through its native storage driver.
+- From the repository root, run `python -m pip install pyserial PyYAML pycryptodomex tqdm`. `pyserial` is used for live tuning and reading the running configuration.
+- Use an **administrator PowerShell** for backup and flash operations. Run `usbipd list` and find the single line for `3654:4655`. If it says `Not shared`, run `usbipd bind --busid <BUSID>` using that line’s bus ID. The workflow expects the device to show as `Shared`. Keep the Windows serial and storage drivers installed.
+- For a hardware write, keep a fresh, verified **2 MiB backup of the same speaker** as the build baseline. Use a compatible tuning JSON from this repository’s tools or examples. The flash input is the generated `*_flash_plan.json`, together with its original baseline and target images. Keep those files at the paths recorded in the plan. The tool checks the live baseline of every target sector before erasing any sector.
+
+## Back up the speaker
+
+Use a new output path in administrator PowerShell.
+
+```powershell
+python tools/uboot.py dump --switch builds/my-speaker-backup.bin
+```
+
+The command switches to UBOOT (`4c4a:3442`), checks the device identity through Windows SCSI and compares two full reads in memory. If they match, it saves one 2 MiB image and reports its SHA-256. Pass a new directory instead of a `.bin` path to have the tool name the image with a timestamp and ID. Continue once the speaker has returned to `3654:4655`. Keep the verified image for recovery. The images in `reference/dumps/` serve as references for offline work.
+
+## Build a tuning patch
+
+Choose a [patch](../examples/) or [prepare your own](stream-format.md#offline-editing).
+The following example applies a −24 dB low shelf at 1 kHz to EQ77 band 8.
+It affects both modes because they share the same block. Use a fresh build name for each write.
+
+```powershell
+python tools/build_tuning.py examples/eq77_low_cut.json --name eq77_low_cut --stock builds/my-speaker-backup.bin
+python tools/stream_tool.py verify builds/tuning/eq77_low_cut_stream.bin
+```
+
+| Output | Path |
+|---|---|
+| Patched `stream.bin` | `builds/tuning/eq77_low_cut_stream.bin` |
+| Full 2 MiB target image | `builds/tuning/eq77_low_cut_full.bin` |
+| Changed 4 KiB sectors, manifest and flash plan | `builds/tuning/eq77_low_cut_sectors/` |
+
+The build checks that the target image contains the exact patched `stream.bin`. For offline experiments, omitting `--stock` uses the repository’s reference image.
+
+## Flash the plan
+
+Keep the speaker in the [same USB-only starting state](#windows-hardware-prerequisites). Use a fresh build name for each write so its baseline and readback captures have a new directory. From administrator PowerShell, run:
+
+```powershell
+python tools/uboot.py flash --switch builds/tuning/eq77_low_cut_sectors/eq77_low_cut_flash_plan.json
+```
+
+Before erasing anything, the command extracts the current device firmware with two matching 2 MiB reads and checks that it matches the firmware about to be flashed outside the tuning region. Any mismatch (for example a firmware built from a different regional backup) stops immediately with an error and no sector is erased; runtime VM / settings state is ignored. It then compares all target sectors with the baseline, erases, writes and immediately verifies each changed 4 KiB sector before continuing. The EQ77 example changed two sectors in the hardware test. A successful flash reports `PASS: baseline and readback verified for every planned sector.` Verify that the speaker returns to ordinary USB mode before using the serial port.
+
+To check the persisted configuration after reboot:
+
+```powershell
+python tools/cfg_tool_probe.py file auto 1 builds/tuning/eq77_readback.bin
+Get-FileHash builds/tuning/eq77_low_cut_stream.bin, builds/tuning/eq77_readback.bin
+```
+
+## Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| No `3654:4655` in `usbipd list` | Keep the power button untouched and verify the USB data cable, host port and USB enumeration. |
+| Speaker is `Not shared` | Run `usbipd bind --busid <BUSID>` in administrator PowerShell for the speaker’s current bus ID. |
+| No UBOOT after the switch | Check `usbipd list` and the speaker’s connection state. The appearance of `4c4a:3442` determines whether the switch succeeded. |
+| UBOOT appears, but the disk cannot be opened | Check administrator privileges and confirm Windows uses its storage driver for UBOOT. |
+| Baseline mismatch | Take a new verified backup and build from that image. The flasher stops before erase. |
+| Write or readback failure | Stop and keep the cable connected. Preserve the original backup and the captures saved beside the plan before deciding how to recover. |
+| Reset reports WinError 121 | Check whether `3654:4655` has reappeared. The reset can disconnect UBOOT before the host receives a reply. |
+
+## Recovery limits
+
+The JL701N has no A/B firmware slots or automatic application rollback.
+If ordinary USB still works, use a fresh dump and the desired resource image
+with `tools/build_sector_patch.py` to prepare a reverse plan. Both images
+must agree outside the resource region.
+
+**Never use `erasechip` or write a whole image.** Power loss can corrupt a sector.
+If the application stops enumerating over USB, the usual UBOOT trigger is
+unavailable. Neither the Boot ROM fallback nor the `0x16EF` USB_KEY entry
+path has been verified on this speaker. Leave boot, application and VM sectors intact.
+
+<details>
+<summary>International reference image layout (decrypted, 2 MiB)</summary>
+
+| Range | Contents |
+|---|---|
+| `0x000000..0x001FFF` | flash header, `uboot.boot` SPL, `isd_config.ini` (8 KiB) |
+| `0x002000..0x0ECF1F` | `app_area_head` (0x100 B) + `app.bin` (962,080 B) |
+| `0x0ECF20..0x11E349` | resource area (`tone_en`, `cfg_tool.bin`, `p11_code.bin`, `stream.bin`) |
+| `0x11E34A..0x122FFF` | 0xFF padding before VM (~19.2 KiB) |
+| `0x123000..0x124FFF` | VM / settings region (8 KiB) |
+| `0x1FE000..0x1FEFFF` | additional non-0xFF area (not yet analyzed) |
+
+These offsets are sample-specific. The builder derives sector locations from the target backup.
+
+</details>
 
 ## Native Windows hardware results
 
@@ -26,10 +126,6 @@ A separate earlier high-cut hardware test verified sectors 281, 283 and 284 and 
 - Studio applies the complete selected tuning to the image read and verified in the current device session. It derives write addresses from that image, requires byte-for-byte equality outside its `stream.bin` entry, and skips sectors that already match. The separate Windows `flash` command still compares the device with its prebuilt target before erasing any sector, excluding the tuning scope and runtime VM/settings area.
 - The writer checks all target baseline sectors before the first erase. After each write it checks the readback before starting the next sector.
 - China offline validation against a verified 2 MiB backup (`builds/china-backup`, SHA-256 `9e76081da578513f379dc2410e15ea20eb0ab5e828b49f7f99b9dec3a620eaca`) used the same-size EQ77 patch. The rebuilt image changed 17 bytes in sectors 281 and 284, the embedded 19,696-byte `stream.bin` matched the expected SHA-256 `8e15eacc…f1687`, and all bytes outside `0x1196CF`–`0x11E3DF` were preserved, including the 15 non-`0xFF` bytes at `0x11EFE0`–`0x11EFFF`. The Windows writer validated the China plan and rejected out-of-scope changes at `0x11E3DF`, `0x11EFE0` and `0x123000`. The Studio sound-flash path now derives the `stream.bin` entry range and sectors from the same structural layout detector, so it handles international and China images through the same code path.
-
-## Recovery limits
-
-The tested write scope is changed resource sectors. The boot area, application bytes and VM/settings data are outside that scope. Keep the verified original 2 MiB backup. A reverse plan can restore verified resources while the device still enters maintenance mode. Whole-chip erase and the hardware USB_KEY recovery path remain unverified. See [flash layout and recovery](topology-and-recovery.md).
 
 ## Experimental macOS and Linux CLI
 
@@ -104,11 +200,8 @@ clang -fobjc-arc -dynamiclib -framework Foundation -framework IOKit -framework I
 
 ### Studio backend verification on macOS
 
-On the same Apple Silicon Mac, standard-mode RAM preview of the EQ75 high
-cut and restoration each received 14/14 batch acknowledgements. The listener
-confirmed an audible change. The live encoder skipped band indices 10 and 11.
-The edited band was index 8.
-
+For RAM-only Preview tests, see [EQ measurements](eq-tail-analysis.md).
+The following results concern persistent writes.
 A separate Terminal test of the Studio Python backend used the speaker's
 live double read and restricted each write pass to 0x119000 and 0x11B000.
 The EQ75 example changed eight bytes. Both sectors passed immediate readback

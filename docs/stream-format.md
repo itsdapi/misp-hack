@@ -10,12 +10,11 @@
   - Node file version: 4
   - Stored stream CRC: `0x753e` (section type 3 payload)
 - Tone layout and customization: [custom-tones.md](custom-tones.md)
-- Machine-decoded Media block snapshot: `tests/media_blocks.json` (working artifact; `tests/` is gitignored)
-- Human-readable tuning cheat sheet: [media-nodes.md](media-nodes.md)
+- [Media block offsets](media-dsp-chain.md#block-offsets)
 - Full-image `stream.bin` patcher: `tools/build_stream_patch.py`
 - Sector-level patch generator: `tools/build_sector_patch.py`
 - One-command offline build path: `tools/build_tuning.py`
-- Interactive EQ tuning playground: `tools/eq_playground.html`
+- Interactive tuning with [MISP Studio](../studio/README.md)
 
 ## stream.bin container
 
@@ -85,6 +84,18 @@ Seven pipelines are present:
 
 `mode_index` is not a global active mode; the app selects it per node at runtime. For Media, group 0 is `标准` and group 1 is `BASS`.
 
+### Topology
+
+Each section 0 pipeline has a 16-bit UUID, a 16-bit byte length and 8-byte links.
+Each link stores source then destination, each encoded as a 16-bit node UUID,
+8-bit instance number and 8-bit port. Media has 68 links across 32 nodes.
+
+Live commands and the offline builder edit existing parameters only.
+Rewiring would require compatible ports and application endpoints. Adding
+instances would also require matching names, descriptors and blocks, plus
+a rebuilt resource wrapper. Neither change has been tested. New DSP algorithms
+require firmware code. See [flash layout and recovery](flash-and-validation.md#recovery-limits).
+
 ## CRC
 
 The stored CRC in `stream.bin` is just the `u16` value in section 3: `0x753e`. `jlstream_read_stream_crc()` returns it directly. It is not recomputed from the file content at runtime.
@@ -107,3 +118,22 @@ It contains sparse EQ values for many Media EQ nodes, including values such as `
 
 Runtime form lookup cannot select it because the descriptor's `mode_index` is 255 and `node_name_uuid` is `0xffff`. Treat it as inert metadata unless a different mechanism is proven.
 
+## Offline editing
+
+From the repository root, use Python 3 to inspect or edit a local copy.
+The CLI takes a patch with an `edits` array. Studio project JSON uses a different format.
+See [example patches](../examples/) and [available setters](media-adjustable-nodes.md#31-offline-edit-streambin).
+
+```sh
+python3 tools/stream_tool.py media reference/unpacked/files/stream.bin
+python3 tools/stream_tool.py show reference/unpacked/files/stream.bin EQ77Media --all-modes
+python3 tools/stream_tool.py patch reference/unpacked/files/stream.bin edited.bin examples/eq77_low_cut.json
+python3 tools/stream_tool.py verify edited.bin
+python3 tools/stream_tool.py diff reference/unpacked/files/stream.bin edited.bin
+```
+
+In-place edits preserve file size, descriptor offsets and the stored graph CRC.
+In a BASS-only test, changing EQ76 band 4 from +4.0 to +4.5 dB changed one byte
+at `0x2880` in the stream. The rebuilt international image changed one byte
+in sector `0x11b000` and nine resource header bytes in sector `0x119000`.
+For a hardware build, [use your own verified backup](flash-and-validation.md#build-a-tuning-patch).

@@ -1,39 +1,67 @@
-# Xiaomi Sound Party (MDZ-39-DB) technical documentation
+# Xiaomi Sound Party 文档
 
-- **Device:** Xiaomi Sound Party (MDZ-39-DB), JieLi JL7016C6 (JL701N / BR28), 2 MB internal flash
-- **Analyzed firmware:** `reference/unpacked/files/stream.bin` (SHA256 `a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5`)
-- **Scope:** `stream.bin` container format, decoded Media DSP chain and parameter blocks, live tuning protocol, flash layout/recovery, editing and build tools.
+**想看第 11、12 段的研究进度，直接读 [EQ 实测结论](eq-tail-analysis.md)。** 开头是结论和待验证的问题，展开页末的记录可查原始参数、测量方法和固件依据。
 
-This directory splits the technical findings into topic-focused documents:
+## 使用 Studio
 
-| Document | Contents |
+- [MISP Studio 使用与开发](../studio/README.md) · Windows 和 macOS 安装、试听、调音与打包
+- [备份、刷写和校验](flash-and-validation.md) · 涉及写入前先看这里
+- [自定义提示音](custom-tones.md)
+
+## 按问题查资料
+
+| 想查什么 | 去哪里 |
 |---|---|
-| [stream-format.md](stream-format.md) | stock artifacts, `stream.bin` container, pipeline list, CRC, sparse EQ table |
-| [media-dsp-chain.md](media-dsp-chain.md) | decoded Media signal chain, EQ / Dynamic EQ / Gain / EffectDev blocks, tone and other paths |
-| [media-nodes.md](media-nodes.md) | machine-readable cheat sheet of decoded node-level parameter blocks |
-| [media-adjustable-nodes.md](media-adjustable-nodes.md) | per-node parameter layouts and offline / live adjustment recipes (Gain, VBass, Harmonic, StereoWide, NoiseGate, Dynamic EQ, EQ, MDRC, EffectDev, Volume, EnergyDete) |
-| [custom-tones.md](custom-tones.md) | extract WTS from `tone_en`, decode to WAV, encode custom tones, package and flash |
-| [live-tuning.md](live-tuning.md) | USB CDC live tuning framing, commands, merge updates, readback, mode behavior, audible checks |
-| [topology-and-recovery.md](topology-and-recovery.md) | flash layout, recovery model, topology editability |
-| [tooling-and-build.md](tooling-and-build.md) | `stream_tool.py`, offline build path, EQ playground, proof-of-concept artifacts |
-| [flash-and-validation.md](flash-and-validation.md) | UBOOT flash environment, hardware validation, verification status, safety notes |
-| [usb-dac-plan.md](usb-dac-plan.md) | USB DAC (UAC) implementation plan, RAM feasibility check, board-support requirements, safety gates |
+| 音频经过哪些模块，低音和高音在哪里分开 | [Media 信号链](media-dsp-chain.md) |
+| 某个节点的地址、大小和模式 | [节点速查表](media-dsp-chain.md#block-offsets) |
+| 参数字段、单位及哪些模块可调 | [节点参数](media-adjustable-nodes.md) |
+| USB 试听命令怎么发，设备返回什么 | [实时调音协议](live-tuning.md) |
+| 原厂文件、哈希和二进制布局 | [stream.bin 格式](stream-format.md) |
+| 用命令行修改参数并生成固件 | [编辑参数](stream-format.md#offline-editing) · [构建补丁](flash-and-validation.md#build-a-tuning-patch) |
+| 管线拓扑与恢复 | [拓扑限制](stream-format.md#topology) · [恢复范围](flash-and-validation.md#recovery-limits) |
+| USB DAC 的后续计划 | [USB DAC 方案](usb-dac-plan.md) |
 
-## Tested environment
+范围为 MDZ-39-DB，芯片 JL7016C6。测量结论以各实验记录中的固件和模式为准。
 
-- Windows 11 x64, Python 3.14.2 and usbipd-win 5.3.
-- Windows serial and storage drivers, with pyserial for live tuning.
-- The tested hardware procedure starts with the speaker powered off and connected with a USB data cable. See the [hardware prerequisites](../README.md#windows-hardware-prerequisites).
+## Legal notice
 
-## Summary
+<details>
+<summary>Legal notice, third-party licenses and disclaimer</summary>
 
-- The runtime signal chain and parameter blocks are decoded directly from `stream.bin`.
-- `stream.bin` is a JieLi `jlstream` file with a TLV container, descriptor table, and parameter blocks. The runtime path uses section 0 for graph topology, section 5 for node parameters, and section 3 for a stored CRC value.
-- The Media (Bluetooth music) path is fully decoded, including the two-branch main / bass path and every parameter block on it.
-- `tools/stream_tool.py` provides in-place editing of EQ, Dynamic EQ, MDRC, DRC Advance, gain, bypassable effect blocks, and the two `EffectDev` blocks without changing block sizes or descriptor offsets.
-- `tools/eq_playground.html` provides an interactive Ableton EQ Eight–style UI for the Media EQ nodes and emits patch JSON accepted by `stream_tool.py`.
-- `tools/build_tuning.py` converts a patch JSON into a patched `stream.bin`, full 2 MB image, and 4 KiB sector files with a validation report.
-- The hardware path supports writing only the changed 4 KiB sectors through UBOOT without touching the VM / settings region.
-- The runtime form-node lookup ignores `node_cfg_format.type`; descriptor matching is by `mode_index`, `JBHash16(name)`, and `config_index`.
-- The stored `stream.bin` CRC is a plain `u16` in section 3; it is returned directly by `jlstream_read_stream_crc()` and is not recomputed from file bytes at runtime.
-- `EQ75Media` mode 1 runtime EQ block band 6 has 4500 Hz / 0.0 dB / Q 0.7. The 4500 Hz +2.0 dB Q2.0 entry exists only in the unused type-7 sparse table, not in the runtime EQ block.
+Licensed under the [MIT License](../LICENSE). Third-party components keep their
+own licenses (`jl-uboot-tool/`, `jl-misctools/` are MIT by Andrey Grigoryev;
+vendored `crcmod` is MIT by Raymond L. Buvel and Craig McQueen). Vendor firmware dumps, extracted resources, and
+the JieLi SDK reference under `reference/jl701n_soundbox_ref/` remain the property of
+their respective owners and are not covered by this license.
+
+This is an independent, non-commercial hobbyist and security-research project.
+It is **not affiliated with, sponsored by, endorsed by, or authorized by**
+Xiaomi Inc., ZhuHai Jieli Technology Co., Ltd., or any of their subsidiaries
+or affiliates. Product names, trademarks, firmware, SDK code and other
+proprietary materials referenced or included in this repository belong to
+their respective owners and are used only for identification, interoperability,
+educational, repair and research purposes. Such references do not imply any
+endorsement or partnership.
+
+The analysis and tools are intended solely for use on devices you own or are
+otherwise legally authorized to modify, and for lawful purposes such as
+interoperability, personal backup, repair and education. You are responsible
+for complying with all applicable laws and agreements in your jurisdiction,
+including copyright, trademark, consumer-protection, export-control and
+warranty rules. Do not use this project for unauthorized access, commercial
+redistribution of proprietary firmware, or any activity that infringes the
+rights of others. Nothing in this repository is intended to circumvent
+copyright protection or digital rights management.
+
+Firmware dumps, extracted resources and reference files are included only as
+technical reference material for research and preservation. If you are a
+rights holder and believe any material in this repository infringes your
+rights, please open an issue and the maintainer will review and remove the
+material promptly.
+
+This repository is provided "as-is", without warranty of any kind, and the
+maintainer accepts no liability for damage to devices, data, or legal
+consequences arising from its use. Nothing in this repository constitutes
+legal advice.
+
+</details>

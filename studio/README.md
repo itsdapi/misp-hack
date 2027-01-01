@@ -1,109 +1,109 @@
-# MISP Studio desktop shell
+# MISP Studio
 
-离线编辑器由 `frontend/`（React + Vite，支持中文 / English 界面，可在工具栏切换并记忆选择）和 `src-tauri/`（Tauri 2 离线桌面壳）组成；`../misp/` 是前后端共用的 Python 核心，`../tools/stream_tool.py` 复用现有解析/编码逻辑。桌面端不启动 HTTP 服务。
+适用于 Xiaomi Sound Party 的离线调音工具，支持 Windows x64 和 Apple Silicon Mac。
 
-## 旧工程与新增模块
+[下载安装包](https://github.com/itsdapi/misp-hack/releases) · [从源码运行](#从源码运行) · [构建安装包](#构建安装包) · [故障排查](#故障排查)
 
-同一机型配置下，Studio 会按节点 ID、UUID、子编号和协议名匹配当前版本的模块目录。历史快照保持只读，选择「覆盖当前工作区」后可以编辑。目前仅 VBass 归入未验证模块，默认隐藏。在设置中勾选「显示未验证模块」后可以查看和编辑。隐藏仅影响界面，已有参数（包括导入的参数）仍参与工程保存、快照、试听和刷入。
+## 安装与使用
 
-旧工程没有记录的模块显示「参考初值 · 修改后写入」。这些值取自机型参考配置，只有修改过的配置才参与 JSON 保存、试听和固件写入。标准和 BASS 模式共用同一个配置时，修改会同时影响两个模式。取消改动后，原来缺少的配置会再次省略。刷写时后台直接保留目标设备中未指定的参数。
+安装包自带 Python 和硬件助手。只想调音可以跳过开发环境。
 
-新增模块时，用当前解析器读取 `tests/eq_playground_stock_copy.bin`，同步 `frontend/src/lib/demo-stock.json` 的模式、拓扑及配置。运行 `python -m unittest misp.test_worker` 可检查目录与解析器的一致性。新增类型沿用按需保存机制，原有 EQ 和 VBass 仍要求完整的模式映射。
+| 平台 | 安装方法 |
+|---|---|
+| Windows x64 | 运行安装程序，或完整解压便携 ZIP 后启动 `misp-studio.exe`。保留同目录下的两个助手程序。 |
+| macOS arm64 | 打开 DMG，将 MISP Studio 拖到「应用程序」。默认使用临时签名，未经 Apple 公证，系统可能限制运行。 |
 
-## Windows 热更新开发模式
+1. **打开工程**。可以打开本地 JSON、导入固件或从音箱提取参数。标准和 BASS 模式可能共用同一份配置，修改时留意共享标识。
+2. **调整与试听**。编辑只改变工作区。点击「试听」才会通过 USB 串口写入音箱的临时内存。此时音箱需要开机。
+3. **保存或刷入**。保存 JSON 留在电脑上。刷入会改写音箱 Flash，有损坏设备的风险。先阅读[备份与恢复指南](../docs/flash-and-validation.md)，保留这台音箱的完整备份。
 
-首次使用先安装构建工具和前端依赖（需要 Node.js/npm、Python 3；若 `python` 不在 PATH 中，将 `MISP_PYTHON` 设为 `python.exe` 的完整路径）：
+提取和刷入需要授权。Windows 会弹出 UAC，Mac 会打开系统终端。仅在系统终端输入管理员密码，输入时没有回显。任务完成前请勿关闭窗口、拔线或关机。编辑和试听无需管理员权限。
+
+### EQ 和旧工程
+
+- 第 11、12 段分别是高通和低通。支持 1–6 阶，设为 0 关闭。[查看实测结果](../docs/eq-tail-analysis.md)
+- 试听会发送当前模式的全部可试听参数，每个 EQ 包含完整 12 段。
+- 旁路开关仅在字段为 0 或 1 时可用。旧工程缺少 `is_bypass` 时，试听会跳过该 EQ 并给出警告。
+- 标有「参考初值 · 修改后写入」的模块在旧工程中缺失，只有改动后才会保存或发送。撤销到参考值后会再次省略。
+- 虚拟低音默认隐藏，可在设置中打开「显示未验证模块」。隐藏控件仍会保留、发送工程中已有的虚拟低音参数。
+
+### 恢复和快照
+
+「恢复初始」把该节点所有模式恢复到本次导入、提取或打开 JSON 时的值，可以一次撤销。对比 A 或拖动时不可用。
+
+提取成功、实际写入并验证成功后会自动创建调音快照。也可以手动创建，只保存在电脑上。查看历史不会覆盖工作区，恢复后可用 Ctrl+Z 撤回。快照只保存调音和元数据，无法替代完整固件备份。
+
+## 从源码运行
+
+在仓库根目录执行。建议使用 Node.js 22、npm 和 Python 3.12。先按平台准备依赖，再执行共用步骤。
+
+**Windows** · PowerShell
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File studio/packaging/prepare-build-tools.ps1
-npm --prefix studio/frontend ci
+python -m pip install -r studio/packaging/requirements-worker.txt
 ```
 
-在仓库根目录启动：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode dev
-```
-
-启动后前端地址为 `http://localhost:5173/`，调试版 EXE 位于 `builds/tauri-target/debug/misp-studio.exe`。
-
-- 修改 `studio/frontend/src/`：Vite 热更新页面。
-- 修改 `studio/src-tauri/`：Tauri 重新编译 Rust 并重启 EXE。
-- 修改 `misp/`：Worker 每次请求启动新进程，重新触发操作后生效。
-
-若 5173 端口已占用，释放端口后重试。
-
-## 构建桌面版
-
-在仓库根目录执行：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode release
-```
-
-产物：
-
-- 安装包：`builds/tauri-target/release/bundle/nsis/MISP Studio_0.1.0_x64-setup.exe`
-- 桌面程序：`builds/tauri-target/release/misp-studio.exe`
-- Worker 与硬件 helper：`builds/sidecars/misp-worker.exe`、`builds/sidecars/misp-hardware-helper.exe`
-
-其他模式：
-
-```powershell
-# 只重新打包 worker 和硬件 helper
-powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode worker
-
-# 构建不含安装包的调试版 EXE（需先启动 Vite）
-powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode debug
-```
-
-本地构建只生成安装包；便携 ZIP 由 GitHub Actions 发布工作流生成，见「发布 Windows 和 macOS 版」。
-
-## macOS（Apple Silicon）
-
-安装依赖后，在仓库根目录按需执行以下命令。
+**macOS** · 在原生 arm64 终端使用 Xcode Command Line Tools、stable Rust 和 Homebrew。可用 `xcode-select -p` 和 `cargo --version` 检查。
 
 ```sh
-# 热更新开发
-bash studio/packaging/build-desktop.sh -Mode dev
-# 编译调试程序
-bash studio/packaging/build-desktop.sh -Mode debug
-# 单独打包 Python worker 和硬件助手
-bash studio/packaging/build-desktop.sh -Mode worker
-# 完整构建并生成 DMG
-bash studio/packaging/build-desktop.sh -Mode release
+brew install libusb
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r studio/packaging/requirements-macos.txt
 ```
 
-仅预览网页时，在 `-Mode dev` 后加 `--web`。
+两个平台都运行一次 `npm --prefix studio/frontend ci`，然后选择对应的启动命令。使用其他 Python 环境时，将 `MISP_PYTHON` 设为解释器的绝对路径。
 
-从干净 checkout 启动 Vite 前端、Tauri dev，构建 worker 与 app/DMG，校验安装包以及 macOS CI 发布约定，统一见 [macOS Studio 开发与打包指南](../docs/macos-studio.md)。`studio/frontend` 与 `studio/src-tauri` 是兄弟目录；直接调用 Tauri CLI 时，`TAURI_APP_PATH`、`TAURI_FRONTEND_PATH`、`MISP_ROOT` 和 `MISP_PYTHON` 都必须使用绝对路径。
+| 平台 | 启动桌面开发版 |
+|---|---|
+| Windows | `powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode dev` |
+| macOS | `bash studio/packaging/build-desktop.sh -Mode dev` |
 
-终端 `sudo` 仅用于需要接管 USB 的硬件操作，不用于 npm、Python、构建、校验或 CI。只读备份、权限边界、日志位置与故障排查见上述指南；现有真机记录的范围以 [Apple Silicon 测试记录](../docs/flash-and-validation.md#apple-silicon-test-results) 为准，不能据此认为桌面 GUI 已完成真机验收。
+前端修改会热更新，Rust 修改会触发重新编译，Python 修改在下一次请求生效。仅开发页面时，两边都可以运行 `npm --prefix studio/frontend run dev`，访问 <http://localhost:5173/>。浏览器无法调用桌面硬件助手。切换前按 Ctrl+C 释放端口。
 
-## 实现说明
+## 构建安装包
 
-- 固件提取与刷入：主程序保持普通权限，执行硬件操作时通过系统授权启动独立的 helper（Windows 使用 UAC，Mac 使用 Terminal）。调试版运行 `MISP_PYTHON -m misp.hardware_helper`，发行版运行 `misp-hardware-helper.exe`。提取在内存中比较两次 2 MiB 读取，在所选目录保存一份 `misp-firmware-YYYYMMDD-HHMMSS-ID.bin`，任务日志保存在 `.misp-jobs`。用户确认调音后，helper 现场读取音箱固件，再构建并验证调音目标。未做真机验证前不要连接真实设备执行。
-- 模型与分层（单一 Document schema，`version: 2`）：配置统一放在 `configs: { id: { kind, value } }`，节点通过 `node.config`（模式 → configId）引用配置；节点稳定实例 `id` 与线上协议名 `protocolName` 分离；完整保留 pipeline、端口、link 顺序以及没有参数块的图节点（如 `SoundSplitter`），物理偏移只存在后端 `SourceMap` 内存映射中。
-- 当前编辑范围与持久化：由 `misp/profile.py` 的型号/策略表（`ENABLED_EDIT_KINDS = ("eq", "vbass")`）和 `misp/codecs.py` 的物理块 codec 决定，当前开放 **Media pipeline 全部 EQ（Eq0、EQ74、EQ75、EQ76、EQ80、EQ77）+ VBassMedia**，共 7 个节点、10 份配置；共享关系完全按固件物理块地址推导（EQ74/EQ77/VBass 等跨模式共用同一块会自动合并为共享配置），不按节点名特判。其余节点类型和 Media 之外的 EQ 暂时保持只读。保存走最小字段 patch（未改块原字节不动、保留 reserved/未知字节和显式 `q=0`）+ 写入范围白名单 + 重载语义校验；拓扑在 schema 中完整表达但当前构建器拒绝拓扑/引用变更，留待后续版本。
-- 实时试听通过普通模式串口写 RAM。当前 6 个 Media EQ 各发送全局增益、段数 10 和前 10 段。第 11、12 段仍可保存和刷入。其他节点的发送范围见 `misp/config_capabilities.py`。
-- 桌面端每次通过校验的试听会在 `%LOCALAPPDATA%\MISPStudio\flash-work\previews` 生成一份 JSON，保留最近 100 份。设置 `MISP_FLASH_WORK_DIR` 时使用该目录下的 `previews`。文件含完整工程和原始设备回包，仅保存在本机，不随常规日志导出。
-- `mode` 表示编辑器选择的模式，`side` 和 `source` 标识 A/B 和快照来源。`excludedConfigIds` 列出前端排除的配置，`result.skipped` 列出后端跳过项。按 `exchanges` 顺序查看十六进制收发帧、对应记录及回包。首帧为设备探测，`sent` 表示串口写调用已返回，ACK 不能证明实际听感。
-- `flashComparison` 比较本机最近一次成功刷入或确认无需写入的同模式配置，无法确认是否同一台音箱。`requestedChanges` 比较请求值，包含可能跳过的字段。即使它为空，也需检查 `eqSegmentCounts` 中实际发送的段数。
-- 「恢复初始」与硬件写入口约束：早期仅把曲线画成 0 dB 的视图「旁路」按钮已彻底移除（含画布角标和曲线隐藏控制点逻辑）；编辑器头部只保留一个「恢复初始」按钮（EQ 与 VBass 统一），将当前节点所有模式引用的配置一次性恢复到当前会话基准 `baseline`（导入/提取固件时即源固件初始状态；纯打开 JSON 时为打开时快照，tooltip 明确说明），1 次撤销记录，`A` 只读对比或拖动未提交时禁用，整组预检失败不部分写入。VBass 的真实参数 `is_bypass` 保留并显示为「启用虚拟低音」。在编辑页中，除右上角「试听」（写 RAM）和右上角「刷入」（确认调音 → 现场读取并构建 → 写 Flash）外，任何点击（含恢复初始、切模式、A/B、修改抽屉、快照抽屉）都不写硬件；连接「检测」和「从音箱提取」按用户约定独立保留且不自动运行。试听、提取、刷入、串口检测之间由 `src/lib/device-guard.ts` 做同步互斥（覆盖文件选择对话框窗口期），且提取完成时若有未保存修改不会静默覆盖编辑器。前端测试可运行 `node studio/frontend/scripts/run-tests.mjs`（自动打包到临时目录运行 `node --test`）。
-- 调音刷入：工作区和历史快照都提交整套 Studio 调音参数，包括默认值。用户确认后，helper 在同一 UBOOT 会话中两次读取并比对机内 2 MiB 固件。它按机内 `stream.bin` 布局构建目标，确认完整参数匹配且条目外字节一致，再擦写有差异的 4 KiB 扇区并逐个读回。已一致时零擦写。复位后单独报告正常 USB 模式是否恢复。正常模式未确认时单独警告，先检查设备，不要立即重刷。硬件任务目录保留现场镜像、原始扇区和读回记录，供故障排查。
-- 调音快照保存在 `%LOCALAPPDATA%\MISPStudio\snapshots` 或 `MISP_SNAPSHOT_DIR`。每次成功提取调音和每次实际写入并验证成功后均自动追加快照。按时间排列，标记为「提取」「刷入」或「手动」。旧初始快照归为「提取」。也可在调音界面的快照列表点击「创建快照」，输入名称（留空则以保存日期为标题，与原有快照一致）后保存当前调音的软件快照（`create_snapshot` → `kind: "manual"`，名称存入备注并在列表主标题显示）；该操作只写入本地 JSON，不构建固件、不连接或刷写音箱，也不改变工作区与撤销历史。所有快照都可单独删除或确认后清空，不影响工作区和硬件任务备份。重复完成同一任务或零写入不会重复记录。每份快照只含可独立打开的 `document.json`、清单与备注。旧快照仅读取调音和元数据，无须迁移或重建镜像。
-- 查看历史不会覆盖工作区。恢复后以该调音作为新的 A/B 对比起点，可按 Ctrl+Z 撤回替换。工作区和历史快照均可直接刷入，不需要本地固件。JSON 由用户手动保存和打开，刷入不会覆盖 JSON 或清除其未保存提示。
-- 协议和打包细节见 [`packaging/README.md`](packaging/README.md)。
+把上表命令中的 `-Mode dev` 改成 `-Mode release` 即可。单独打包 Python 程序用 `worker`，仅编译调试版用 `debug`。运行调试版前先启动 Vite。
 
-## 本地诊断日志
+| 平台 | 本地产物 |
+|---|---|
+| Windows | `builds/tauri-target/release/bundle/nsis/` 下的安装包。便携 ZIP 由发布工作流生成。 |
+| macOS | `builds/tauri-target/aarch64-apple-darwin/release/bundle/macos/MISP Studio.app` 和 `builds/release/` 下的 DMG 与校验文件。 |
 
-调试版和发行版都写入 `%LOCALAPPDATA%\local.misp.studio\desktop.log`。每行是一条 JSON 记录，包含 Unix 毫秒时间戳、版本、进程 ID、Action、耗时和结果。设备检测失败时可搜索 `check_device`，查看 Worker 错误和系统返回的连接异常。提权任务的退出码记录在 `run_hardware_job`，任务执行过程仍记录在该任务目录的 `progress.log`。
+<details>
+<summary>检查 Mac 安装包</summary>
 
-```powershell
-Get-Content "$env:LOCALAPPDATA\local.misp.studio\desktop.log" -Tail 30 -Wait
+```sh
+cd builds/release
+shasum -a 256 -c MISP-Studio-macOS-arm64.dmg.sha256
+hdiutil verify MISP-Studio-macOS-arm64.dmg
 ```
 
-当前日志达到约 2 MiB 时会轮换，并保留上一份 `desktop.previous.log`。日志留在本机，记录中不包含请求载荷或成功响应正文。分享前请检查错误详情中是否包含本机路径等信息。
+可用 `APPLE_SIGNING_IDENTITY` 指定本机证书。脚本不提交公证。安装依赖、开发、打包和校验均无需 `sudo`。
+
+</details>
+
+## 故障排查
+
+- **开发窗口打不开**。检查端口 5173、Python 解释器和 Rust 工具链。Mac 可执行 `bash studio/packaging/build-desktop.sh --help`。
+- **找不到设备**。检查 USB 数据线。Windows 查看 `usbipd list`，Mac 查看 `ioreg -p IOUSB -w0`。如果 Mac 拒绝打开终端，在「隐私与安全性 → 自动化」检查授权。
+- **刷入后未确认复位**。先检查普通 USB 设备是否重新出现，保留备份和任务日志，避免立即重刷。Mac 的[真机验证](../docs/flash-and-validation.md#apple-silicon-test-results)覆盖终端和 Python 后端，桌面界面全流程仍待验证。
+
+<details>
+<summary>日志、快照和开发参考</summary>
+
+| 文件 | Windows | macOS |
+|---|---|---|
+| 桌面日志 | `%LOCALAPPDATA%\local.misp.studio\desktop.log` | `~/Library/Application Support/local.misp.studio/desktop.log` |
+| 调音快照 | `%LOCALAPPDATA%\MISPStudio\snapshots` | `~/.misp-studio/snapshots` |
+
+在「设置 → 最近一次硬件任务」查看结果。桌面日志中搜索 `check_device` 或 `run_hardware_job`。任务详情见 `progress.log` 与 `result.json`。Mac 终端备份保存在 `builds/mac-backup-*.bin`，同名 `.log` 记录执行过程。
+
+设置 `MISP_SNAPSHOT_DIR` 可更改快照目录。试听记录位于硬件工作目录的 `previews/` 下，保留最近 100 份，包含完整工程和设备回包。排查时查看 `result.skipped`、`eqSegmentCounts` 和 `exchanges`。对外分享前请检查隐私信息。
+
+新增模块时，同步 [机型配置](../misp/profile.py)、[编码器](../misp/codecs.py) 和 [参考工程](frontend/src/lib/demo-stock.json)，运行 `python -m unittest misp.test_worker`。详见[协议与打包实现](packaging/README.md)。
+
+</details>
 
 ## 发布 Windows 和 macOS 版
 

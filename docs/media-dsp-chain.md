@@ -26,8 +26,36 @@ Important runtime state in Media:
 - `Gain4Media` is active at -15.0 dB.
 - `DynamicEQMedia` and `DynamicMedia` are active.
 - `EffectDev1Media` / `EffectDev2Media` are active and have mode-specific parameters.
-- `MDRC1Media` / `MDRC2Media` are configured but bypassed.
-- The actual audible tuning comes from the EQ / Dynamic EQ / `EffectDev` chain, not from MDRC, harmonic exciter, stereo widener, or VBass.
+
+## Block offsets
+
+Offsets are byte positions in the reference `stream.bin`. Shared blocks affect both modes.
+For exact field values, use the [offline inspector](stream-format.md#offline-editing).
+
+| Node | Standard | BASS | Bytes |
+|---|---|---|---:|
+| Eq0Media | 0x2446 | shared | 200 |
+| EQ74Media | 0x250e | shared | 200 |
+| EQ75Media | 0x25d6 | 0x269e | 200 |
+| EQ76Media | 0x2766 | 0x282e | 200 |
+| EQ77Media | 0x28f6 | shared | 200 |
+| EQ80Media | 0x29be | 0x2a86 | 200 |
+| DynamicMedia | 0x2fa7 | 0x307f | 216 |
+| DynamicEQMedia | 0x3157 | shared | 216 |
+| EffectDev1Media | 0x3299 | 0x32d9 | 64 |
+| EffectDev2Media | 0x3319 | 0x3359 | 64 |
+| Gain3Media | 0x3399 | shared | 12 |
+| Gain4Media | 0x33a5 | shared | 12 |
+| VBassMedia | 0x33b1 | shared | 48 |
+| HarmonicMedia | 0x2f8f | shared | 24 |
+| StereoWide88E51 | 0x327f | shared | 12 |
+| NoiseGateMedia | 0x33e1 | shared | 20 |
+| MDRC1Media | 0x3960 | shared | 388 |
+| MDRC2Media | 0x3ae4 | shared | 388 |
+| Vol_BtmMusic | 0x322f | shared | 80 |
+| ChannelMeBF8E10 | 0x33f5 | shared | 4 |
+| ChannelMeBF8E11 | 0x33f5 | shared | 4 |
+| EnergyDete | 0x328b | shared | 14 |
 
 ## Runtime EQ blocks
 
@@ -60,15 +88,17 @@ u16 0
 | 7 | advanced high-pass |
 | 8 | advanced low-pass |
 
+For types 7 and 8 the gain field holds the [filter order](eq-tail-analysis.md). Order 0 disables that filter.
+
 ### `Eq0Media`
 
-Shared by mode 0 and mode 1. Block offset `0x2446`, global gain 0.0 dB. 12 mostly-flat bands with a 40 Hz high-pass and 18 kHz low-pass.
+Shared by mode 0 and mode 1. Block offset `0x2446`, global gain 0.0 dB. Bypassed. Ordinary bands are flat and both advanced filters have order 0.
 
 ### `EQ74Media`
 
 Shared by mode 0 and mode 1. Block offset `0x250e`, global gain +2.0 dB.
 
-| Band | Type | Freq | Gain | Q |
+| Band | Type | Freq | Gain or order | Q |
 |---:|---:|---:|---:|---:|
 | 0 | peak | 14000 Hz | +4.6 dB | 2.0 |
 | 1 | peak | 16000 Hz | +5.0 dB | 2.0 |
@@ -80,8 +110,8 @@ Shared by mode 0 and mode 1. Block offset `0x250e`, global gain +2.0 dB.
 | 7 | peak | 13000 Hz | 0.0 dB | 0.7 |
 | 8 | peak | 18000 Hz | -4.0 dB | 6.0 |
 | 9 | peak | 21599 Hz | 0.0 dB | 0.7 |
-| 10 | adv HP | 4000 Hz | +3.0 dB | 0.0 |
-| 11 | adv LP | 18000 Hz | 0.0 dB | 0.7 |
+| 10 | adv HP | 4000 Hz | order 3 | 0.0 |
+| 11 | adv LP | 18000 Hz | off | 0.7 |
 
 ### `EQ75Media`
 
@@ -104,8 +134,8 @@ Both have global gain +7.0 dB.
 | 7 | 4807 Hz 0.0 dB Q0.7 | same |
 | 8 | 7858 Hz 0.0 dB Q0.7 | same |
 | 9 | 19806 Hz 0.0 dB Q0.7 | same |
-| 10 | adv HP 4000 Hz +2.0 dB | same |
-| 11 | adv LP 18000 Hz | same |
+| 10 | adv HP 4000 Hz order 2 | same |
+| 11 | adv LP 18000 Hz, off | same |
 
 ### `EQ76Media`
 
@@ -128,14 +158,14 @@ Both have global gain 0.0 dB.
 | 7 | 180 Hz +2.0 dB Q3.0 | same |
 | 8 | 700 Hz +0.7 dB Q2.0 | same |
 | 9 | 60 Hz +4.0 dB Q4.0 | same |
-| 10 | adv HP 40 Hz +2.0 dB | same |
-| 11 | adv LP 4000 Hz +6.0 dB | same |
+| 10 | adv HP 40 Hz order 2 | same |
+| 11 | adv LP 4000 Hz order 6 | same |
 
 ### `EQ77Media`
 
 Shared by mode 0 and mode 1. Block offset `0x28f6`, global gain +17.7 dB.
 
-| Band | Type | Freq | Gain | Q |
+| Band | Type | Freq | Gain or order | Q |
 |---:|---:|---:|---:|---:|
 | 0 | peak | 150 Hz | -2.5 dB | 1.5 |
 | 1 | peak | 200 Hz | -1.2 dB | 2.0 |
@@ -147,8 +177,8 @@ Shared by mode 0 and mode 1. Block offset `0x28f6`, global gain +17.7 dB.
 | 7 | peak | 2700 Hz | -1.5 dB | 4.0 |
 | 8 | peak | 10190 Hz | 0.0 dB | 0.7 |
 | 9 | peak | 21599 Hz | 0.0 dB | 0.7 |
-| 10 | adv HP | 45 Hz | +3.0 dB | 0.0 |
-| 11 | adv LP | 4000 Hz | +2.0 dB | 0.0 |
+| 10 | adv HP | 45 Hz | order 3 | 0.0 |
+| 11 | adv LP | 4000 Hz | order 2 | 0.0 |
 
 ### `EQ80Media`
 
@@ -171,8 +201,8 @@ Both have global gain 0.0 dB.
 | 7 | 3000 Hz +1.5 dB Q1.0 | same |
 | 8 | 10190 Hz 0.0 dB Q0.7 | same |
 | 9 | 21599 Hz 0.0 dB Q0.7 | same |
-| 10 | adv HP 40 Hz 0.0 dB Q0.7 | same |
-| 11 | adv LP 18000 Hz | same |
+| 10 | adv HP 40 Hz off | same |
+| 11 | adv LP 18000 Hz, off | same |
 
 ## Runtime Dynamic EQ blocks
 
@@ -318,8 +348,8 @@ Acoustic sweep measurements (ECM8000; two-run averaged; baseline/test differenti
 
 - Sample rate was identified with a 15 kHz, -18 dB, Q8 bell on `EQ75Media`: RMS 0.13 dB at 44.1 kHz vs 0.66 dB at 48 kHz.
 - Types 0–6 matched RBJ models within about 0.1–0.6 dB across cut, boost (-24…+24 dB), and Q/S boundary tests (Q 0.1–20, S 0.1–2).
-- Studio omits types 7/8 by default. The optional Butterworth estimate plots type 7 orders 2 and 3 for the displayed EQ node and its reference. It ignores Q and leaves playback and stored parameters unchanged.
-- The initial live EQ cache has ten records. Keep writes within its capacity and preserve the stored bypass and global gain. See the [slot 11/12 audit](eq-tail-analysis.md) for the distinction between file records, cache capacity and filter sections.
+- Studio plots types 7/8 as 44.1 kHz Butterworth filters of orders 1–6.
+  Order 0 disables the filter. Stored Q is preserved. [Measurements](eq-tail-analysis.md)
 
 ### Stock bass roll-off below 50 Hz
 
@@ -353,4 +383,3 @@ The tone-normal pipeline also has MDRC3 and MDRC4 active, with real threshold cu
 - `CVP` uses `DRCAdvance42501` / `DRCAdvance42502`.
 - `PCAudio` and `recorder` use simpler gain / mixer chains.
 - `LE_Audio` ends with a redirect into the Media chain through the sink/source map.
-

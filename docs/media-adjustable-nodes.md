@@ -3,14 +3,8 @@
 Per-node parameter layouts and adjustment recipes for the Media pipeline
 (`0x1408`) of the Xiaomi Sound Party (MDZ-39-DB, JL7016C6 / JL701N).
 
-This document is the bridge between the three existing references:
-
-- [media-dsp-chain.md](media-dsp-chain.md) - decoded signal chain and stock
-  parameter values.
-- [media-nodes.md](media-nodes.md) - machine-readable table of every decoded
-  block.
-- [live-tuning.md](live-tuning.md) - USB CDC framing and the recorded hardware
-  sessions.
+See [signal chain and stock values](media-dsp-chain.md),
+[block offsets](media-dsp-chain.md#block-offsets) and [live protocol](live-tuning.md).
 
 Everything below was derived from the stock `stream.bin`
 (SHA256 `a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5`),
@@ -135,14 +129,9 @@ Existing offline setters in `tools/stream_tool.py`: `set_eq_global`,
 
 ### 3.2 Live: `EFF_ADJ_CMD` over USB CDC
 
-Outer framing (details in [live-tuning.md](live-tuning.md)):
-
-```text
-5A AA A5 | CRC16 LE | L u16 LE | T | SQ | payload
-CRC16 = CCITT (poly 0x1021, init 0), over L..payload end
-L     = 2 + len(payload)
-T     = 0x21, SQ = sequence byte
-```
+See [USB framing](live-tuning.md#framing) and the implementations in
+[cfg_tool_probe.py](../tools/cfg_tool_probe.py) and
+[config_capabilities.py](../misp/config_capabilities.py).
 
 The `EFF_ADJ_CMD` payload is:
 
@@ -152,24 +141,6 @@ uuid    u16            node UUID (from the stream.bin descriptor)
 reserve u16            bit0 = EFF_NODE_MERGE_UPDATE, bit1 = EFF_MANUAL_ADJ_NODE
 name    char[16]       protocol name from section 2, NUL padded (max 15 chars)
 data    ...            parameter struct (block bytes), or a node-specific envelope
-```
-
-Minimal builder:
-
-```python
-import struct
-
-def eff_adj(uuid, name, data, reserve=0):
-    return struct.pack("<IHH16s", 0x500, uuid, reserve, name.encode().ljust(16, b"\0")) + data
-
-def eff_merge(records):  # records: list of uuid+reserve+name+data
-    body = b"".join(struct.pack("<H", len(r)) + r for r in records)
-    return struct.pack("<IHH", 0x500, 0, 1) + body
-
-def frame(effects_payload, sq=1):
-    body = struct.pack("<H", 2 + len(effects_payload)) + bytes([0x21, sq]) + effects_payload
-    crc = crc16_ccitt(body)  # poly 0x1021, init 0
-    return b"\x5a\xaa\xa5" + struct.pack("<H", crc) + body
 ```
 
 Other effects commands used in this project:
@@ -222,24 +193,9 @@ Joining that list with the descriptor table of this `stream.bin`:
 The list is a UUID list, not a node list: every node instance with a matching
 UUID is addressed by `uuid + name` in the `EFF_ADJ_CMD` frame.
 
-#### Merge batching
-
-With `reserve = 1`, one frame carries many records (layout in
-[live-tuning.md](live-tuning.md#merge-update-eff_node_merge_update)). Each inner
-record is `u16 len` + `uuid u16` + `reserve u16` + `name[16]` + `data`.
-Hardware-tested with up to 96 EQ records (4049 bytes). Practical chunk: 60
-records per frame. The merge path always replies `OK` even when one record is
-invalid, so records must be validated on the host.
-
-#### Lifetime and limits
-
-- Live updates are RAM-only: a mode switch (Standard <-> BASS) or reboot
-  reloads the blocks from flash.
-- There is no generic readback. Only form nodes with an explicit get handler
-  answer `EFF_FORM_CMD` (volume verified; EQ returned `ER`). Keep a shadow copy
-  of what was sent.
-- Reported `max_buffer_size` is 4118 bytes.
-- One node per `EFF_ADJ_CMD` frame, unless using merge.
+For [batching](live-tuning.md#merge-update-eff_node_merge_update),
+[readback limits](live-tuning.md#live-readback) and
+[RAM lifetime](live-tuning.md#mode-behavior-and-ram-lifetime), see the live protocol.
 
 ## 4. Node reference
 
@@ -428,12 +384,16 @@ Notes:
 
 - `index` inside `eq_seg_info` must be the target band slot (0..11).
 - The initial online cache holds ten records. The [tail audit](eq-tail-analysis.md)
-  covers the high-order filters at zero-based indices 10 and 11. Their live
-  update and readback on the stock speaker remain unverified.
-- Each band record is mergeable: one record = `len(2) + uuid/reserve(4) +
-  name(16) + type(4) + band(16) = 42` bytes.
-- Verified: band gain/freq/Q edits, global gain, bypass and the
-  `EQ_SPECIAL_SEG_CMD` multi-band form were all audible on hardware.
+  covers the high-order filters at zero-based indices 10 and 11. Their cutoff
+  edits were measured on EQ77 after full 12-record synchronization. The stock
+  protocol still lacks live EQ readback. Never address the tail directly in
+  a fresh ten-record cache.
+- [Studio Preview](live-tuning.md) sends each EQ as a header and a full
+  table. The bypass switch edits byte +4 only for explicit 0/1 values.
+  Other byte values are preserved. A legacy config missing that field
+  is skipped during Preview with a warning.
+- A single-band `EQ_SEG_CMD` record is mergeable: one record = `len(2) +
+  uuid/reserve(4) + name(16) + type(4) + band(16) = 42` bytes.
 
 ### 4.8 MDRC - `MDRC1Media`, `MDRC2Media` (`0x74cb`)
 
@@ -585,12 +545,10 @@ These have no online UUID registration. They can only be changed in
 1. Parse the matching mode's descriptor for the node
    (`stream_tool.py show <stream> <Node> --all-modes`).
 2. Copy the block; change only the intended fields; keep reserved bytes.
-3. For live tests, build one `EFF_ADJ_CMD` frame per node and send it with a
-   known-good shadow copy ready to restore.
+3. Use the [node-specific live sequence](live-tuning.md) and keep a known-good copy ready to restore.
 4. Prefer bypass toggles or small, negative gain changes first; the stock
    speaker has a loud output stage.
-5. Live changes vanish on a mode switch or reboot - the stock tuning comes
-   back automatically.
+5. Verify the baseline after a mode switch or reboot before the next test.
 6. Record the frame and the audible result; there is no readback for generic
    nodes.
 
@@ -600,5 +558,6 @@ These have no online UUID registration. They can only be changed in
 - `EnergyDete` field semantics.
 - `EffectDev` vendor parameter meanings.
 - `MIXER7` and channel-merge semantics.
-- Whether the `u8` at offset 4 of the EQ block is `is_bypass` or reserved.
+- Behavior of EQ header offset +4 values other than 0/1 (stock uses 0/1; Studio
+  preserves the raw byte for Preview and save/flash).
 - Live testing of the noise gate, EffectDev and non-EQ merge records.

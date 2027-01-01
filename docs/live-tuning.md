@@ -90,6 +90,13 @@ EQ subcommands:
 | `EQ_SPECIAL_SEG_CMD` | `0xA` | array of `eq_seg_info` (16 B each) |
 | `EQ_TAB_CMD` | `0xB` | full coefficient table (not tested) |
 
+Studio sends each EQ as two consecutive single-node frames. The `0x9`
+header sets bypass, global gain and count (12). The `0xA` frame carries
+all 12 records in slot order. Neither frame participates in a merge.
+Legacy projects missing `is_bypass` skip that EQ with a warning.
+
+See [acoustic measurements](eq-tail-analysis.md) for the results and
+limits of this sequence. The individual commands below are protocol examples.
 `EQ_GLOBAL_GAIN_CMD` example (`EQ77Media` +17.7 dB → 0 dB, audible bass drop):
 
 ```text
@@ -132,8 +139,9 @@ Each single-band EQ record is 42 bytes on the wire. Merge replies `OK`.
 The merge path returns `OK` even if an individual inner record is invalid;
 per-record errors are not reported, so host-side validation is required.
 
-Scaling test results (bands 0–9 only; bands 10–11 are HP/LP extremes and the
-online EQ cache defaults to 10 slots):
+Scaling test results for the legacy `0x7` merge path (bands 0–9 only; bands
+10–11 are HP/LP extremes and the initial online EQ cache defaults to 10 slots;
+formal Studio EQ Preview does not use merge for EQ):
 
 | Records | Payload | Frame | Audible result |
 |---:|---:|---:|---|
@@ -196,15 +204,20 @@ The reference `eff_mode_switch()` only logs the fields and the dispatcher return
 success. An ACK alone establishes neither a hardware mode change nor a reload
 of the stored DSP configuration. Keep this separate from the physical button test.
 
+## Why Studio sends all 12 records
+
+An early partial EQ77 edit survived a serial reconnect but lost about
+17.7 dB in the midrange after playback restarted. Full synchronization
+avoided that loss in the [EQ77 test](eq-tail-analysis.md).
+
+<details>
+<summary>Legacy single-band and ten-record tests</summary>
+
 ### EQ77 segment count and update order (2026-12-31)
 
-On the stock Xiaomi Sound Party, all 23 stored EQ blocks have type 7 then
-type 8 at indices 10 and 11. The [JL701N audio_eq.h](https://gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0/-/raw/a72c3562262c3893b48a8fd136a215a31d9d842f/SDK/interface/media/effects/audio_eq.h)
-documents two additional entries in `eq_tool.seg_num` and places higher-order
-HP/LP filters at the tail. The separate `eq_online.seg_num` comment omits the
-plus-two convention. The runtime EQ has its own `max_nsection`. The reference
-online cache starts with 10 slots and can reallocate, but this does not establish
-the stock device's runtime limit or successful updates of indices 10 and 11.
+The stock sample has 23 EQ descriptors pointing to 18 distinct blocks.
+The last two slots hold higher-order HP/LP filters. The initial online
+cache has only ten slots. Avoid addressing slots 10 and 11 directly in it.
 
 Measured only EQ77Media (same stock configuration for both modes, 45 Hz HP
 and 4 kHz LP). The speaker and microphone stayed under the same cover.
@@ -229,10 +242,8 @@ curves correlated at 0.991 over 2.5–4.5 kHz. Local measurements are in
 
 The large changes followed coefficient updates after count 10 with either
 transport. The runs were sequential and cannot establish internal filter
-state or absolute phase. Test omission of the count across all six EQs with
-a real reversible edit before changing Studio. Separately validate a complete
-stock round trip before editing either tail filter. Never try an out-of-range
-index against the default cache. A USB ACK alone is insufficient.
+state or absolute phase. The following tests checked what happened when
+the host omitted the count.
 
 ### Live edits without a segment count (2026-12-31)
 
@@ -253,7 +264,71 @@ The physical mode was unconfirmed. This tests magnitude response with
 EQ-only updates, not phase equivalence, other DSP modules, or editing the
 two tail filters. No Flash writes were performed.
 
-## Audible live-update verification summary
+### EQ77 after a Core Audio stop and restart (2027-01-01)
+
+The 80% and 100% trials used Bluetooth playback in Standard mode and
+Rubix24 input 2. In both, EQ77 slot 0 at 150 Hz changed from −2.5 to
+−5.5 dB without a count command. Both showed a large midrange loss on
+restart. The 100% trial below also tested a serial reconnect with
+uninterrupted audio. B0 is the unedited baseline for this trial.
+
+| State, relative to the new B0 (dB) | 145–155 Hz | 500–2000 Hz | 3700–4300 Hz |
+|---|---:|---:|---:|
+| 150 Hz marker | −3.00 | −0.05 | −0.14 |
+| Serial port closed for 2 s and reopened, audio still running | −3.01 | −0.06 | −0.15 |
+| Output stopped for 5 s and restarted | −19.69 | −17.66 | +4.24 |
+| Slot 0 restored and output reopened | −16.84 | −17.60 | +4.26 |
+| Stock global gain restored | +0.93 | +0.08 | +8.39 |
+| All ten ordinary slots also restored | 0.00 | 0.00 | +8.60 |
+
+Closing the serial handle and querying basic info again preserved the marker
+in this run. The large change followed the playback interruption for a second
+time. This control did not involve physically disconnecting USB. Files are
+under `builds/sweep/mac100/B_20270101_105621/`, including `events.log`,
+`B_deltas.csv`, `fit.csv` and the channel 2 WAVs.
+
+After unplugging the speaker USB, power cycling and returning to Standard,
+three interrupted captures were discarded. With a replacement hub, three
+complete Bluetooth-only ffplay captures at volume 100 peaked at −4.7, −4.8
+and −5.1 dBFS. Compared with the pointwise median of the three initial
+ffplay sweeps, the signed median differences at 3.7–4.3 kHz were −0.92,
+−1.21 and −1.23 dB. At 145–155 Hz they were +0.28, +0.15 and −0.09 dB.
+The +8.60 dB anomaly was gone, but the original response was not reproduced
+exactly. The 6–9 kHz differences varied from −2.02 to −0.36 dB. Keep the
+post-restart captures separate from the pre-restart fit. See
+`builds/sweep/mac100/recovery_20270101_110958/compare3.csv`.
+
+For the earlier indirect analysis, [eq_tail_compare.py](../tools/eq_tail_compare.py)
+compares the two runs and [eq_crossover_check.py](../tools/eq_crossover_check.py)
+checks the two-branch amplitude bounds. The direct cutoff tests supersede
+those estimates.
+
+### Stop/start control without a new EQ edit
+
+After recovery, two new sweeps used the same 100% Core Audio procedure with
+a five-second output stop between them. No serial command was sent. Both
+recordings peaked at −4.9 dBFS without clipping. The second had a 14.7 dB
+margin over broadband noise in the 2.5–5 kHz band. Data are in
+`builds/sweep/mac100/control_20270101_111436/response.csv`.
+
+For this comparison only, subtract the sweep **immediately before the stop**
+from the sweep after restart at each frequency, then take the signed median.
+The edited 100% run used the post-serial-reopen sweep as its pre-stop reference.
+
+| Run | 145–155 Hz | 500–2000 Hz | 3700–4300 Hz |
+|---|---:|---:|---:|
+| 80%, marker active | −16.71 | −17.67 | +3.33 |
+| 100%, marker active | −16.72 | −17.59 | +4.42 |
+| 100%, no new edit | −0.01 | −0.25 | −0.23 |
+
+The large loss did not recur in the control. This supports an interaction
+between the live edit and playback restart. The control followed a power
+cycle, mode changes and a hub replacement, and does not establish which
+firmware state caused the difference.
+
+</details>
+
+## Earlier listening tests
 
 | Node / command | Test | Result |
 |---|---|---|
@@ -274,33 +349,9 @@ two tail filters. No Flash writes were performed.
 
 All live updates were restored to stock; `MDRC2Media` bypass was restored to
 `1`. EffectDev (`0xa4e1`) was not live-tested because its 16 parameters are
-vendor-specific/opaque. `EQ_TAB_CMD 0xB` and `EQ_SPECIAL_CMD 0x9` were not
-tested; global gain/bypass/multi-band were tested individually and audibly.
+vendor-specific/opaque. `EQ_TAB_CMD 0xB` remains untested.
 
 ## Live-tooling notes
 
 - `python tools/cfg_tool_probe.py ports` lists the Windows serial ports that match the speaker USB ID. `probe` chooses the port automatically when a single match is present.
 - Use `--hexdump` to inspect the framed serial messages. Close other applications using the COM port before running the tool.
-
-## Live multi-node updates
-
-Yes, multiple nodes can be sent in one live frame:
-
-- `reserve = 0`: one node per `EFF_ADJ_CMD` frame.
-- `reserve = 1` (`EFF_NODE_MERGE_UPDATE`): a frame carries multiple records
-  `[u16 eff_struct_len][uuid u16 + reserve u16 + name[16] + data]`; firmware
-  loops over records and calls `eff_online_update_base()` for each.
-- Hardware-tested with 2, 10, 30, 60 and 96 records (up to 4049 bytes; reported
-  `max_buffer_size` is 4118). 96-record last-marker was audible. Practical
-  chunk size: 60 records (~2537 bytes) per frame.
-- Important firmware quirk: the merge loop ignores each record's return value
-  and always replies `OK` at the top level. A bad record does not fail the
-  frame, so host-side tooling must validate records locally and cannot rely on
-  per-record error replies.
-- The hardware merge tests used EQ records across multiple EQ nodes. Mixing
-  EQ and non-EQ records in the same merge frame follows the same generic
-  record path and is expected to work, but has not been explicitly tested
-  yet.
-- Multiple single-node frames can also be sent sequentially, but merge batching
-  is preferable for applying presets / reset-all atomically in one request.
-
