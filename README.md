@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="studio/src-tauri/icons/icon.png" alt="MISP Studio icon" width="112">
+</p>
+
 # misp-hack
 
 Explore and tune the audio DSP in the **Xiaomi Sound Party (MDZ-39-DB)**.
