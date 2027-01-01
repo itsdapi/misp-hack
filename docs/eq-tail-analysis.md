@@ -1,227 +1,94 @@
-# 第 11、12 段 EQ 到底控制什么？
+# EQ Segments 11 and 12: What They Control
 
-**EQ77 的两个截止频率和原厂阶数已经有实测支持。** 这两段决定低音支路两端从哪里开始衰减。阶数越高，衰减越陡。
+**The two cutoff frequencies and factory orders of EQ77 are confirmed by measurement.** These segments set where the low-frequency branch begins and ends its roll-off; higher orders give steeper slopes.
 
-| 位置 | EQ77 原厂值 | 怎么验证的 |
+| Position | Factory EQ77 value | How it was verified |
 |---|---|---|
-| 第 11 段（高通） | 45 Hz，三阶 | 改到 50 Hz 后，50 Hz 处两次分别下降 1.17 和 1.24 dB，三阶模型预测下降 1.16 dB |
-| 第 12 段（低通） | 4000 Hz，二阶 | 改到 3800 Hz 后，两次都测到变化。再改到 2000 Hz 避开分频区干扰，二阶模型最接近实测 |
+| Segment 11 (high-pass) | 45 Hz, 3rd order | Moved to 50 Hz, the response at 50 Hz dropped 1.17 and 1.24 dB in two runs; the 3rd-order model predicts 1.16 dB |
+| Segment 12 (low-pass) | 4000 Hz, 2nd order | Moved to 3800 Hz, the response changed consistently; at 2000 Hz away from the crossover, the 2nd-order model fits best |
 
-原厂这两段用 `gain_db` 存阶数。单独把 Q 从 0 改到 1，没测出稳定影响，建议保留原值。其他节点的截止频率和阶数各有不同，见下方原厂参数表。
+The factory order is stored in the `gain_db` field. Changing Q alone from 0 to 1 produced no stable effect, so the original value is kept. Other nodes use different cutoffs and orders; see the factory parameter table below.
 
-## 在 Studio 里意味着什么？
+## In Studio
 
-- **试听会发完整 12 段。** 早期只改单段，Mac 停播 5 秒再播放后，中频曾掉了 17.66 dB。完整同步 EQ77 再做同类测试，中频只变了 −0.004 dB。[旧方案对照](live-tuning.md#eq77-after-a-core-audio-stop-and-restart-2027-01-01)
-- **支持 1–6 阶，0 关闭。** Studio 按 Butterworth 模型绘制高通和低通曲线。
-- **只发六个 EQ 的后端实验成功了。** 把 EQ77 高通从 45 改到 50 Hz，49–51 Hz 下降 0.98 dB，还原后与起点相差约 0.2 dB。日常点击「试听」还可能发送工程里的其他模块。
+- **Preview sends all 12 segments.** With a full EQ77 sync, the midrange stays within −0.004 dB across a 5 s stop and restart of the audio stream.
+- **Orders 1–6 are supported; 0 disables the filter.** Studio draws high-pass and low-pass curves using the Butterworth model.
+- **A backend experiment with the six EQs alone succeeded.** Moving the EQ77 high-pass from 45 to 50 Hz dropped 49–51 Hz by 0.98 dB; restoring returned to within about 0.2 dB of the starting point.
 
-## 试听和刷入的效果一样吗？
+## Preview vs. Flash
 
-**这组 EQ77 设置的频响基本一致。** 标准模式下，Studio 发送完整工程，只有 EQ77 改了两处。高通从 45 Hz 三阶改到 80 Hz 四阶，150 Hz 增益从 −2.5 改到 −8.5 dB。其他模块保持原厂值。
+**The frequency response of this EQ77 configuration is essentially identical.** In standard mode, Studio sends the full project with only two EQ77 changes: high-pass from 45 Hz 3rd order to 80 Hz 4th order, and 150 Hz gain from −2.5 to −8.5 dB. All other modules keep factory values.
 
-| 45 Hz–4.5 kHz 逐频点绝对差 | 中位数 | 95 分位 |
+| Absolute difference per frequency, 45 Hz–4.5 kHz | Median | 95th percentile |
 |---|---:|---:|
-| 先试听，再刷入并重启 | 0.34 dB | 0.65 dB |
-| 同一次蓝牙连接下，刷入状态与再次试听 | 0.10 dB | 0.25 dB |
+| Preview, then flash and restart | 0.34 dB | 0.65 dB |
+| Same Bluetooth connection, flashed state vs. preview again | 0.10 dB | 0.25 dB |
 
-## 数据与复核
+## EQ77 Sweep Results
 
-<details>
-<summary>试听与刷入对照（2027-01-01）</summary>
+- **Segment 11.** 45 → 50 → 45 → 50 → 45 Hz. The response at 50 Hz drops by 1.17 and 1.24 dB; the 3rd-order Butterworth prediction is 1.16 dB. Over 45–80 Hz the measurement matches 3rd order (RMS 0.049 dB; 2nd and 4th order give 0.270 and 0.207 dB).
+- **Segment 12.** 4000 → 3800 Hz moves 2.5–4.5 kHz consistently and fits the 2nd-order Butterworth model best. With the cutoff temporarily at 2000 Hz, 1–2.5 kHz fits 2nd order at 0.069 dB RMS (1st order 0.747, 3rd order 0.623). Both experiments support a 4000 Hz 2nd-order low-pass.
+- **Q.** Changing Q alone from 0 to 1 under factory cutoff and order changes the response by only 0.015 dB (high-pass) and 0.043 dB (low-pass) median absolute difference. The stored value is kept.
+- **Stability and restore.** The response holds at −0.004 dB across a 5 s audio-stream stop and restart. Restoring all factory records returns the response to 0.021 dB median absolute difference from the baseline.
 
-[逐频点数据](data/eq-preview-flash-20270101.csv) 为 Rubix24 IN 2 录音的相对电平（dB）。蓝牙播放 15 秒扫频，信号峰值 −30 dBFS，软件增益 100%。每种状态取两遍 dB 均值，原厂参数试听和 RAM 还原各录一遍。未做音量补偿。连续对照组内，两遍刷入录音的绝对差中位数为 0.07 dB，两遍试听录音为 0.17 dB。
+## Order Tests
 
-本机原始目录在 `builds/sweep/mac100/`。依次为 `ab_preview_20270101_174049`、`ab_flash_20270101_174556`、`ab_paired_20270101_174740`、`ab_restored_20270101_175056`。另两组在发送前因 6–9 kHz 波动超过 0.9 dB 剔除。使用 Studio Python 后端，每次试听核对 28 帧，刷入后串口读回与测试文件完全相同。
+With a fixed cutoff, one filter's frequency and order were changed at a time. Values are RMS error (dB) between the measured order and its model; lower is better.
 
-已恢复原厂。三个写入扇区逐字节匹配现场备份，串口读回的调音文件与实验前相同。
-
-</details>
-
-<details>
-<summary>一、四、五、六阶真机测试（2027-01-01）</summary>
-
-固定测试截止频率，每次仅修改一个滤波器的频率与阶数，扫频后恢复原厂值再录一次。下表为各阶实测与对应模型的均方根误差（dB），越小越吻合。
-
-| 测试 | 拟合范围 | 一阶 | 四阶 | 五阶 | 六阶 |
+| Test | Fit range | 1st | 4th | 5th | 6th |
 |---|---|---:|---:|---:|---:|
-| EQ76 低通 800 Hz | 450–1250 Hz | 0.211 | 0.165 | 0.261 | 0.128 |
-| EQ77 高通 110 Hz | 70–180 Hz | 0.213 | 0.645 | 0.537 | 0.813 |
-| EQ77 高通 250 Hz 复测 | 160–410 Hz | — | — | 0.121 | 0.098 |
+| EQ76 low-pass 800 Hz | 450–1250 Hz | 0.211 | 0.165 | 0.261 | 0.128 |
+| EQ77 high-pass 110 Hz | 70–180 Hz | 0.213 | 0.645 | 0.537 | 0.813 |
+| EQ77 high-pass 250 Hz (repeat) | 160–410 Hz | — | — | 0.121 | 0.098 |
 
-逐组比较零至八阶候选。110 Hz 高通写入六阶时，七阶误差为 0.808 dB，和六阶几乎打平。改到 250 Hz 后，五阶和六阶均匹配写入值，次优模型误差分别为 1.474 和 1.463 dB。七、八阶只做了计算。各阶每个测试频率只录一次，不能据此确定硬件上限。
+Candidates from order 0 to 8 were compared for each group. At 110 Hz, 6th order fits with 7th order as runner-up at 0.808 dB; at 250 Hz, 5th and 6th orders both match the written value, with next-best model errors of 1.474 and 1.463 dB. Orders 7 and 8 were calculated only. Every order at each frequency was measured once, so these results do not establish a hardware limit.
 
-[逐频点数据](data/eq-order-curves-20270101.csv) 中，`delta` 为修改值减去前后两次原厂录音的 dB 均值，`stock_drift` 为后一次原厂录音减前一次。用 44.1 kHz 数字 Butterworth 的测试响应减原厂响应来预测差值，未校正音量。原厂基准为 EQ76 低通 4000 Hz 六阶、EQ77 高通 45 Hz 三阶。
+Separately, changing the EQ77 high-pass from 3rd to 2nd order fits 2nd order best among orders 0–6; after correcting the overall level offset, the error drops from 0.43 to 0.20 dB. Changing the low-pass order directly at 4000 Hz is inconclusive (3rd and 4th order both around 0.17 dB RMS), so the factory 2nd-order conclusion rests on the cutoff-change experiment.
 
-本机 `builds/sweep/mac100/order12_{lowpass_20270101_172040,highpass_20270101_172511,highpass250_20270101_172947}`，蓝牙播放，100% 软件增益，−30 dBFS 扫频，Rubix24 IN 2。仅写 RAM，38 帧均核对通过。三组均通过目标频段还原和停播 5 秒后复测。0.9 dB 阈值用于相邻原厂录音的指定频段中位差。首组未发命令时 6–9 kHz 已波动 1.45 dB，不能据此判断全频一致。
+## Other EQs
 
-</details>
+| Node | Change | Observed result |
+|---|---|---|
+| EQ74 / EQ75 | High-pass 4000 → 2000 Hz | 3.7–4.3 kHz rises by 8.15 / 3.33 dB |
+| EQ76 | High-pass 40 → 60 Hz; low-pass 4000 → 2000 Hz | 45–80 Hz falls by 2.25 dB; 3.7–4.3 kHz rises by 6.41 dB |
+| EQ77 | High-pass, low-pass and Q individually | See the sweep results above |
+| EQ80 | Regular segment 92 Hz gain +5.5 → 0 dB | 90–94 Hz falls by 5.43 dB |
+| Eq0 | 150 Hz marker written while bypassed, then enabled | Marker takes effect when enabled |
 
-<details>
-<summary>EQ77 扫频图、误差和原始录音位置</summary>
+Order 0 means disabled: switching the EQ77 high-pass from 3rd order to 0, and the EQ80 high-pass from 0 to 2, both behave accordingly.
 
-2027-01-01，设备标识 `jl701n_V100-@20250212-$33cdc64c`，USB 回读的调音流与原厂样本逐字节相同。
-蓝牙 Media 播放，Rubix24 IN 2 录音。使用峰值 −30 dBFS 的 15 秒对数扫频，48 kHz，软件增益 100%。
-各组重新采集基准。全程仅操作 EQ77 的 RAM，未写 Flash。每组先提交原厂旁路、增益、记录数 12
-的完整表头，再提交按原顺序排列的全部记录。后续每次编辑和还原只发送完整的 12 条连续记录。
-每次只改变一个字段，未向默认缓存单发尾段。
+## Factory Parameters
 
-![EQ77 直接改频测量](data/eq77-tail-20270101.svg)
+The factory backup SHA-256 is `bddb5ec7ee32ad30b94c87469b95e13e55a0280482d4eb66620234eec71f5550`. 23 EQ descriptors point to 18 independent offsets, all using indices 0–11, with the last two types being 7 and 8. The six Media nodes bind 9 configurations across two modes. The offsets below are byte offsets in `stream.bin`, not flash addresses; where modes differ, standard mode comes first.
 
-- **完整性**。同步后 500 Hz–2 kHz 的中位差小于 0.001 dB，Core Audio 音频流停止 5 秒并重启后相对同步前为
-  −0.004 dB。3.7–4.3 kHz 分别为 −0.001 和 −0.020 dB。此前单段更新后音频流停止/重启时的约 17.7 dB 下降未重现。
-- **第 11 段**。45 → 50 → 45 → 50 → 45 Hz。45–80 Hz 两次差分相关系数为 0.9964。
-  对比数字 Butterworth 二、三、四阶候选，平均差分曲线的均方根误差分别为 0.270、0.049、0.207 dB。
-  50 Hz 处两次实测 −1.17、−1.24 dB，三阶预测 −1.16 dB。
-- **第 12 段**。4000 → 3800 → 4000 → 3800 → 4000 Hz。2.5–4.5 kHz 两次差分相关系数为 0.9995。
-  3800 Hz 两次下降 0.51、0.56 dB，4000 Hz 反而上升 0.47、0.45 dB。分频区应结合两路声学叠加判读。
-  另将低通临时调到 2000 Hz 后还原，1–2.5 kHz 内一、二、三阶模型的均方根误差分别为 0.747、0.069、
-  0.623 dB。两次改频实验共同支持 4000 Hz 二阶低通。
-- **Q**。原厂阶数和频率下，两段分别单改 Q 从 0 到 1 后还原。高通 35–80 Hz、低通 2.5–4.5 kHz
-  的中位绝对差分别为 0.015 和 0.043 dB。未分辨出稳定影响。保留原始 Q，不推广到所有取值。
-- **最后还原**。恢复全部原厂记录，再次停止 Core Audio 音频流 5 秒并重启后，45 Hz–4.5 kHz 相对该组初始基线的绝对差中位数为
-  0.021 dB，95 分位为 0.230 dB。3.7–4.3 kHz 的有符号中位差为 +0.245 dB。
-  录音峰值略高于脚本推荐范围但无数字削波，个别录音的分频区与宽带底噪差距不足 15 dB。
+| Node | Segment 11 offset | Segment 12 offset | High-pass | Low-pass | Reference sections |
+|---|---|---|---|---|---:|
+| Eq0Media | 0x24EE | 0x24FE | off | off | 10, node bypassed |
+| EQ74Media | 0x25B6 | 0x25C6 | 4000 Hz 3rd | off | 12 |
+| EQ75Media | 0x267E / 0x2746 | 0x268E / 0x2756 | 4000 Hz 2nd | off | 11 |
+| EQ76Media | 0x280E / 0x28D6 | 0x281E / 0x28E6 | 40 Hz 2nd | 4000 Hz 6th | 14 |
+| EQ77Media | 0x299E | 0x29AE | 45 Hz 3rd | 4000 Hz 2nd | 13 |
+| EQ80Media | 0x2A66 / 0x2B2E | 0x2A76 / 0x2B3E | off | off | 10 |
 
-[差分 CSV](data/eq77-tail-20270101.csv) 的单位为 dB。每次改动减去相邻两次原厂录音的 dB 均值。
-restore 和 stock 列比较相邻原厂录音，sync、resume、final 相对各组初始基线。
-模型按 44.1 kHz DSP 采样率计算。使用相同扫频提取窗口，邻近频点并不独立。
-[离线复核工具](../tools/eq_tail_roundtrip.py) 核对四组日志中的 22 帧及应答，重新计算 CSV。
-本机原始目录在 `builds/sweep/mac100/stock12_20270101_{112231,112348,112543,112751}`。
+Each record is 16 bytes: index, type, frequency, order, Q. Frequency is at +4, order at +8. The field is still named `gain_db` but stores the order as a float. Block header +4 is bypass, +5 is record count. The two modes share EQ77, so editing either changes the same physical block. The two filter types follow the reference library: for non-negative integer order N, each higher-order filter contributes ceil(N/2) sections and order 0 contributes none (EQ77: 12 − 2 + 2 + 1 = 13); type 7/8 designs skip the Q check and use Butterworth high-pass/low-pass design with the gain rounded to an integer order.
+
+Offline checks, run from the repository root:
 
 ```sh
-python -m tools.eq_tail_roundtrip builds/sweep/mac100 --out builds/sweep/mac100/verified.csv
-```
-
-</details>
-
-<details>
-<summary>六个 EQ 分别测了什么，哪些阶数仍不确定</summary>
-
-[逐节点测量表](data/eq-media-sync-20270101.csv) 记录了改动、还原、停播 5 秒再播放的结果和被剔除的轮次。各组先完整发送原厂 12 段，再改一个字段。
-
-| 节点 | 实际改动 | 可观察到的结果 |
-|---|---|---|
-| EQ74 / EQ75 | 高通 4000 → 2000 Hz | 3.7–4.3 kHz 分别增加 8.15 / 3.33 dB |
-| EQ76 | 分别改高通 40 → 60 Hz、低通 4000 → 2000 Hz | 45–80 Hz 降低 2.25 dB、3.7–4.3 kHz 增加 6.41 dB |
-| EQ77 | 分别改高通、低通、Q | 见上方扫频图 |
-| EQ80 | 普通段 92 Hz 增益从 +5.5 改为 0 dB | 90–94 Hz 降低 5.43 dB |
-| Eq0 | 旁路时写入 150 Hz 标记，再启用 | 启用后标记生效，未测最后两段 |
-
-[单独改阶数](data/eq-order-20270101.csv) 时，EQ77 高通三阶改零阶、EQ80 高通零阶改二阶的结果支持零阶表示关闭。
-
-另一次测试把 EQ77 高通从三阶改为二阶。对比零至六阶模型，二阶最接近实测。校正整体音量偏移后，误差从 0.43 降到 0.20 dB。
-
-**EQ77 在 4000 Hz 直接改低通阶数的证据较弱。** 写入三阶后，1–2.5 kHz 的变化中位数只有 +0.09 dB。用改动前后的两次原厂录音取平均作对照，三阶和四阶模型的均方根误差分别为 0.174 和 0.178 dB，校正整体音量偏移后都约为 0.172 dB。这次无法可靠区分三阶和四阶。原厂二阶的判断来自另一组改截止频率的实验。
-
-原始文件位于本机 `builds/sweep/mac100/`。六个 EQ 一起测的目录为 `studioeq_20270101_115603`，调用 Python 后端 `preview.run_preview` 四次，每次 12 帧均收到确认。改阶数的原始目录见 CSV 的 source_dir 列，可用 [离线脚本](../tools/eq_order_roundtrip.py) 复核。
-
-</details>
-
-<details>
-<summary>早期因录音波动中止的实验</summary>
-
-每轮先录原始声音，再发送整套原厂参数并重录。六个观察频段中，任一频段的中位变化超过 0.9 dB 就停止。**三轮都停在这一步，均未发出改过的参数。**
-
-| 2027-01-01 录音 | 偏差最大的频段 | 变化 |
-|---|---|---:|
-| 13:06:30 | 6–9 kHz | +2.75 dB |
-| 13:07:16 | 45–80 Hz | −1.11 dB |
-| 13:08:03 | 145–155 Hz | −0.93 dB |
-
-随后准备单测多段压缩器（MDRC），两轮在**没有发送调音命令**时就分别相差最多 2.83 和 1.86 dB。现有数据无法区分测量波动和模块影响，也无法认定哪个模块有问题。
-
-本机 `builds/sweep/mac100/studiofull_20270101_{130630,130716,130803}` 各有两份发送日志，分别为原厂参数和最后重发原厂参数。每份有一次设备查询、28 帧调音，六份共 168 帧调音均收到确认。设备回复只能确认通信，最后重发后没有录音验证。离线工具 [studio_full_roundtrip.py](../tools/studio_full_roundtrip.py) 的默认入口要求四份日志，因此这三组只能逐份检查。
-
-上表用每组 `response.csv` 的 sync 列减 pre 列，再分别取 45–80、145–155、500–2000、2500–4500、3700–4300、6000–9000 Hz 内的中位数。MDRC 对照见 `studiosubset_mdrc_20270101_{131233,131318}/events.log`。另一次[不改参数的连续录音](data/eq-drift-20270101.csv)中，相邻两次的最大频段差为 0.67 dB。
-
-</details>
-
-<details>
-<summary>原厂参数表、文件偏移和离线校验</summary>
-
-在仓库根目录运行以下命令。脚本直接读取本地文件，所有改写都在内存中完成，无需联网或串口。
-
-```powershell
 python -m tools.audit_eq_tail
 python -m tools.audit_eq_tail reference/unpacked/files/stream.bin
 python -m unittest misp.test_eq_tail misp.test_preview
 ```
 
-原厂备份 SHA-256 为 `bddb5ec7ee32ad30b94c87469b95e13e55a0280482d4eb66620234eec71f5550`。23 条 EQ 描述符指向 18 个独立偏移，全部使用索引 0–11，最后两条类型依次为 7 和 8。Media 六个节点的两种模式共绑定 9 份配置。以下为该样本的 `stream.bin` 字节偏移，非 Flash 地址。分列时标准模式在前。
+## Firmware Evidence
 
-| 节点 | 第 11 段偏移 | 第 12 段偏移 | 高通 | 低通 | 参考节数 |
-|---|---|---|---|---|---:|
-| Eq0Media | 0x24EE | 0x24FE | 关闭 | 关闭 | 10，节点旁路 |
-| EQ74Media | 0x25B6 | 0x25C6 | 4000 Hz 三阶 | 关闭 | 12 |
-| EQ75Media | 0x267E / 0x2746 | 0x268E / 0x2756 | 4000 Hz 二阶 | 关闭 | 11 |
-| EQ76Media | 0x280E / 0x28D6 | 0x281E / 0x28E6 | 40 Hz 二阶 | 4000 Hz 六阶 | 14 |
-| EQ77Media | 0x299E | 0x29AE | 45 Hz 三阶 | 4000 Hz 二阶 | 13 |
-| EQ80Media | 0x2A66 / 0x2B2E | 0x2A76 / 0x2B3E | 关闭 | 关闭 | 10 |
+From the JL701N reference library (`media.a`, SHA-256 `19390101e79e09ae060c74b9c581e1f3f003abe5364a4ba34fd5f065f0523314`): `eq_ioc_start` validates the segment count and `eq_adapter_ioctl` updates the header; a single-segment update reads that header and passes count and record to `audio_eq_update_seg_info`, which `eq_seg_fade_update` applies to the active section count. `audio_eq_tab_check` counts sections per record and preserves record order. `eq_seg_design` passes no Q to `butterworth_hp_design`/`butterworth_lp_design`. The reference implementation switches to all-pass near 0.45 × sample rate (19844 Hz at 44.1 kHz); this boundary is not verified on the device firmware.
 
-每条记录占 16 字节，依次为索引、类型、频率、阶数和 Q。频率在记录内 +4，阶数在 +8。文件字段仍叫 `gain_db`，实际存放浮点表示的整数阶数。块头 +4 是 bypass，+5 是记录数。两个模式共享 EQ77，编辑任一模式会改变同一个物理块。
+The local `app.bin` (SHA-256 `fa0a7b9260690f9265d0427d509756a031c6b044793e0946c0b2960cca64d66c`) shows the matching capacity behavior, all at file offsets:
 
-每份配置对两条记录分别单改频率、阶数，共 36 次。用 Studio 的 `apply_tuning` 编码和回读，再用独立的字段偏移生成预期结果，比对整个流。36 次都只改变了预期字段，还原后整个流与原件相同。
+- `0xA8B00` / `0xA8B88` compare against a threshold of 35 with diagnostic parameter 34; the second reads the record count from header byte 5.
+- `0x4DF82` creates a 192-byte cache with 10 records; `0x4DBBC–0x4DC0A` reallocates 32 + 16 × N bytes on a segment-count change and writes bypass, global gain and record count (N = 12 gives 224 bytes).
+- `0x4DD52` and `0xA8C1E` use 576-byte temporary buffers (32 + 16 × 34).
+- `0x4DDDE–0x4DE6E` handle the header (count, bypass, gain) and contiguous records in order. 34 is the table-capacity evidence, not a guarantee that any node supports 34 segments or arbitrary orders.
 
-另用 `build_device_sound_target` 分别模拟 EQ77 高通 45 → 50 Hz、低通 4000 → 3800 Hz。流内仅 0x29A2 或 0x29B2–0x29B3 变化。还原后流完全一致，但整机镜像保留 7 字节差异。[make_outer](../tools/build_tone_patch.py#L110) 将原厂文件名结尾的 5 个 FF 填充字节重写为 00，头部校验值相应变化。两处在整机镜像的 0x11965C–0x119660、0x119641–0x119642。不要用完整镜像哈希替代调音流比较。
-
-### 12 条记录的离线同步格式检查
-
-参考 [eq_file_cfg_update](../reference/jl701n_soundbox_ref/SDK/audio/effect/eq_config.c#L415)
-在固件内部检查表容量，按全局增益、记录数、逐条系数的顺序更新节点。
-这条路径没有经过 USB 在线缓存。参考 [effects_adj.c](../reference/jl701n_soundbox_ref/SDK/audio/effect/effects_adj.c#L477)
-的表单查询只覆盖高低音和音量，在线功能列表只返回 UUID，均不能确认 EQ 容量。
-
-运行 `python -m unittest tools.test_eq_stock_sync`。两轮回读的 stream.bin 和测试使用的
-原厂样本逐字节相同。针对 EQ77 在内存中编码并解码完整表头和连续记录，
-含传输头分别为 49 和 229 字节。原厂、高通 50 Hz、还原、低通 3800 Hz、还原五组
-都与独立构建的 200 字节期望块相同。只验证主机端的帧格式和顺序，未模拟内存分配、
-运行时滤波器或中断恢复，此单元测试不会打开串口。另行的真机实验见上文。
-
-</details>
-
-<details>
-<summary>固件依据、缓存容量和在线命令</summary>
-
-| 数字 | 含义 | 证据 |
-|---|---|---|
-| 10 | 新建在线缓存时分配的记录数 | [effects_adj.c](../reference/jl701n_soundbox_ref/SDK/audio/effect/effects_adj.c#L283) |
-| 12 | 原厂每个 EQ 块的记录数，含两个高阶滤波器 | 两份相同的国际版原厂备份和 [audio_eq.h](https://gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0/-/raw/a72c3562262c3893b48a8fd136a215a31d9d842f/SDK/interface/media/effects/audio_eq.h) 中的 `eq_tool` |
-| 34 | 参考工程启用调音工具时的表容量配置，32 + 2 | [app_config.h](https://gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0/-/raw/a72c3562262c3893b48a8fd136a215a31d9d842f/SDK/apps/soundbox/include/app_config.h) 和 [lib_media_config.c](https://gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0/-/raw/a72c3562262c3893b48a8fd136a215a31d9d842f/SDK/apps/soundbox/log_config/lib_media_config.c) |
-| 13 或 14 | EQ77 或 EQ76 按参考库计算的实际滤波节数 | `audio_eq_tab_check` 和 `eq_get_filter_info`。不应作为在线段数下发 |
-
-## 参考库如何处理这两个位置
-
-使用杰理 [JL701N media.a](https://gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0/-/raw/a72c3562262c3893b48a8fd136a215a31d9d842f/SDK/cpu/br28/liba/media.a)，SHA-256 为 `19390101e79e09ae060c74b9c581e1f3f003abe5364a4ba34fd5f065f0523314`。只读取归档中 LLVM bitcode 的控制流，未执行库代码。可用 `llvmlite.binding.parse_bitcode` 读取以下成员。部分旧版 LLVM 调试信息不兼容，判断依据是代码中的分支和调用。
-
-1. `eq_node.c.o` 的 `eq_ioc_start` 从配置表读取段数并校验。运行期 `eq_adapter_ioctl` 的段数分支更新表头。单段更新分支读取这个表头，把段数连同记录交给 `audio_eq_update_seg_info`。
-2. `audio_eq.c.o` 和 `audio_eq_fade.c.o` 中，`eq_seg_fade_update` 接收上述段数并更新当前节数。由此能解释为什么单独设置 10 后可能暂时听不出变化，再提交一个系数才出现差异。与[本机测量](live-tuning.md#eq77-segment-count-and-update-order-2026-12-31)一致，但不构成对小米内部状态的直接回读。
-3. `audio_eq_tab_check` 逐条按类型计数。对非负整数阶数 N，每个高阶滤波器贡献 ceil(N/2) 节，0 阶贡献 0 节。EQ77 的计算为 12 − 2 + 2 + 1 = 13。原厂顺序应保留，不能从类型遍历推断任意位置都等价。
-4. `eq_seg_design` 对类型 7/8 跳过常规 Q 检查，将 gain 转为整数，调用 `eq_design.c.o` 的 `butterworth_hp_design` 或 `butterworth_lp_design`，实参中没有 Q。参考实现还在截止频率达到约 0.45 倍采样率时走全通分支，44.1 kHz 下阈值为 19844 Hz。这是参考库行为，尚未验证小米版本的边界。
-5. 小米原厂 `app.bin` 在 0xA150B、0x9F1B7、0xA338E 分别存在段数上限、额外低通系数和节数分配相关诊断字符串。它们支持两者有共同实现来源，但没有给出小米编译时的准确上限。
-
-## 小米程序中的容量证据
-
-本地 `reference/unpacked/files/app.bin` 的 SHA-256 为
-`fa0a7b9260690f9265d0427d509756a031c6b044793e0946c0b2960cca64d66c`。
-通过[公开 pi32v2 指令表](https://github.com/tidelands/pi32v2-isa/blob/main/isa/pi32v2.toml)
-核对原厂样本，以下均为文件偏移。没有执行或修改固件代码。
-
-- `0xA8B00` 和 `0xA8B88` 的比较阈值均为 35，未通过时诊断参数为 34。
-  对应两个诊断字符串 `0xA150B`、`0xA2AAD`。第二处从 EQ 表头的第 5 字节（零起算）取记录数。
-- `0x4DF82` 新缓存为 192 字节，记录数初始化为 10。`0x4DBBC–0x4DC0A`
-  的完整表头路径在段数改变时按 32 + 16 × N 字节重新分配，再写入旁路、全局增益和记录数。
-  N = 12 时为 224 字节。
-- `0x4DD52` 快速更新与 `0xA8C1E` 节点启动分别使用 576 字节的临时区，
-  即 32 + 16 × 34。后者请求在线参数，并在返回成功时读取记录数、旁路、增益及系数。
-  这与播放流重建后出现部分缓存覆盖的观测一致。
-- `0x4DDDE–0x4DE6E` 分别处理表头和连续记录。表头按段数、旁路、增益顺序提交，
-  记录按首尾索引逐条提交。34 是这里的表容量证据，不能由此推断任意节点可用 34 段或任意滤波阶数。
-  本次只验证原厂 12 条，未测试上限。
-
-## 两条在线路径及其限制
-
-普通路径在首次创建缓存时只有 10 条记录。[段数变更](../reference/jl701n_soundbox_ref/SDK/audio/effect/effects_adj.c#L141)可能重新分配表，并保留部分头字段。不能假设旧的 10 条记录被复制。直接向默认缓存发送索引 10、11 不可取。省略段数可保持已运行的 12 段表，但不能保证自动修复此前被缩为 10 段的节点，也不能保证音频流停止/重启或重建管线后缓存与节点一致。
-
-完整同步的两个命令分别是 `EQ_SPECIAL_CMD`（0x9，旁路、全局增益、记录数）和 `EQ_SPECIAL_SEG_CMD`（0xA，连续记录）。[eq_fast_update](../reference/jl701n_soundbox_ref/SDK/audio/effect/effects_adj.c#L511) 仍逐条调用普通节点接口，且没有逐条反馈结果。它和跨节点 merge 是不同机制。不能把合并 ACK 当成 12 条已生效的证明，也不能假定整个更新原子完成。
-
-</details>
+The ordinary online path starts with a 10-record cache; changing the segment count can reallocate the table and keep only some header fields. Direct writes of indices 10 and 11 to the default cache are not valid. A full sync uses two commands: `EQ_SPECIAL_CMD` (0x9: bypass, global gain, record count) and `EQ_SPECIAL_SEG_CMD` (0xA: contiguous records). `eq_fast_update` still calls the per-node path and returns no per-record status, so a merged ACK does not prove all 12 records took effect.

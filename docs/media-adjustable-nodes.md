@@ -1,44 +1,24 @@
-# Media adjustable nodes and how to adjust them
+# Media Adjustable Nodes
 
-Per-node parameter layouts and adjustment recipes for the Media pipeline
-(`0x1408`) of the Xiaomi Sound Party (MDZ-39-DB, JL7016C6 / JL701N).
+Parameter layouts and adjustment recipes for the Media pipeline (`0x1408`) of the Xiaomi Sound Party (MDZ-39-DB, JL7016C6 / JL701N). See [signal chain and stock values](media-dsp-chain.md), [block offsets](media-dsp-chain.md#block-offsets) and [live protocol](live-tuning.md).
 
-See [signal chain and stock values](media-dsp-chain.md),
-[block offsets](media-dsp-chain.md#block-offsets) and [live protocol](live-tuning.md).
+Derived from the stock `stream.bin` (SHA-256 `a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5`), the JieLi SDK reference subset under `reference/jl701n_soundbox_ref/`.
 
-Everything below was derived from the stock `stream.bin`
-(SHA256 `a503e3e70f446973bbe6b670810b907febc4445721d005d6652ee1d4c11cacd5`),
-the JieLi SDK reference subset under `reference/jl701n_soundbox_ref/`, and the hardware
-results already recorded in `live-tuning.md`. No new hardware tests were run
-for this document; "verified" means verified in that earlier session.
+## 1. One Struct per Node UUID
 
-## 1. The central finding: one struct per node UUID
-
-For the generic effect nodes, the parameter block stored in `stream.bin` **is
-the struct** the runtime node receives. The SDK path is always the same:
+For generic effect nodes, the parameter block stored in `stream.bin` **is the struct** the runtime node receives:
 
 ```c
 struct xxx_param_tool_set cfg = {0};
-jlstream_read_form_data(mode_index, node_name, cfg_index, &cfg); // reads the stream.bin block
-jlstream_set_node_param(NODE_UUID_XXX, node_name, &cfg, sizeof(cfg)); // sends the same bytes
+jlstream_read_form_data(mode_index, node_name, cfg_index, &cfg);
+jlstream_set_node_param(NODE_UUID_XXX, node_name, &cfg, sizeof(cfg));
 ```
 
-`jlstream_read_form_data()` reads exactly the block described by the
-descriptor, and the live host path (`effects_adj.c`) forwards the bytes after
-the 16-byte node name straight to `jlstream_set_node_param()`. So an offline
-edit and a live edit use **identical bytes** - only the transport differs.
+Offline and live edits use identical bytes; only the transport differs. Every instance of the same UUID shares the same struct family:
 
-Evidence from this firmware:
-
-- `VBassMedia`'s block is 48 bytes = 12 `int`s, and the verified live VBass
-  frame carries exactly those 12 `int`s.
-- `Vol_BtmMusic`'s block is 80 bytes = `sizeof(struct volume_cfg)` (16) +
-  16 `float`s, matching `volume_node.h` with `VOL_TAB_CUSTOM_EN`.
-- Every instance of the same UUID uses the same struct family:
-
-| UUID | Node instances in this `stream.bin` | Block sizes |
-|---|---|---|
-| `0x737b` | `Eq0Media`, `EQ74Media`, `EQ75Media`, `EQ76Media`, `EQ77Media`, `EQ80Media`, plus non-Media `EQ6`, `EQ17`, `EQ70`, `EQ73`, `EQ78`, `EQ79`, `EQ81`, `EQ82`, `EscoDlEq`, `EscoUlEq` | always 200 |
+| UUID | Instances | Block size |
+|---|---|---:|
+| `0x737b` | Media EQs `Eq0`, `EQ74`–`EQ77`, `EQ80`, plus non-Media EQs | always 200 |
 | `0xa904` | `Gain2`, `Gain3Media`, `Gain4Media` | always 12 |
 | `0xb0d5` | `VBassMedia` | 48 |
 | `0x1b2a` | `HarmonicMedia` | 24 |
@@ -46,61 +26,40 @@ Evidence from this firmware:
 | `0xb7c4` | `NoiseGate1`, `NoiseGateMedia` | always 20 |
 | `0x4731` | `DynamicEQMedia`, `DynamicMedia`, `DynamicEQP47311` | always 216 |
 | `0xa4e1` | `EffectDev1Media`, `EffectDev2Media` | always 64 |
-| `0x74cb` | `MDRC1Media`, `MDRC2Media`, `MDRC3`, `MDRC4` | 388 / 396 / 404 (variable band records) |
-| `0x74e3` | `Vol_BtmMusic`, `Vol_LE_Audio`, `Vol_BtcCall`, `Vol_PcspkMusic`, `Vol_SysTone`, `Vol_SysRing`, `Vol_SysKTone`, `Vol_WMic0`, `Vol_WMic1` | 16 / 76 / 80 (variable table) |
+| `0x74cb` | `MDRC1Media`, `MDRC2Media`, `MDRC3`, `MDRC4` | 388 / 396 / 404 |
+| `0x74e3` | volume nodes | 16 / 76 / 80 |
 | `0xa248` | `EnergyDete` | 14 |
 
-Consequence: once a UUID's struct is understood, the same recipe works for
-every instance of it, in every pipeline.
+Three nodes do not follow the plain "send the block back" rule: EQ (`0x737b`) uses a command envelope, MDRC (`0x74cb`) starts with a private selector, and volume (`0x74e3`) is a form node with a read command and manual-adjust flag.
 
-Three nodes do not follow the plain "send the block back" rule:
+## 2. Media Node Inventory
 
-| Node | Why |
-|---|---|
-| EQ (`0x737b`) | Live path takes a command envelope (`eq_adj`), not the 200-byte `eq_tool` block |
-| MDRC (`0x74cb`) | Payload starts with an extra `u32 private_type` selector |
-| Volume (`0x74e3`) | "Form" node with a read command and a manual-adjust flag; `cur_vol` is special |
+Mode 0 = Standard, mode 1 = BASS. "Shared" means both modes point at the same physical block.
 
-## 2. Media node inventory
+| Node | UUID | Size | Shared | Online | Kind |
+|---|---|---:|---|---|---|
+| `Vol_BtmMusic` | `0x74e3` | 80 | yes | yes | volume table |
+| `MIXER7` | `0xe62a` | 16 | yes | no | mixer |
+| `NoiseGateMedia` | `0xb7c4` | 20 | yes | yes | noise gate |
+| `HarmonicMedia` | `0x1b2a` | 24 | yes | yes | harmonic exciter |
+| `StereoWide88E51` | `0x88e5` | 12 | yes | yes | stereo widener |
+| `Eq0Media`, `EQ74`–`EQ77Media`, `EQ80Media` | `0x737b` | 200 | mixed | yes | EQ |
+| `Gain3Media`, `Gain4Media` | `0xa904` | 12 | yes | yes | gain |
+| `DynamicEQMedia`, `DynamicMedia` | `0x4731` | 216 | dynEQ yes, Dynamic no | yes | dynamic EQ |
+| `MDRC1Media`, `MDRC2Media` | `0x74cb` | 388 | yes | yes | multi-band DRC |
+| `ChannelMeBF8E10/11` | `0xbf8e` | 4 | yes | no | channel merge |
+| `EffectDev1Media`, `EffectDev2Media` | `0xa4e1` | 64 | no | yes | vendor effect |
+| `VBassMedia` | `0xb0d5` | 48 | yes | yes | virtual bass |
+| `EnergyDete` | `0xa248` | 14 | yes | yes | energy detector |
+| `IIS0_TX1` | `0x69a5` | 9 | yes | no | IIS TX config |
+| `A2DP_RX7` | `0xf975` | 1 | yes | no | A2DP RX config |
+| `config4235818` | `0xa576` | 2 | yes | no | mixer config |
 
-From pipeline `0x1408` (mode 0 = Standard, mode 1 = BASS). "Shared" means both
-modes point at the same physical block. "Online" means the node UUID is
-advertised by `EFF_ONLINE_CMD 0x507` on this firmware.
+`EQ75Media`, `EQ76Media`, `EQ80Media`, `DynamicMedia`, `EffectDev1Media` and `EffectDev2Media` have separate blocks per mode; all other nodes are shared.
 
-| Node | UUID | Desc type | Size | Shared | Online | Kind |
-|---|---|---:|---:|---|---|---|
-| `Vol_BtmMusic` | `0x74e3` | 3 | 80 | yes | yes | volume table |
-| `MIXER7` | `0xe62a` | 3 | 16 | yes | no | mixer |
-| `NoiseGateMedia` | `0xb7c4` | 3 | 20 | yes | yes | noise gate |
-| `HarmonicMedia` | `0x1b2a` | 3 | 24 | yes | yes | harmonic exciter |
-| `StereoWide88E51` | `0x88e5` | 3 | 12 | yes | yes | stereo widener |
-| `Eq0Media`, `EQ74Media`, `EQ75Media`, `EQ76Media`, `EQ77Media`, `EQ80Media` | `0x737b` | 1 | 200 | mixed | yes | EQ |
-| `Gain3Media`, `Gain4Media` | `0xa904` | 3 | 12 | yes | yes | gain |
-| `DynamicEQMedia`, `DynamicMedia` | `0x4731` | 3 | 216 | dynEQ yes, Dynamic no | yes | dynamic EQ |
-| `MDRC1Media`, `MDRC2Media` | `0x74cb` | 9 | 388 | yes | yes | multi-band DRC |
-| `ChannelMeBF8E10`, `ChannelMeBF8E11` | `0xbf8e` | 3 | 4 | yes (one block) | no | channel merge |
-| `EffectDev1Media`, `EffectDev2Media` | `0xa4e1` | 3 | 64 | no (per mode) | yes | vendor effect |
-| `VBassMedia` | `0xb0d5` | 3 | 48 | yes | yes | virtual bass |
-| `EnergyDete` | `0xa248` | 3 | 14 | yes | yes | energy detector |
-| `IIS0_TX1` | `0x69a5` | 3 | 9 | yes | no | IIS TX config |
-| `A2DP_RX7` | `0xf975` | 3 | 1 | yes | no | A2DP RX config |
-| `config4235818` | `0xa576` | 3 | 2 | yes | no | mixer config |
+### Physical Aliasing
 
-`EQ75Media`, `EQ76Media`, `EQ80Media`, `DynamicMedia`, `EffectDev1Media` and
-`EffectDev2Media` have separate blocks per mode; all others in this list are
-shared.
-
-## 3. Adjustment paths
-
-### 3.1 Offline: edit `stream.bin`
-
-The parameter blocks live in section 5. Descriptors are matched at runtime by
-`mode_index`, `JBHash16(node_name)` and `config_index`; the descriptor `type`
-is ignored for the lookup. Several descriptors may point at the same physical
-block (shared configs), so one byte edit can affect multiple modes or nodes.
-
-Physical aliasing is wider than the mode sharing in section 2. Blocks owned by
-Media nodes are also referenced by nodes in other pipelines:
+Blocks owned by Media nodes are also referenced by other pipelines:
 
 | Block | Referenced by |
 |---|---|
@@ -114,198 +73,103 @@ Media nodes are also referenced by nodes in other pipelines:
 | `Vol_WMic0` / `Vol_WMic1` 16 B @`0x34ce` | each other |
 | `Vol_SysTone` / `Vol_SysRing` 16 B @`0x2f4f` | each other |
 
-Rules used by `tools/stream_tool.py` and the MISP worker:
+## 3. Adjustment Paths
 
-- Edit in place only: never change block size, descriptor offsets or file
-  length.
+### 3.1 Offline: Edit `stream.bin`
+
+Descriptors are matched at runtime by `mode_index`, `JBHash16(node_name)` and `config_index`; descriptor `type` is ignored for lookup. Shared descriptors point at one physical block, so one byte edit can affect multiple modes or nodes.
+
+Rules used by `tools/stream_tool.py`:
+
+- Edit in place only: never change block size, descriptor offsets or file length.
 - Keep reserved bytes identical to stock unless their meaning is known.
-- After editing, re-parse the whole file and check that every decodable block
-  still parses (`stream_tool.py verify`).
+- Re-parse the whole file after editing (`stream_tool.py verify`).
 
-Existing offline setters in `tools/stream_tool.py`: `set_eq_global`,
-`set_eq_band`, `set_gain`, `set_int_bypass`, `set_dyneq_header`,
-`set_dyneq_band`, `set_effect_dev`, `set_vbass`, `set_harmonic`,
-`set_stereo_widener`, `set_mdrc_bypass`, `set_drc_bypass`.
+Existing setters: `set_eq_global`, `set_eq_band`, `set_gain`, `set_int_bypass`, `set_dyneq_header`, `set_dyneq_band`, `set_effect_dev`, `set_vbass`, `set_harmonic`, `set_stereo_widener`, `set_mdrc_bypass`, `set_drc_bypass`.
 
-### 3.2 Live: `EFF_ADJ_CMD` over USB CDC
+### Live: `EFF_ADJ_CMD` over USB CDC
 
-See [USB framing](live-tuning.md#framing) and the implementations in
-[cfg_tool_probe.py](../tools/cfg_tool_probe.py) and
-[config_capabilities.py](../misp/config_capabilities.py).
-
-The `EFF_ADJ_CMD` payload is:
+See [USB framing](live-tuning.md#framing) and the implementations in [cfg_tool_probe.py](../tools/cfg_tool_probe.py) and [config_capabilities.py](../misp/config_capabilities.py).
 
 ```text
 cmd     u32 = 0x500
-uuid    u16            node UUID (from the stream.bin descriptor)
+uuid    u16            node UUID
 reserve u16            bit0 = EFF_NODE_MERGE_UPDATE, bit1 = EFF_MANUAL_ADJ_NODE
-name    char[16]       protocol name from section 2, NUL padded (max 15 chars)
-data    ...            parameter struct (block bytes), or a node-specific envelope
+name    char[16]       protocol name, NUL padded (max 15 chars)
+data    ...            parameter struct, or a node-specific envelope
 ```
-
-Other effects commands used in this project:
 
 | Command | Value | Purpose |
 |---|---:|---|
 | `EFF_ADJ_CMD` | `0x500` | set node parameters |
-| `EFF_FORM_CMD` | `0x506` | read current value of a form node (volume verified) |
-| `EFF_ONLINE_CMD` | `0x507` | query the supported UUID list (reply: `u16` array) |
-| `EFF_MODE_CMD` | `0x502` | notify the device of the selected UI mode. [USB test](live-tuning.md#usb-mode-notification) |
-| `EFF_CRC_CMD` | - | compare the tool's stream CRC with the running firmware |
+| `EFF_FORM_CMD` | `0x506` | read a form node value (volume verified) |
+| `EFF_ONLINE_CMD` | `0x507` | query supported UUID list |
+| `EFF_MODE_CMD` | `0x502` | notify selected UI mode |
+| `EFF_CRC_CMD` | - | compare tool stream CRC with firmware |
 
-`EFF_CRC_CMD` payload is `{cmd u32, id u16, crc u16}`; the `crc` is the stored
-`u16` from `stream.bin` section 3. The reply is `OK` or `ER_FLOW_CRC`.
+`EFF_CRC_CMD` payload is `{cmd u32, id u16, crc u16}`; `crc` is the stored `u16` from `stream.bin` section 3. Reply is `OK` or `ER_FLOW_CRC`.
 
-#### UUID discovery
+`EFF_ONLINE_CMD 0x507` returns the UUID list; in Media these map to EQ, Gain, VBass, Harmonic, StereoWide, NoiseGate, DynamicEQ, MDRC, EffectDev, Volume and EnergyDete. `0x4250` is DRC advance in `CVP`; `0xdbf5` mic DNS, `0xd06d` ADC and `0xda15` channel expander outside Media; `0x2a10`, `0xfb00`, `0xe955` have no node in this stream. Addressing is by `uuid + name`, so every instance of a UUID is individually addressable.
 
-`EFF_ONLINE_CMD 0x507` returns the UUIDs with an online-adjust registration.
-On the stock speaker:
+## 4. Node Reference
 
-```text
-0xdbf5, 0xa4e1, 0x74e3, 0xd06d, 0x88e5, 0xb0d5, 0xa248, 0xda15,
-0x737b, 0x4250, 0x4731, 0x1b2a, 0x74cb, 0xa904, 0x2a10, 0xfb00,
-0xb7c4, 0xe955
-```
+### Gain (`0xa904`)
 
-Joining that list with the descriptor table of this `stream.bin`:
+12 bytes, mode-shared.
 
-| UUID | Node / effect | In Media? |
-|---|---|---|
-| `0x737b` | EQ | yes (6 nodes) |
-| `0xa904` | Gain | yes (2) |
-| `0xb0d5` | Virtual bass | yes (1) |
-| `0x1b2a` | Harmonic exciter | yes (1) |
-| `0x88e5` | Stereo widener | yes (1) |
-| `0xb7c4` | Noise gate | yes (1) |
-| `0x4731` | Dynamic EQ | yes (2) |
-| `0x74cb` | MDRC | yes (2) |
-| `0xa4e1` | EffectDev (vendor effect) | yes (2) |
-| `0x74e3` | Volume | yes (1) |
-| `0xa248` | Energy detector | yes (1) |
-| `0x4250` | DRC advance | no (`CVP`) |
-| `0xdbf5` | Mic DNS | no |
-| `0xd06d` | ADC | no |
-| `0xda15` | Channel expander | no |
-| `0x2a10` | registered, no node in this stream | - |
-| `0xfb00` | registered, no node in this stream | - |
-| `0xe955` | registered, no node in this stream | - |
-
-The list is a UUID list, not a node list: every node instance with a matching
-UUID is addressed by `uuid + name` in the `EFF_ADJ_CMD` frame.
-
-For [batching](live-tuning.md#merge-update-eff_node_merge_update),
-[readback limits](live-tuning.md#live-readback) and
-[RAM lifetime](live-tuning.md#mode-behavior-and-ram-lifetime), see the live protocol.
-
-## 4. Node reference
-
-### 4.1 Gain - `Gain3Media`, `Gain4Media` (`0xa904`)
-
-12-byte struct, mode-shared, fully understood and hardware-verified.
-
-| Off | Type | Field | Stock `Gain3` / `Gain4` | Range |
+| Off | Type | Field | Stock | Range |
 |---:|---|---|---:|---|
-| 0 | `i32` | `is_bypass` | 0 / 0 | 0..1 [tool: switch] |
-| 4 | `i32` | `reverse_phase` | 0 / 0 | 0..1 [tool: switch] |
-| 8 | `f32` | `gain_db` | -11.0 / -15.0 | -90..24 dB [tool] |
+| 0 | `i32` | `is_bypass` | 0 / 0 | 0..1 |
+| 4 | `i32` | `reverse_phase` | 0 / 0 | 0..1 |
+| 8 | `f32` | `gain_db` | -11.0 / -15.0 | -90..24 dB |
 
-How to adjust live: one `EFF_ADJ_CMD` with `uuid = 0xa904`,
-`name = "Gain3Media"` (or `Gain4Media`) and the 12 struct bytes.
-No subcommands. The whole struct is replaced on every send, so read the
-current block and change only the target field.
+Live: `EFF_ADJ_CMD` with the 12 struct bytes; the whole struct is replaced on every send. Audible: `Gain4Media` -15 → -30 dB lowers the bass branch. Large positive gain can clip.
 
-Verified: `Gain4Media` -15 dB -> -30 dB was clearly audible (bass branch
-quieter). Prefer `is_bypass` or moderate gain changes; large positive gain can
-clip.
+### Virtual Bass (`0xb0d5`)
 
-### 4.2 Virtual bass - `VBassMedia` (`0xb0d5`)
-
-48 bytes = 12 `i32`. First five are the tool parameters, the rest are reserved
-internal values.
+48 bytes = 12 `i32`.
 
 | Off | Type | Field | Stock | Range |
 |---:|---|---|---:|---|
 | 0 | `i32` | `is_bypass` | 1 | 0..1 |
-| 4 | `i32` | `ratio` | 35 | 0..100 [tool] |
-| 8 | `i32` | `boost` | 0 | -12..12 dB [tool] |
-| 12 | `i32` | `fc` | 50 | 20..300 Hz [tool] |
+| 4 | `i32` | `ratio` | 35 | 0..100 |
+| 8 | `i32` | `boost` | 0 | -12..12 dB |
+| 12 | `i32` | `fc` | 50 | 20..300 Hz |
 | 16 | `i32` | `keep_low_freq` | 1 | 0..1 |
 | 20..47 | | reserved (7 `i32`) | all 30 | keep stock |
 
-How to adjust live: `EFF_ADJ_CMD`, `uuid = 0xb0d5`, `name = "VBassMedia"`,
-48 bytes. The verified frame sends the five fields followed by the seven stock
-reserved ints (all `30`). Do not invent reserved values; changing them is
-untested.
+Live: send all 48 bytes including the reserved ints. Audible: bypass 1 → 0 with stock numbers adds bass.
 
-Verified: bypass 1 -> 0 with stock numbers was audible ("more bass").
-
-### 4.3 Harmonic exciter - `HarmonicMedia` (`0x1b2a`)
+### Harmonic Exciter (`0x1b2a`)
 
 24 bytes = 6 `u32`.
 
-| Off | Type | Field | Stock | Notes |
-|---:|---|---|---:|---|
-| 0 | `i32` | `is_bypass` | 1 | 0..1 |
-| 4 | `u32` | `wet_highpass_freq` | 100 | Hz, keep < wet lowpass |
-| 8 | `u32` | `wet_lowpass_freq` | 20000 | Hz |
-| 12 | `u32` | `wet_gain` | 50 | exciter path gain |
-| 16 | `u32` | `dry_gain` | 100 | dry path gain |
-| 20 | `u32` | `exciter_type` | 0 | algorithm selector |
+| Off | Type | Field | Stock |
+|---:|---|---|---:|
+| 0 | `i32` | `is_bypass` | 1 |
+| 4 | `u32` | `wet_highpass_freq` | 100 Hz |
+| 8 | `u32` | `wet_lowpass_freq` | 20000 Hz |
+| 12 | `u32` | `wet_gain` | 50 |
+| 16 | `u32` | `dry_gain` | 100 |
+| 20 | `u32` | `exciter_type` | 0 |
 
-How to adjust live: `EFF_ADJ_CMD`, `uuid = 0x1b2a`,
-`name = "HarmonicMedia"`, 24 bytes. No subcommands. No documented ranges;
-change one field at a time starting from stock.
+No documented ranges; change one field at a time from stock. Audible: bypass 0 with `wet_gain = 200` is much louder and harmonic.
 
-Verified: bypass 0 with `wet_gain = 200` was much louder and audibly
-harmonic. Stock is bypassed, so enabling it changes the sound a lot.
+### Stereo Widener (`0x88e5`)
 
-### 4.4 Stereo widener - `StereoWide88E51` (`0x88e5`)
+12 bytes = 3 `i32`: `is_bypass` (stock 1), `widener` (2), `intensity` (50). Audible when enabled with stock parameters (phase-like effect on a single speaker).
 
-12 bytes = 3 `i32`.
+### Noise Gate (`0xb7c4`)
 
-| Off | Type | Field | Stock | Notes |
-|---:|---|---|---:|---|
-| 0 | `i32` | `is_bypass` | 1 | 0..1 |
-| 4 | `i32` | `widener` | 2 | algorithm/type selector |
-| 8 | `i32` | `intensity` | 50 | effect amount |
+20 bytes: `is_bypass` (stock 1), `attack_ms` (300), `release_ms` (5), `threshold_db` (-90.3), `low_threshold_gain_db` (0.0). Online but not live-tested on hardware. A high threshold cuts quiet music; raise slowly and keep a shadow copy.
 
-How to adjust live: `EFF_ADJ_CMD`, `uuid = 0x88e5`,
-`name = "StereoWide88E51"`, 12 bytes.
-
-Verified: bypass 0 -> with stock params produced a phase-like effect on a
-single speaker.
-
-### 4.5 Noise gate - `NoiseGateMedia` (`0xb7c4`)
-
-20 bytes.
-
-| Off | Type | Field | Stock | Notes |
-|---:|---|---|---:|---|
-| 0 | `i32` | `is_bypass` | 1 | 0..1 |
-| 4 | `i32` | `attack_ms` | 300 | ms |
-| 8 | `i32` | `release_ms` | 5 | ms |
-| 12 | `f32` | `threshold_db` | -90.3 | dB |
-| 16 | `f32` | `low_threshold_gain_db` | 0.0 | dB |
-
-How to adjust live: `EFF_ADJ_CMD`, `uuid = 0xb7c4`,
-`name = "NoiseGateMedia"`, 20 bytes. Advertised online, but not yet tested on
-hardware. A gate with a high threshold cuts quiet music, so raise it slowly
-and keep a shadow copy to restore.
-
-The same struct is used by `NoiseGate1` in another pipeline.
-
-### 4.6 Dynamic EQ - `DynamicEQMedia`, `DynamicMedia` (`0x4731`)
+### Dynamic EQ (`0x4731`)
 
 216 bytes = 8-byte header + 4 band records of 52 bytes.
 
-Header:
+Header: `is_bypass` (`i32`), `n_section` (`i32`, 1..4).
 
-| Off | Type | Field |
-|---:|---|---|
-| 0 | `i32` | `is_bypass` |
-| 4 | `i32` | `n_section` (active band count, 1..4) |
-
-Band record `i` at `8 + i * 52`:
+Band record at `8 + i * 52`:
 
 | Off | Type | Field | Notes |
 |---:|---|---|---|
@@ -317,53 +181,23 @@ Band record `i` at `8 + i * 52`:
 | 18 | `u16` | `release_ms` | ms |
 | 20 | `f32` | `threshold` | dB |
 | 24 | `f32` | `range2` | dB |
-| 28 | `u32` | packed: `type:8 / old_rms_time:8 / algorithm:8 / effect_mode:8` |
-| 32 | `f32` | `rms_time` | seconds (stock 0.05 = 50 ms) |
-| 36..51 | | reserved (16 bytes, stock zero) |
+| 28 | `u32` | packed `type:8 / old_rms_time:8 / algorithm:8 / effect_mode:8` | |
+| 32 | `f32` | `rms_time` | seconds (stock 0.05) |
+| 36..51 | | reserved (16 bytes, stock zero) | |
 
-Stock:
+Stock: `DynamicEQMedia` bypass 0, n=2 (bands 7000 Hz Q0.7 +2 dB type 3; 4700 Hz Q2.8 +3.5 dB type 2); `DynamicMedia` bypass 0, n=1, 80 Hz, mode 0 Q3.0 +4 dB / mode 1 Q2.0 +5 dB, attack 30 ms, release 300 ms, threshold -50, range -10, type 2. Bands at index >= `n_section` hold a default flat record (1000 Hz, gain 0, threshold -10, rms 0.02); keep them intact when sending the full block.
 
-| Node | Header | Band 0 | Band 1 |
-|---|---|---|---|
-| `DynamicEQMedia` | bypass 0, n=2 | 7000 Hz, Q 0.7, +2 dB, A10/R300, thr -50, rng -10, type 3 | 4700 Hz, Q 2.8, +3.5 dB, A10/R300, thr -50, rng -10, type 2 |
-| `DynamicMedia` m0 | bypass 0, n=1 | 80 Hz, Q 3.0, +4 dB, A30/R300, thr -50, rng -10, type 2 | unused |
-| `DynamicMedia` m1 | bypass 0, n=1 | 80 Hz, Q 2.0, +5 dB, A30/R300, thr -50, rng -10, type 2 | unused |
+Live: send the full 216-byte block. Increase `n_section` only after filling the new band. Audible: `DynamicMedia` band 0 gain +5 → -20 dB reduces bass.
 
-Bands at index >= `n_section` still contain a default flat record
-(1000 Hz, gain 0, threshold -10, rms 0.02). They are inactive while
-`n_section` is smaller, but keep them intact when sending a full block.
+### EQ (`0x737b`)
 
-How to adjust live: `EFF_ADJ_CMD`, `uuid = 0x4731`, node name, full 216-byte
-block. No subcommands - edit a copy of the current block and send it back.
-Increase `n_section` only after filling the new band.
+200-byte block layout and stock values are in [media-dsp-chain.md](media-dsp-chain.md#runtime-eq-blocks).
 
-Verified: `DynamicMedia` band 0 gain +5 -> -20 dB was audible (less bass).
-
-### 4.7 EQ - six Media EQ nodes (`0x737b`)
-
-200-byte `eq_tool` block:
-
-```text
-f32 global_gain
-u8  is_bypass (1 on stock Eq0Media, 0 on the other five Media EQs)
-u8  seg_num = 12
-u16 reserved = 0
-12 x eq_seg_info:
-    u16 index
-    u16 iir_type
-    u32 freq
-    f32 gain
-    f32 q
-```
-
-`iir_type` meanings are in [media-dsp-chain.md](media-dsp-chain.md#runtime-eq-blocks).
-
-How to adjust live: **do not send the 200-byte block**. The EQ live protocol
-wraps subcommands in `struct eq_adj`:
+Do not send the 200-byte block live. EQ uses `struct eq_adj` subcommands:
 
 ```text
 type      u32
-param     union (4 bytes for scalar commands, 16 bytes for one band, N*16 for the segment-array command)
+param     union (4 bytes scalar, 16 bytes one band, N*16 segment array)
 fade_parm optional { u32 fade_time_ms, f32 fade_step }
 ```
 
@@ -374,31 +208,20 @@ fade_parm optional { u32 fade_time_ms, f32 fade_step }
 | `EQ_SEG_CMD` | `0x7` | one `eq_seg_info` (16 B) |
 | `EQ_GLOBAL_GAIN_CMD` | `0x8` | `f32 global_gain` |
 | `EQ_SPECIAL_CMD` | `0x9` | `i32 is_bypass, f32 global_gain, i32 seg_num` |
-| `EQ_SPECIAL_SEG_CMD` | `0xA` | N x `eq_seg_info` (16 B each, `index` selects the slot) |
-| `EQ_TAB_CMD` | `0xB` | full coefficient table (not tested) |
-
-`fade_parm` is optional smoothing used by the firmware on gain / segment
-changes; the verified single-band frames omitted it.
+| `EQ_SPECIAL_SEG_CMD` | `0xA` | N × `eq_seg_info` |
+| `EQ_TAB_CMD` | `0xB` | full coefficient table (untested) |
 
 Notes:
 
-- `index` inside `eq_seg_info` must be the target band slot (0..11).
-- The initial online cache holds ten records. The [tail audit](eq-tail-analysis.md)
-  covers the high-order filters at zero-based indices 10 and 11. Their cutoff
-  edits were measured on EQ77 after full 12-record synchronization. The stock
-  protocol still lacks live EQ readback. Never address the tail directly in
-  a fresh ten-record cache.
-- [Studio Preview](live-tuning.md) sends each EQ as a header and a full
-  table. The bypass switch edits byte +4 only for explicit 0/1 values.
-  Other byte values are preserved. A legacy config missing that field
-  is skipped during Preview with a warning.
-- A single-band `EQ_SEG_CMD` record is mergeable: one record = `len(2) +
-  uuid/reserve(4) + name(16) + type(4) + band(16) = 42` bytes.
+- `index` inside `eq_seg_info` is the target slot 0..11.
+- The initial online cache holds 10 records. Slots 10 and 11 require full 12-record synchronization; see [EQ measurements](eq-tail-analysis.md). The stock protocol has no live EQ readback.
+- Studio Preview sends each EQ as a `0x9` header and a full `0xA` table. Legacy configs missing `is_bypass` are skipped with a warning.
+- A single-band `EQ_SEG_CMD` record is mergeable (42 bytes on the wire).
+- A single-band update can lose midrange after a playback stop/restart; full 12-record sync avoids this.
 
-### 4.8 MDRC - `MDRC1Media`, `MDRC2Media` (`0x74cb`)
+### MDRC (`0x74cb`)
 
-388 bytes for these two nodes (other instances are 396/404 because the band
-records are variable-length):
+388 bytes for these two nodes (other instances 396/404 for variable band records):
 
 ```text
 i32 is_bypass
@@ -406,7 +229,7 @@ i32 way_num
 i32 order
 i32 low_freq
 i32 high_freq
-4 x { u32 length; <drc_tool block of `length` bytes> }   // length-prefixed
+4 x { u32 length; <drc_tool block> }
 ```
 
 `drc_tool` block (length = 64 + 8 * threshold_num):
@@ -431,133 +254,71 @@ i32 high_freq
 | 48..63 | | reserved |
 | 64 + 8*i | `f32 in`, `f32 out` | threshold point pair |
 
-Stock (`MDRC1Media` / `MDRC2Media`): bypass 1, `way_num` 2, order 2,
-crossover 100 Hz / 1000 Hz. Each of the four band records has
-`threshold_num = 3`, attack 5 ms, release 300 ms, RMS 25, mode 1, flag 1.
-`MDRC1Media` band 0 has an extra compression curve; the others are flat or
-near-flat. The node header is bypassed, but each band record's own
-`is_bypass` field is 0.
+Stock: bypass 1, `way_num` 2, order 2, crossover 100 Hz / 1000 Hz. Each band has `threshold_num = 3`, attack 5 ms, release 300 ms, RMS 25, mode 1, flag 1; `MDRC1Media` band 0 has an extra compression curve. The node is bypassed while each band record's own `is_bypass` is 0.
 
-How to adjust live: `EFF_ADJ_CMD`, `uuid = 0x74cb`, name, then
+Live: `EFF_ADJ_CMD`, then `u32 private_type` selector followed by submodule data (defined in `multiband_drc_node.c.o`; layout follows `multiband_drc_online_update_param_set` in `audio_multiband_drc.c.o` of the JL701N `media.a`):
 
-```text
-u32 private_type      // submodule selector, read first by the firmware
-...                   // MDRC parameter data for that submodule
-```
-
-The [JL701N reference SDK media.a](https://gitlab.zh-jieli.com/JL-Studio/SoundBox/701N/JL701N_SoundBox_1.0.0/-/raw/a72c3562262c3893b48a8fd136a215a31d9d842f/SDK/cpu/br28/liba/media.a)
-defines selectors in `multiband_drc_node.c.o`. The layout follows
-`multiband_drc_online_update_param_set` in `audio_multiband_drc.c.o`.
-
-| Selector | Data following the little-endian selector |
+| Selector | Data |
 |---|---|
-| 1 | First 20 bytes of the offline header |
-| 2, 3, 4, 5 | Low, mid, high, whole respectively. Each includes its u32 length and drc_tool data. |
+| 1 | first 20 bytes of the offline header |
+| 2, 3, 4, 5 | low, mid, high, whole; each includes its u32 length and `drc_tool` data |
 
-Send common first. Stock two-way processing uses low_freq and selectors
-1, 2, 4, 5. The middle record and high_freq remain in the offline block.
-Studio skips three-way nodes in live preview because the two-way path opens
-no middle DRC handle and changing crossover parameters does not allocate it.
-This layout is SDK-derived and tested against sample bytes and simulated
-serial traffic. Band-level behavior on the speaker remains unverified.
+Send common first; stock two-way processing uses selectors 1, 2, 4, 5. Studio skips three-way nodes in live preview because the two-way path opens no middle DRC handle. Layout is SDK-derived and tested against sample bytes and simulated traffic; band-level behavior on the device is unverified.
 
-### 4.9 Vendor effect - `EffectDev1Media`, `EffectDev2Media` (`0xa4e1`)
+### Vendor Effect (`0xa4e1`)
 
-64 bytes:
+64 bytes: `int int_param[8]` + `float float_param[8]`. Per-mode blocks (`EffectDev1Media` m0 `0x3299`, m1 `0x32d9`; `EffectDev2Media` m0 `0x3319`, m1 `0x3359`). Stock values are in [media-dsp-chain.md](media-dsp-chain.md#effectdev-blocks). Field meanings are unknown; online but not live-tested. Treat as opaque and edit only with a bypass/restore plan.
 
-```c
-struct user_effect_tool_param {
-    int   int_param[8];
-    float float_param[8];
-};
-```
+### Volume (`0x74e3`)
 
-| Off | Type | Field |
-|---:|---|---|
-| 0..31 | `i32[8]` | `int_param` |
-| 32..63 | `f32[8]` | `float_param` |
-
-Per-mode blocks (`EffectDev1Media`: m0 `0x3299`, m1 `0x32d9`;
-`EffectDev2Media`: m0 `0x3319`, m1 `0x3359`). The algorithm is a closed
-Xiaomi/vendor effect; field meanings are unknown. Advertised online
-(`0xa4e1`) but **not live-tested**: sending arbitrary values can produce
-loud or broken audio. Treat as opaque, edit only with a bypass/restore plan.
-
-### 4.10 Volume - `Vol_BtmMusic` (`0x74e3`)
-
-80 bytes = `struct volume_cfg` (16 B) + 16 floats, from
-`SDK/audio/framework/include/volume_node.h`:
+80 bytes = `struct volume_cfg` (16 B) + 16 floats.
 
 | Off | Type | Field | Stock |
 |---:|---|---|---:|
-| 0 | `u8` | `bypass` (upper bits may carry `VOLUME_NODE_CMD_SET_VOL` / `SET_MUTE`) | 0 |
+| 0 | `u8` | `bypass` (upper bits carry `VOLUME_NODE_CMD_SET_VOL` / `SET_MUTE`) | 0 |
 | 1 | `u16` | `cfg_level_max` | 16 |
 | 3 | `s32` | `cfg_vol_min` | -52 dB |
-| 7 | `u8` | `vol_table_custom` | 2 (= `VOLUME_TABLE_CUSTOM_EN`) |
+| 7 | `u8` | `vol_table_custom` | 2 |
 | 8 | `s32` | `cfg_vol_max` | 0 dB |
 | 12 | `s16` | `cur_vol` | 1 |
-| 14 | `u16` | `tab_len` | 64 bytes (16 floats) |
+| 14 | `u16` | `tab_len` | 64 bytes |
 | 16 | `f32[16]` | `vol_table` | -50, -40, -36, -30, -26.5, -24, -20, -16.5, -13.5, -11.5, -10, -9, -7, -5, -2.5, 0 dB |
 
-Smaller blocks are legal: nodes with 16 bytes have no custom table, and
-`Vol_BtcCall` has 76 bytes (15 floats). The node converts the dB table to
-`s16` gain at start (`16384 * 10^(dB/20)`).
+Smaller blocks are legal (16 bytes without custom table; `Vol_BtcCall` 76 bytes). The node converts the dB table to `s16` gain at start.
 
-Read current volume live:
+Read live: `EFF_FORM_CMD 0x506` with `uuid = 0x74e3`, `name[16]` and `mark[16] = "volume"`; reply `u8 len | u8 type (0=u32, 1=float) | value`. Stock reply: `05 00 03 00 00 00`.
 
-```text
-EFF_FORM_CMD 0x506
-payload: cmd u32 | uuid u16 = 0x74e3 | name[16] | mark[16] = "volume"
-reply  : u8 len | u8 type (0=u32, 1=float) | value
-```
+Write: `EFF_ADJ_CMD` with a `volume_cfg`. With reserve bit 1 clear, the firmware overwrites incoming `cur_vol` with the current value; set bit 1 to apply `cur_vol` from the packet.
 
-Stock reply for `Vol_BtmMusic`: `05 00 03 00 00 00` (len 5, u32, value 3).
+### Energy Detector (`0xa248`)
 
-Write: `EFF_ADJ_CMD`, `uuid = 0x74e3`, name, and a `volume_cfg`. With
-`reserve` bit 1 clear (`EFF_MANUAL_ADJ_NODE` not set), the firmware overwrites
-the incoming `cur_vol` with the node's current value, so the packet updates the
-configuration but does not jump the volume. Set bit 1 to apply the `cur_vol`
-from the packet. The high bits of the `bypass` byte can carry
-`VOLUME_NODE_CMD_SET_VOL` (`0x10`) / `SET_MUTE` (`0x20`).
+14 bytes = 7 `u16`: `[1, 5, 10, 100, 50, 100, 1]` in stock. Online, but field meanings are undocumented; treat as opaque and keep stock bytes.
 
-### 4.11 Energy detector - `EnergyDete` (`0xa248`)
+### Offline-only Blocks
 
-14 bytes = 7 `u16`: `[1, 5, 10, 100, 50, 100, 1]` in stock. The UUID is
-advertised online, but the field meanings are not documented in the reference
-subset and no update function for it exists there. Treat as opaque; keep stock
-bytes.
-
-### 4.12 Offline-only blocks in Media
-
-These have no online UUID registration. They can only be changed in
-`stream.bin`:
+These have no online registration and can only be changed in `stream.bin`:
 
 | Node | UUID | Size | Stock | Notes |
 |---|---|---:|---|---|
-| `ChannelMeBF8E10/11` | `0xbf8e` | 4 | `i32 = 1` | both nodes share one block |
-| `MIXER7` | `0xe62a` | 16 | `12 x u8 = 1`, then 4 zero | mixer routing/gain, semantics unresolved |
+| `ChannelMeBF8E10/11` | `0xbf8e` | 4 | `i32 = 1` | both share one block |
+| `MIXER7` | `0xe62a` | 16 | `12 × u8 = 1`, 4 zero | mixer routing/gain, semantics unresolved |
 | `IIS0_TX1` | `0x69a5` | 9 | `00 00 32 00 08 00 00 00 00` | IIS TX format |
 | `A2DP_RX7` | `0xf975` | 1 | `00` | A2DP RX config |
 | `config4235818` | `0xa576` | 2 | `01 00` | mixer config |
 
-## 5. Practical workflow
+## 5. Workflow
 
-1. Parse the matching mode's descriptor for the node
-   (`stream_tool.py show <stream> <Node> --all-modes`).
-2. Copy the block; change only the intended fields; keep reserved bytes.
-3. Use the [node-specific live sequence](live-tuning.md) and keep a known-good copy ready to restore.
-4. Prefer bypass toggles or small, negative gain changes first; the stock
-   speaker has a loud output stage.
-5. Verify the baseline after a mode switch or reboot before the next test.
-6. Record the frame and the audible result; there is no readback for generic
-   nodes.
+1. Parse the matching mode's descriptor: `stream_tool.py show <stream> <Node> --all-modes`.
+2. Copy the block; change only intended fields; keep reserved bytes.
+3. Use the node's live sequence above and keep a known-good copy for restore.
+4. Prefer bypass toggles or small negative gain changes; the speaker output stage is loud.
+5. Verify the baseline after a mode switch or reboot.
+6. Record the frame and audible result; there is no readback for generic nodes.
 
-## 6. Open questions
+## 6. Open Questions
 
-- MDRC band-level live behavior on the target speaker.
+- MDRC band-level live behavior on the device.
 - `EnergyDete` field semantics.
 - `EffectDev` vendor parameter meanings.
 - `MIXER7` and channel-merge semantics.
-- Behavior of EQ header offset +4 values other than 0/1 (stock uses 0/1; Studio
-  preserves the raw byte for Preview and save/flash).
 - Live testing of the noise gate, EffectDev and non-EQ merge records.
