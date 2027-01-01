@@ -207,7 +207,7 @@ class FakeHardwareTests(unittest.TestCase):
             self.assertFalse(hardware_jobs.extract_finish(job_path, library)["snapshotSaved"])
             self.assertEqual(finished["baseline"]["sha256"], firmware._sha256(STOCK.read_bytes()))
             self.assertEqual(Path(finished["baseline"]["path"]), firmware_path)
-            self.assertEqual(list(Path(temp).glob("*.bin")), [firmware_path])
+            self.assertEqual(list(Path(temp).resolve().glob("*.bin")), [firmware_path])
             self.assertRegex(firmware_path.name, r"^misp-firmware-\d{8}-\d{6}-[a-f0-9]{8}\.bin$")
             self.assertEqual(len(finished["document"]["topology"]["nodes"]), 141)
             self.assertEqual(finished["document"]["name"], firmware_path.stem)

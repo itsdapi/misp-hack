@@ -6,5 +6,6 @@ if sys.platform == 'win32':
 elif sys.platform == 'linux':
     from scsiio.linuxport import SCSIDev
 
-else:
+elif sys.platform != 'darwin':
+    # macOS callers inject a USB transport and only need scsiio.common.
     raise ImportError("Platform '%s' is not supported (yet)" % sys.platform)

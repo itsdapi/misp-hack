@@ -1,4 +1,3 @@
-from scsiio import SCSIDev
 from scsiio.common import SCSIException
 from jltech.crc import jl_crc16
 from jltech.cipher import jl_crc_cipher, cipher_bytes
@@ -20,6 +19,7 @@ class JL_MSCDevice:
     #-------------------------------------------#
 
     def open(self):
+        from scsiio import SCSIDev
         print("Waiting for [%s]" % self.path, end='', flush=True)
 
         # TODO: proper handling for non-UBOOT devices!

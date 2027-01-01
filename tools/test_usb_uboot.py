@@ -1,0 +1,94 @@
+"""Offline tests. No physical USB access."""
+import struct
+import sys
+import unittest
+from unittest.mock import Mock, patch
+
+from tools.hardware.transports import libusb as transport
+from tools.hardware.backend import select_backend
+from tools.hardware.core import UBOOT_TOOL, verify_inquiry, read_flash_image
+
+sys.path.insert(0, str(UBOOT_TOOL))
+
+
+def status(tag=1, residue=0, result=0):
+    return struct.pack('<4sIIB', b'USBS', tag, residue, result)
+
+
+class TransportTests(unittest.TestCase):
+    def setUp(self):
+        self.reader = Mock()
+        self.writer = Mock()
+        self.writer.write.side_effect = lambda data, timeout: len(data)
+        self.device = transport.BulkScsi(self.reader, self.writer)
+
+    def test_inquiry(self):
+        reply = bytes(8) + b'BR28    UBOOT1.00       1.00'
+        self.reader.read.side_effect = [reply, status()]
+        verify_inquiry(self.device)
+        packet = self.writer.write.call_args.args[0]
+        self.assertEqual(struct.unpack('<4sIIBBB16s', packet),
+                         (b'USBC', 1, 36, 128, 0, 6, b'\x12\0\0\0\x24' + bytes(11)))
+
+    def test_output(self):
+        self.reader.read.return_value = status()
+        self.device.execute(bytes(16), b'abc', None)
+        header, payload = self.writer.write.call_args_list
+        self.assertEqual(header.args[0][8:15], bytes([3, 0, 0, 0, 0, 0, 16]))
+        self.assertEqual(payload.args[0], b'abc')
+
+    def test_bad_status_never_publishes_data(self):
+        for i, reply in enumerate([b'', bytes(13), status(99), status(4, 1), status(5, 0, 1)], 1):
+            with self.subTest(i=i):
+                self.reader.read.side_effect = [b'A', reply]
+                buf = bytearray(1)
+                with self.assertRaises(RuntimeError):
+                    self.device.execute(bytes(6), None, buf)
+                self.assertEqual(buf, bytes(1))
+
+    @patch('tools.hardware.transports.libusb.usb.util.dispose_resources')
+    @patch('tools.hardware.transports.libusb.devices')
+    def test_switch_guards(self, devices, dispose):
+        d = Mock()
+        devices.return_value = [d, d]
+        with self.assertRaises(RuntimeError):
+            transport.request_uboot()
+        d.ctrl_transfer.assert_not_called()
+        devices.return_value = [d]
+        d.ctrl_transfer.return_value = bytes(8)
+        with self.assertRaises(RuntimeError):
+            transport.request_uboot()
+        d.ctrl_transfer.assert_called_once_with(0x83, 0, 252, 254, 8, timeout=5000)
+        dispose.assert_called_once_with(d)
+
+    def test_interface_ownership(self):
+        device = Mock()
+        device.is_kernel_driver_active.return_value = True
+        linux = select_backend("linux")
+        with self.assertRaises(ValueError):
+            linux.opener(detach=True)
+        with self.assertRaisesRegex(RuntimeError, "Linux kernel"):
+            linux.open_device.keywords["prepare_interface"](device, 1, False)
+        mac = select_backend("darwin")
+        prepare = mac.open_device.keywords["prepare_interface"]
+        self.assertFalse(prepare(device, 1, False))
+        device.detach_kernel_driver.assert_not_called()
+        self.assertTrue(prepare(device, 1, True))
+        device.detach_kernel_driver.assert_called_once_with(1)
+
+    def test_platforms(self):
+        for platform in ('darwin', 'linux'):
+            backend = select_backend(platform)
+            self.assertFalse(backend.allow_flash)
+            self.assertEqual(backend.sound_flash, platform == "darwin")
+            self.assertEqual(backend.detach_for_maintenance, platform == "darwin")
+            self.assertEqual(backend.keepalive, platform == "darwin")
+            self.assertIs(backend.open_device.func, transport.open_device)
+
+    @patch('tools.hardware.core.FLASH_SIZE', 4)
+    def test_double_read(self):
+        loader = Mock()
+        loader.dev.residue = 0
+        loader.flash_read.side_effect = [b'abcd', b'abce']
+        with self.assertRaises(RuntimeError):
+            read_flash_image(loader, 4)

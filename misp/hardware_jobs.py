@@ -1,6 +1,6 @@
 """Hardware job preparation and result verification for MISP Studio.
 
-The actual USB/SCSI access lives in the ``tools/windows_uboot.py``
+The actual USB/SCSI access lives in the ``tools/hardware/session.py``
 CLI. This module creates restricted job files, runs read-only preflight checks
 and verifies artifacts afterwards. No code here opens a device.
 """
@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import os
 import secrets
-import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -62,42 +61,8 @@ def _job_paths(job_path: Any) -> tuple[Path, dict[str, Any], Path, Path]:
 
 
 def _preflight_device() -> dict[str, Any]:
-    """Read-only check that the normal-mode speaker is exported or UBOOT exists."""
-    if sys.platform != "win32":
-        raise ValueError("Hardware extraction and flashing are only supported on Windows.")
-    try:
-        from tools.windows_devices import find_uboot_paths
-    except Exception as error:  # pragma: no cover - platform specific
-        raise ValueError(f"Failed to load Windows device enumeration module: {error}") from None
-    try:
-        paths = find_uboot_paths()
-    except OSError as error:
-        raise ValueError(f"Failed to enumerate UBOOT disks: {error}") from None
-    if len(paths) > 1:
-        raise ValueError("Multiple UBOOT interfaces found; connect only one target speaker.")
-    if len(paths) == 1:
-        return {"ok": True, "state": "uboot"}
-
-    try:
-        from tools.windows_usbip import find_shared_speaker
-    except Exception as error:  # pragma: no cover - platform specific
-        raise ValueError(f"Failed to load USB/IP detection module: {error}") from None
-    try:
-        busid = find_shared_speaker()
-    except Exception as error:
-        message = str(error)
-        if "Expected one shared" in message or "found 0" in message:
-            raise ValueError(
-                "No shared normal-mode speaker found (3654:4655). Make sure the speaker is connected directly to this PC with a USB data cable. "
-                "If Windows already detects the speaker, run usbipd bind --busid <BUSID> in an administrator PowerShell and retry detection."
-            ) from None
-        if "connect" in message.lower() or "refused" in message.lower() or "timed out" in message.lower():
-            raise ValueError(
-                "Cannot reach the local usbipd-win service (127.0.0.1:3240). Check that the usbipd service is running.\n"
-                f"{type(error).__name__}: {message}"
-            ) from None
-        raise ValueError(f"Device connection preflight failed: {message}") from None
-    return {"ok": True, "state": "normal-shared", "busid": busid.rstrip(b"\0").decode("ascii")}
+    from tools.hardware.session import preflight
+    return preflight()
 
 
 def check_device() -> dict[str, Any]:

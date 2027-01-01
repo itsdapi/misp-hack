@@ -71,4 +71,59 @@ test("notifies subscribers and supports idempotent locale updates", () => {
   setLocale("zh")
 })
 
+test("hardware authorization copy explains system and terminal prompts", () => {
+  const keys = [
+    "hw.dialog.uacNotice",
+    "hw.dialog.flashUacNotice",
+    "hw.task.requestingExtract",
+    "hw.task.requestingFlash",
+    "userGuide.usageBody",
+  ] as const
+
+  setLocale("zh")
+  for (const key of keys) {
+    const text = t(key)
+    assert.match(text, /系统提示/)
+    assert.match(text, /终端/)
+    assert.match(text, /密码/)
+    assert.match(text, /不可见/)
+    assert.match(text, /窗口/)
+    assert.match(text, /USB|断开/)
+  }
+
+  setLocale("en")
+  for (const key of keys) {
+    const text = t(key)
+    assert.match(text, /system .*prompt/i)
+    assert.match(text, /terminal/i)
+    assert.match(text, /password/i)
+    assert.match(text, /hidden/i)
+    assert.match(text, /window/i)
+    assert.match(text, /USB|disconnect|connected/i)
+  }
+  assert.equal(t("settings.hardwareResult"), "Latest hardware task")
+  setLocale("zh")
+})
+
+test("hardware and guide copy stays platform-neutral", () => {
+  const forbidden = [
+    ["win", "dows"].join(""),
+    ["power", "shell"].join(""),
+    ["u", "ac"].join(""),
+    ["usb", "ipd"].join(""),
+  ]
+  for (const dictionary of [zh, en]) {
+    for (const [key, value] of Object.entries(dictionary)) {
+      if (!key.startsWith("hw.") && !key.startsWith("userGuide.")) continue
+      for (const word of forbidden) {
+        assert.equal(
+          value.toLowerCase().includes(word),
+          false,
+          `${key} contains platform-specific text: ${word}`
+        )
+      }
+    }
+  }
+})
+
 void _useI18n

@@ -68,21 +68,26 @@ Project safety (`read_project` / `write_project` in `misp/worker.py`):
 ## Development
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File studio/tauri.ps1 dev
+powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode dev
 ```
 
-`studio/tauri.ps1` sets `TAURI_APP_PATH`/`TAURI_FRONTEND_PATH` so the Tauri CLI uses the sibling `studio/src-tauri` while running Vite from `studio/frontend` (`npm run dev` must work there, so frontend dependencies must be installed). It also loads the private toolchain env if present. Running `npm run tauri dev` directly from `studio/frontend` does **not** discover the sibling `src-tauri` folder (the CLI only searches cwd/downward); use the script or set `TAURI_APP_PATH=<repo>/studio/src-tauri` yourself. `studio/frontend/package.json` is intentionally unchanged.
+`studio/packaging/build-desktop.ps1` sets `TAURI_APP_PATH`/`TAURI_FRONTEND_PATH` so the Tauri CLI uses the sibling `studio/src-tauri` while running Vite from `studio/frontend` (`npm run dev` must work there, so frontend dependencies must be installed). It also loads the private toolchain env if present. Running `npm run tauri dev` directly from `studio/frontend` does **not** discover the sibling `src-tauri` folder (the CLI only searches cwd/downward); use the script or set `TAURI_APP_PATH=<repo>/studio/src-tauri` yourself. `studio/frontend/package.json` is intentionally unchanged.
 
 In dev/debug builds the worker runs as `MISP_PYTHON -m misp.worker` with the repository root as cwd (`MISP_ROOT` overrides the root); `MISP_PYTHON` defaults to `python`. No sidecar is required for dev.
 
-## Windows release
+## macOS (Apple Silicon)
 
-Pushing a new tag on a commit that contains the [release workflow](../../.github/workflows/windows-release.yml) starts packaging on a GitHub-hosted Windows runner. See the [tag commands](../README.md#发布-windows-版).
+The macOS development and release builds share `studio/src-tauri/tauri.macos.conf.json`. To regenerate the icons on a Mac, run `swift studio/src-tauri/icons/macos/generate.swift` from the project root. The generator keeps the unmasked artwork in `icon.png` and renders the rounded, transparent `legacy.png`. Tauri uses this PNG and the matching multi-size `icon.icns`. Normal builds use the checked-in assets.
 
-The runner installs the frontend dependencies with `npm ci` and runs `build-worker.ps1` to produce the frozen worker and its target-specific Tauri sidecar. Tauri reads `tauri.release.conf.json` to bundle the sidecar in the NSIS installer. After the Windows build completes, the publish job attaches both files to the GitHub Release for the tag:
+From a clean checkout on Apple Silicon, follow the [macOS Studio guide](../../docs/macos-studio.md) for prerequisites, Vite/Tauri dev, worker-only builds, app/DMG packaging, checksum verification, CI and troubleshooting. `studio/frontend` and `studio/src-tauri` are sibling directories, so manual Tauri CLI runs need absolute `TAURI_APP_PATH`, `TAURI_FRONTEND_PATH`, `MISP_ROOT` and `MISP_PYTHON` values.
 
-- `MISP-Studio-Windows-x64-setup.exe` installs Studio and its worker.
-- `MISP-Studio-Windows-x64-portable.zip` contains `misp-studio.exe` and `misp-worker.exe`. Extract both to the same directory before launching Studio.
+From the repository root, the packaging entry point is `bash studio/packaging/build-desktop.sh -Mode release` (use `-Mode worker` to rebuild the Python sidecars without packaging the app/DMG). It produces `builds/release/MISP-Studio-macOS-arm64.dmg` and `builds/release/MISP-Studio-macOS-arm64.dmg.sha256`. Tag-driven publication and manual artifact builds do not imply that a macOS release has already been published, signed or notarized. Hardware and GUI verification status is recorded in [flash-and-validation.md](../../docs/flash-and-validation.md#apple-silicon-test-results).
+
+## Desktop releases
+
+Push a [new tag](../README.md#发布-windows-和-macos-版) to run the [release workflow](../../.github/workflows/windows-release.yml). Windows x64 and macOS arm64 build independently. A single publish job waits for both builds, checks the DMG checksum, and attaches the Windows installer, portable ZIP, Mac DMG and SHA-256 file to the same GitHub Release. Retrying a tag run preserves existing files. Pull requests and manual runs only upload Actions artifacts.
+
+The Windows portable ZIP contains `misp-studio.exe`, `misp-worker.exe` and `misp-hardware-helper.exe`. Extract all three to the same directory before launching Studio.
 
 The worker includes Python and its runtime dependencies. The Windows release workflow uses the hosted runner's Rust, MSVC and Windows SDK.
 
@@ -90,7 +95,7 @@ The worker includes Python and its runtime dependencies. The Windows release wor
 
 ## Private build toolchain
 
-If the machine has VS 2022 MSVC `cl.exe`/`link.exe` but **no Windows SDK**, `build-desktop.ps1`/`tauri.ps1` source `studio/packaging/msvc-env.ps1`, which uses the repo-local tools when present instead of requiring admin/global installs:
+If the machine has VS 2022 MSVC `cl.exe`/`link.exe` but **no Windows SDK**, `build-desktop.ps1` sources `studio/packaging/msvc-env.ps1`, which uses the repo-local tools when present instead of requiring admin/global installs:
 
 - Rust 1.100.1 (`stable-x86_64-pc-windows-msvc`) in `builds/overnight/rust` (`RUSTUP_HOME`/`CARGO_HOME`)
 - xwin 0.10.0 SDK headers/libs in `builds/overnight/xwin-splat` (Microsoft NuGet SDK/CRT packages)

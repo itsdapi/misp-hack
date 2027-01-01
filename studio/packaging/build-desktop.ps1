@@ -24,30 +24,34 @@ if ($Mode -eq 'worker') {
 . (Join-Path $PSScriptRoot 'msvc-env.ps1')
 Initialize-MispBuildEnv -Root $root
 
-$tauri = Join-Path $root 'studio/tauri.ps1'
 if ($Mode -eq 'dev') {
-  # Dev runs are normal app sessions: use the real per-user LocalAppData so
-  # snapshots and flash history are shared with installed builds.
+  # Share snapshots and flash history with installed builds.
   $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
-  & $tauri dev @ExtraArgs
-  exit $LASTEXITCODE
+  $arguments = @('dev')
+} else {
+  & (Join-Path $PSScriptRoot 'build-worker.ps1') -Python $Python -Triple $Triple
+  if ($LASTEXITCODE -ne 0) { throw 'Worker build failed' }
+
+  if ($Mode -eq 'release') {
+    $releaseConf = Join-Path $root 'studio/src-tauri/tauri.release.conf.json'
+    $arguments = @('build', '--config', $releaseConf)
+    if ($NoBundle) { $arguments += '--no-bundle' }
+  } else {
+    $arguments = @('build', '--debug', '--no-bundle')
+  }
 }
 
-& (Join-Path $PSScriptRoot 'build-worker.ps1') -Python $Python -Triple $Triple
-if ($LASTEXITCODE -ne 0) { throw 'Worker build failed' }
-
-$releaseConf = Join-Path $root 'studio/src-tauri/tauri.release.conf.json'
-if ($Mode -eq 'release') {
-  $arguments = @('build', '--config', $releaseConf)
-  if ($NoBundle) { $arguments += '--no-bundle' }
-  $arguments += $ExtraArgs
-  & $tauri @arguments
-  exit $LASTEXITCODE
-}
-
-# Debug shell uses the Python worker from the repository (MISP_PYTHON) and the
-# base config (no bundled sidecar); useful for local diagnostics without NSIS.
-$arguments = @('build', '--debug', '--no-bundle')
 $arguments += $ExtraArgs
-& $tauri @arguments
+$frontend = Join-Path $root 'studio/frontend'
+$env:TAURI_APP_PATH = Join-Path $root 'studio/src-tauri'
+$env:TAURI_FRONTEND_PATH = $frontend
+$env:CARGO_TARGET_DIR = Join-Path $root 'builds/tauri-target'
+$pylib = Join-Path $root 'builds/overnight/pylib'
+if ((Test-Path $pylib) -and (($env:PYTHONPATH -split ';') -notcontains $pylib)) {
+  if ($env:PYTHONPATH) { $env:PYTHONPATH = "$pylib;$env:PYTHONPATH" }
+  else { $env:PYTHONPATH = $pylib }
+}
+$npm = if ($env:MISP_NPM) { $env:MISP_NPM } else { 'npm.cmd' }
+$ErrorActionPreference = 'Continue'
+& $npm --prefix $frontend run tauri -- @arguments
 exit $LASTEXITCODE

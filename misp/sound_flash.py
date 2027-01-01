@@ -6,7 +6,7 @@ flashes arbitrary sectors — there is no sector-address parameter on the public
 API, only the sector set derived from the image's parsed ``stream.bin`` outer
 entry.
 
-Verified tools in ``tools/windows_uboot.py`` are used unchanged (never edited):
+The shared flash backend provides two operations:
 - ``read_flash`` to read the current bytes of the target sectors;
 - ``flash_sectors`` to verify those current bytes immediately before erase,
   then erase/write/read back each full 4 KiB sector and emit its PASS marker.
@@ -23,12 +23,11 @@ import os
 import sys
 import tempfile
 import time
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
 from misp.hardware_log import Tee
-from tools.cfg_tool_probe import find_speaker_ports, wait_for_normal_mode
+from tools.hardware import core, session as hardware
 
 _TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
 if str(_TOOLS_DIR) not in sys.path:
@@ -61,7 +60,7 @@ def work_root() -> Path:
     override = os.environ.get("MISP_FLASH_WORK_DIR")
     if override:
         root = Path(override)
-    elif sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
+    elif os.environ.get("LOCALAPPDATA"):
         root = Path(os.environ["LOCALAPPDATA"]) / "MISPStudio" / "flash-work"
     else:
         root = Path(tempfile.gettempdir()) / "misp-studio-flash-work"
@@ -173,75 +172,6 @@ def _atomic_write_json(path: Path, payload: Any) -> None:
     os.replace(tmp, path)
 
 
-def _prepare_module_paths() -> None:
-    root = Path(__file__).resolve().parents[1]
-    extras = [root / "tools", root / "jl-uboot-tool", root / "tools" / "_vendored"]
-    if not getattr(sys, "frozen", False):
-        pylib = root / "builds" / "overnight" / "pylib"
-        if pylib.is_dir():
-            extras.append(pylib)
-    for extra in extras:
-        if extra.is_dir() and str(extra) not in sys.path:
-            sys.path.insert(0, str(extra))
-    for name in ("windows_devices", "windows_scsi", "windows_usbip"):
-        try:
-            module = __import__(f"tools.{name}", fromlist=[name])
-            sys.modules.setdefault(name, module)
-        except Exception:
-            pass
-
-
-class _DefaultSession:
-    """Real UBOOT session handle; ``reset`` must be called while inside context."""
-
-    def __init__(self, loader: Any, block_size: int):
-        self.loader = loader
-        self.block_size = block_size
-
-    def reset(self) -> None:
-        from scsiio.common import SCSIException
-
-        try:
-            self.loader.run_app(1)
-        except (SCSIException, AssertionError) as exc:
-            print(
-                f"Reset did not return a confirmation; check for normal USB mode. ({exc})",
-                flush=True,
-            )
-
-
-@contextmanager
-def _default_session_factory(progress: TextIO):
-    if sys.platform != "win32":
-        raise ValueError("Sound flash maintenance mode is only supported on Windows.")
-    _prepare_module_paths()
-    from tools import windows_devices, windows_scsi, windows_uboot, windows_usbip
-
-    loader_data = Path(windows_uboot.UBOOT_TOOL) / "data"
-    if not (loader_data / "usb-loaders.yaml").is_file() or not (loader_data / "chips.yaml").is_file():
-        raise RuntimeError(f"Bundled loader data is missing under {loader_data}")
-
-    existing_disks = windows_devices.find_uboot_paths()
-    normal_ports = find_speaker_ports()
-    if len(normal_ports) > 1 or (existing_disks and normal_ports):
-        raise RuntimeError("Multiple speaker interfaces were found; connect only the target speaker")
-    if not existing_disks:
-        progress.write(str(windows_usbip.request_uboot()) + "\n")
-        progress.flush()
-    path = windows_uboot.wait_for_uboot(windows_devices.find_uboot_paths, 8)
-    progress.write(str(path) + "\n")
-    progress.flush()
-    def find_same_disk():
-        paths = windows_devices.find_uboot_paths()
-        if paths and paths != [path]:
-            raise RuntimeError("The UBOOT disk changed; reconnect only the target speaker and start again")
-        return paths
-
-    find_same_disk()
-    with windows_uboot.open_uboot_loader(path, find_same_disk, windows_scsi.WindowsSCSI) as (loader, block_size):
-        yield _DefaultSession(loader, block_size)
-
-
 def run_sound_flash_session(
     job_dir: Path,
     job_id: str,
@@ -250,17 +180,18 @@ def run_sound_flash_session(
     session_factory: Callable[[TextIO], Any] | None = None,
     normal_mode_check: Callable[[], bool] | None = None,
     requested_tuning: dict[str, Any],
+    verify_images: Callable[[bytes, bytes], None] | None = None,
+    required_write_offsets: tuple[int, ...] | None = None,
 ) -> dict[str, Any]:
     """Build and verify a device tuning in one loader session."""
     started = time.time()
-    _prepare_module_paths()
-    from tools import windows_uboot
+    hardware.prepare_module_paths()
 
     job_dir = Path(job_dir)
     result_path = job_dir / "result.json"
     offsets_list = []
     target_sha256 = None
-    factory = session_factory or _default_session_factory
+    factory = session_factory or hardware.open_session
     tee_out = Tee(progress, sys.stdout)
     tee_err = Tee(progress, sys.stderr)
     old_out, old_err = sys.stdout, sys.stderr
@@ -275,30 +206,33 @@ def run_sound_flash_session(
                 block_size = session.block_size
                 progress.write("[status] Extracting current device firmware; erase has not started\n")
                 progress.flush()
-                device_image = windows_uboot.read_flash_image(loader, block_size)
+                device_image = core.read_flash_image(loader, block_size)
                 progress.write("[status] Both device reads match; detecting firmware layout\n")
                 from misp.firmware import build_device_sound_target
 
-                layout = detect_image_layout(device_image).layout
-                progress.write("[status] Building the complete tuning against the connected speaker\n")
-                progress.flush()
-                target_image, device_doc = build_device_sound_target(device_image, requested_tuning)
-                progress.write("[status] Target built and verified; saving job files\n")
-                baseline_sha = sha256_hex(device_image)
-                target_sha256 = sha256_hex(target_image)
-                (job_dir / "baseline.bin").write_bytes(device_image)
-                (job_dir / "target.bin").write_bytes(target_image)
-                _atomic_write_json(job_dir / "document.json", device_doc)
-                offsets_list = list(sectors_for_layout(layout))
-                progress.write(
-                    f"[job] sound_flash entry=[{layout.stream_entry_start:#x}, {layout.stream_entry_end:#x})\n"
-                )
-                progress.flush()
+                with hardware.build_keepalive(loader, block_size):
+                    layout = detect_image_layout(device_image).layout
+                    progress.write("[status] Building the complete tuning against the connected speaker\n")
+                    progress.flush()
+                    target_image, device_doc = build_device_sound_target(device_image, requested_tuning)
+                    progress.write("[status] Target built and verified; saving job files\n")
+                    if verify_images is not None:
+                        verify_images(device_image, target_image)
+                    baseline_sha = sha256_hex(device_image)
+                    target_sha256 = sha256_hex(target_image)
+                    (job_dir / "baseline.bin").write_bytes(device_image)
+                    (job_dir / "target.bin").write_bytes(target_image)
+                    _atomic_write_json(job_dir / "document.json", device_doc)
+                    read_offsets = list(sectors_for_layout(layout))
+                    progress.write(
+                        f"[job] sound_flash entry=[{layout.stream_entry_start:#x}, {layout.stream_entry_end:#x})\n"
+                    )
+                    progress.flush()
                 read_size = min(512, block_size)
                 before_sectors: dict[int, bytes] = {}
-                for offset in offsets_list:
+                for offset in read_offsets:
                     progress.write(f"[status] Pre-reading sector at {offset:#x}\n")
-                    data = b"".join(windows_uboot.read_flash(loader, offset, SECTOR_SIZE, read_size))
+                    data = b"".join(core.read_flash(loader, offset, SECTOR_SIZE, read_size))
                     if len(data) != SECTOR_SIZE:
                         raise RuntimeError(f"Short pre-read at sector {offset:#x}")
                     if data != device_image[offset:offset + SECTOR_SIZE]:
@@ -307,7 +241,10 @@ def run_sound_flash_session(
 
                 tuples = sector_write_tuples(before_sectors, target_image, layout)
                 tuples = [entry for entry in tuples if entry[1] != entry[2]]
-                offsets_list = [offset for offset, _, _ in tuples]
+                write_offsets = tuple(offset for offset, _, _ in tuples)
+                if required_write_offsets is not None and write_offsets != required_write_offsets:
+                    raise RuntimeError(f"Unexpected write offsets {write_offsets}; no erase started")
+                offsets_list = list(write_offsets)
                 progress.write(f"[status] Pre-read verified; {len(tuples)} sectors changed\n")
                 captures_dir = job_dir / "sound-captures"
                 _atomic_write_json(
@@ -325,7 +262,7 @@ def run_sound_flash_session(
                 # Unchanged verified writer: baseline check before first erase,
                 # then full 4 KiB erase/write/readback per sector and PASS line.
                 if tuples:
-                    windows_uboot.flash_sectors(loader, block_size, tuples, captures_dir)
+                    core.flash_sectors(loader, block_size, tuples, captures_dir)
                 else:
                     print(NO_CHANGES_MARKER, flush=True)
                 progress.write("[status] Requesting device reset\n")
@@ -357,7 +294,7 @@ def run_sound_flash_session(
     warnings: list[str] = []
     normal_restored: bool | None = None
     progress.write("[status] Waiting for normal USB mode\n")
-    check = normal_mode_check or wait_for_normal_mode
+    check = normal_mode_check or hardware.wait_for_normal_mode
     try:
         normal_restored = bool(check())
     except Exception:

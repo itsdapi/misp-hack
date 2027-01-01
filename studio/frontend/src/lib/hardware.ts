@@ -1,4 +1,5 @@
 import { formatList, t, type MessageKey } from "../i18n/index.ts"
+import type { StudioResponse } from "./types.ts"
 
 export type ConnectionPhase =
   | "idle"
@@ -32,12 +33,12 @@ export interface HardwareConnection {
 }
 
 export type UsbDeviceCheck =
-  | { state: "normal-shared"; busid?: string }
+  | { state: "normal-shared" | "normal"; busid?: string }
   | { state: "uboot" }
   | { state: "error"; error: string }
 
 export function usbDeviceCheckDetail(check: UsbDeviceCheck | null): string {
-  if (check?.state === "normal-shared") return t("hw.check.stateNormal", { busid: check.busid ?? "—" })
+  if (check?.state === "normal-shared" || check?.state === "normal") return t("hw.check.stateNormal", { busid: check.busid ?? "—" })
   if (check?.state === "uboot") return t("hw.check.stateUboot")
   if (check?.state === "error") return check.error
   return t("hw.check.hint")
@@ -176,4 +177,34 @@ export function routeProbeResult(data: unknown): HardwareConnection {
     return { phase: "ready", ports, info, error: null }
   }
   return { phase: data.state, ports, info: null, error }
+}
+
+export function classifyHardwareError(raw: string): string {
+  const text = raw.trim() || t("hw.error.generic")
+  const lower = text.toLowerCase()
+  if (lower.includes("access denied") || lower.includes("access is denied") || lower.includes("permission")) {
+    return t("hw.error.permission", { text })
+  }
+  if (lower.includes("device connection") || lower.includes("3654:4655")) {
+    return t("hw.error.deviceConnection", { text })
+  }
+  if (
+    lower.includes("differs") ||
+    lower.includes("mismatch") ||
+    lower.includes("pss") ||
+    lower.includes("does not match") ||
+    lower.includes("do not match") ||
+    lower.includes("changed")
+  ) {
+    return t("hw.error.verification", { text })
+  }
+  return text
+}
+
+export function hardwareJobRunError(
+  response: Pick<StudioResponse<unknown>, "ok" | "code" | "error">
+): string | null {
+  if (response.ok) return null
+  if (response.code === "elevation_cancelled") return t("hw.error.uacCancelled")
+  return response.error?.trim() || t("hw.error.launchElevated")
 }

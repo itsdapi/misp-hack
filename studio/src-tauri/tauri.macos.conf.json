@@ -1,0 +1,6 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "icon": ["icons/macos/legacy.png", "icons/macos/icon.icns"]
+  }
+}

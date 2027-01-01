@@ -226,7 +226,7 @@ python3 tools/build_sector_patch.py \
   --outdir builds/tuning/custom_tones_sectors \
   --name custom_tones
 
-python tools/windows_uboot.py flash --switch builds/tuning/custom_tones_sectors/custom_tones_flash_plan.json
+python tools/uboot.py flash --switch builds/tuning/custom_tones_sectors/custom_tones_flash_plan.json
 ```
 
 The flasher reads target sectors as baseline, writes only the changed 4 KiB

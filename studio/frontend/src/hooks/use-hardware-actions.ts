@@ -1,4 +1,4 @@
-import { enabledModules, projectModules } from "@/lib/module-access"
+import { projectModules } from "@/lib/module-access"
 import { useMemo } from "react"
 import { toast } from "sonner"
 
@@ -7,6 +7,7 @@ import { toastError } from "@/lib/toast-error"
 import { t } from "@/i18n"
 import { getBackend } from "@/lib/backend"
 import { releaseDeviceFlow, tryAcquireDeviceFlow } from "@/lib/device-guard"
+import { classifyHardwareError, hardwareJobRunError } from "@/lib/hardware"
 import {
   type ExtractFinishResponse,
   type HardwareJobDescriptor,
@@ -38,29 +39,6 @@ function refreshAndRecordHardwareSnapshot(snapshotId?: string | null) {
 
 function isRunning(task: HardwareTask | null) {
   return Boolean(task && ["preparing", "elevating", "running", "finishing"].includes(task.stage))
-}
-
-function classifyError(raw: string) {
-  const text = raw.trim() || t("hw.error.generic")
-  const lower = text.toLowerCase()
-  // Match backend error text.
-  if (lower.includes("access denied") || lower.includes("access is denied") || lower.includes("permission")) {
-    return t("hw.error.permission", { text })
-  }
-  if (lower.includes("not shared") || lower.includes("usbipd") || lower.includes("3654:4655")) {
-    return t("hw.error.deviceConnection", { text })
-  }
-  if (
-    lower.includes("differs") ||
-    lower.includes("mismatch") ||
-    lower.includes("pss") ||
-    lower.includes("does not match") ||
-    lower.includes("do not match") ||
-    lower.includes("changed")
-  ) {
-    return t("hw.error.verification", { text })
-  }
-  return text
 }
 
 function failTask(message: string, title = t("hw.error.generic")) {
@@ -96,12 +74,8 @@ async function finishProgress(jobPath: string, onLines: (lines: string[]) => voi
   await loop
   const final = await backend.readJobProgress(jobPath)
   if (final.ok && final.data) onLines(final.data.lines)
-  if (!run.ok) {
-    if (run.code === "elevation_cancelled") {
-      throw new Error(t("hw.error.uacCancelled"))
-    }
-    throw new Error(run.error ?? t("hw.error.launchElevated"))
-  }
+  const runError = hardwareJobRunError(run)
+  if (runError) throw new Error(runError)
 }
 
 async function runDeviceJob(kind: "extract" | "flash", jobPath: string) {
@@ -163,7 +137,7 @@ export function useHardwareActions() {
           outputDir: picked.path,
         })
         if (!prepared.ok || !prepared.data) {
-          failTask(classifyError(prepared.error ?? t("hw.error.prepareExtractUnavailable")))
+          failTask(classifyHardwareError(prepared.error ?? t("hw.error.prepareExtractUnavailable")))
           return
         }
         try {
@@ -218,7 +192,7 @@ export function useHardwareActions() {
               : t("hw.toast.extractedWithoutImportDesc", { path: data.baseline.path }),
           })
         } catch (error) {
-          failTask(classifyError(messageOf(error)), t("hw.error.extractFailed"))
+          failTask(classifyHardwareError(messageOf(error)), t("hw.error.extractFailed"))
         }
       } finally {
         releaseDeviceFlow("extract")
@@ -330,10 +304,10 @@ export function useHardwareActions() {
       })
       useStudioStore.getState().setTask({ key: "hw.task.preparingFlash" })
       const prepared = await backend.request<HardwareJobDescriptor>("sound_flash_prepare", {
-        document: enabledModules(projectModules(selection.document), store.unverifiedModules),
+        document: projectModules(selection.document),
       })
       if (!prepared.ok || !prepared.data) {
-        failTask(classifyError(prepared.error ?? t("hw.error.prepareFlash")), t("hw.error.cannotFlash"))
+        failTask(classifyHardwareError(prepared.error ?? t("hw.error.prepareFlash")), t("hw.error.cannotFlash"))
         return
       }
       try {
@@ -373,7 +347,7 @@ export function useHardwareActions() {
 
         if (data.snapshotSaved) refreshAndRecordHardwareSnapshot(data.snapshotId)
       } catch (error) {
-        failTask(classifyError(messageOf(error)), t("hw.error.flashFailed"))
+        failTask(classifyHardwareError(messageOf(error)), t("hw.error.flashFailed"))
       }
     }
 

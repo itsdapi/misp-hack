@@ -16,6 +16,8 @@ For backup and flashing, start with the [Windows hardware prerequisites](#window
 
 For MISP Studio desktop development with hot reload, run the [PowerShell quick start](studio/README.md#热更新开发模式).
 
+For Apple Silicon macOS development, packaging, installer verification and CI, see the [macOS Studio guide](docs/macos-studio.md) (Chinese).
+
 Licensed under the [MIT License](LICENSE). Third-party components keep their
 own licenses (`jl-uboot-tool/`, `jl-misctools/` are MIT by Andrey Grigoryev;
 vendored `crcmod` is MIT by Raymond L. Buvel and Craig McQueen). Vendor firmware dumps, extracted resources, and
@@ -116,7 +118,7 @@ Ignored working directories: `builds/`, `decoded_tones/`, `tests/`. Root files i
 Meet the [Windows hardware prerequisites](#windows-hardware-prerequisites), then use a new output directory:
 
 ```powershell
-python tools/windows_uboot.py dump --switch builds/my-speaker-backup.bin
+python tools/uboot.py dump --switch builds/my-speaker-backup.bin
 ```
 
 The command switches to UBOOT (`4c4a:3442`), checks the device identity through Windows SCSI and compares two full reads in memory. If they match, it saves one 2 MiB image and reports its SHA-256. Pass a new directory instead of a `.bin` path to have the tool name the image with a timestamp and ID. Continue once the speaker has returned to `3654:4655`. Keep the verified image for recovery. The images in `reference/dumps/` serve as references for offline work.
@@ -223,7 +225,7 @@ The build checks that the target image contains the exact patched `stream.bin`. 
 Keep the speaker in the [same USB-only starting state](#windows-hardware-prerequisites). Use a fresh build name for each write so its baseline and readback captures have a new directory. From administrator PowerShell, run:
 
 ```powershell
-python tools/windows_uboot.py flash --switch builds/tuning/eq77_low_cut_sectors/eq77_low_cut_flash_plan.json
+python tools/uboot.py flash --switch builds/tuning/eq77_low_cut_sectors/eq77_low_cut_flash_plan.json
 ```
 
 Before erasing anything, the command extracts the current device firmware with two matching 2 MiB reads and checks that it matches the firmware about to be flashed outside the tuning region. Any mismatch (for example a firmware built from a different regional backup) stops immediately with an error and no sector is erased; runtime VM / settings state is ignored. It then compares all target sectors with the baseline, erases, writes and immediately verifies each changed 4 KiB sector before continuing. The EQ77 example changed two sectors in the hardware test. A successful flash reports `PASS: baseline and readback verified for every planned sector.` Verify that the speaker returns to ordinary USB mode before using the serial port.
@@ -280,7 +282,9 @@ Get-FileHash builds/tuning/eq77_low_cut_stream.bin, builds/tuning/eq77_readback.
 | `tools/build_tone_patch.py` | Replace tone files inside the `tone_en` resource directory |
 | `tools/eq_playground.html` | Interactive Ableton EQ Eight–style tuning UI (EQ nodes) |
 | `tools/vbass_playground.html` | Interactive virtual bass generator tuning UI |
-| `tools/windows_uboot.py` | Native Windows UBOOT discovery, double-read backup verification, verified write and reset |
+| `tools/uboot.py` | Hardware CLI. Existing Windows scripts can still use `tools/windows_uboot.py`. |
+| `tools/hardware/macos/backup.command` | [macOS Terminal backup and validation](docs/flash-and-validation.md#experimental-macos-and-linux-cli) |
+| `tools/hardware/` | Shared loader, verification and USB transport selection |
 | `tools/cfg_tool_probe.py` | Discover the serial port, probe the running firmware, read configuration files and apply live EQ |
 
 ## Reference docs
@@ -293,6 +297,7 @@ Get-FileHash builds/tuning/eq77_low_cut_stream.bin, builds/tuning/eq77_readback.
 | `docs/live-tuning.md` | USB CDC live tuning protocol, merge updates, readback, audible checks |
 | `docs/topology-and-recovery.md` | Flash layout, recovery model, topology editability |
 | `docs/tooling-and-build.md` | Editor, offline build path, EQ playground, proof-of-concept artifacts |
+| `docs/macos-studio.md` | Apple Silicon Studio development, worker/app/DMG builds, checksum verification, CI and troubleshooting |
 | `docs/flash-and-validation.md` | Flash environment, hardware validation, verification status, safety notes |
 | `docs/media-nodes.md` | Machine-readable cheat sheet of every decoded parameter block |
 | `docs/media-adjustable-nodes.md` | Per-node parameter layouts and offline / live adjustment recipes |

@@ -84,10 +84,10 @@ def _stream_sectors(layout) -> tuple[int, ...]:
 
 def _read_sector(loader, offset: int, block_size: int) -> bytes:
     _prepare_paths()
-    from tools import windows_uboot
+    from tools.hardware import core
 
     return b"".join(
-        windows_uboot.read_flash(loader, offset, SECTOR_SIZE, min(512, block_size))
+        core.read_flash(loader, offset, SECTOR_SIZE, min(512, block_size))
     )
 
 
@@ -110,14 +110,23 @@ def _wait_normal_mode(seconds: float = 12.0) -> bool | None:
     return False
 
 
-def _find_uboot(switch: bool):
+def _restore_backend():
     _prepare_paths()
-    from tools import windows_devices, windows_usbip
+    from tools.hardware.backend import select_backend
 
-    paths = windows_devices.find_uboot_paths()
+    backend = select_backend()
+    if not backend.allow_flash:
+        raise RuntimeError("Sector restore is disabled on this backend.")
+    return backend
+
+
+def _find_uboot(switch: bool):
+    backend = _restore_backend()
+
+    paths = backend.find_paths()
     if not paths and switch:
-        print(windows_usbip.request_uboot(), flush=True)
-        paths = windows_devices.find_uboot_paths()
+        print(backend.request_uboot(), flush=True)
+        paths = backend.find_paths()
     if len(paths) > 1:
         raise RuntimeError("Multiple UBOOT interfaces found; connect only the target speaker.")
     return paths[0] if paths else None
@@ -125,10 +134,11 @@ def _find_uboot(switch: bool):
 
 def _open_loader(path: str):
     _prepare_paths()
-    from tools import windows_devices, windows_scsi, windows_uboot
+    from tools.hardware import core
+    backend = _restore_backend()
 
-    return windows_uboot.open_uboot_loader(
-        path, windows_devices.find_uboot_paths, windows_scsi.WindowsSCSI
+    return core.open_uboot_loader(
+        path, backend.find_paths, backend.open_device
     )
 
 
@@ -215,10 +225,10 @@ def command_restore(args) -> int:
 
         if tuples:
             _prepare_paths()
-            from tools import windows_uboot
+            from tools.hardware import core
 
             captures = work_dir / "uboot-captures"
-            windows_uboot.flash_sectors(loader, block_size, tuples, captures)
+            core.flash_sectors(loader, block_size, tuples, captures)
             report["wrote"] = True
 
             for offset in offsets:

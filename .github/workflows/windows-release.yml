@@ -1,6 +1,8 @@
-name: Windows release
+name: Desktop CI and release
 
 on:
+  pull_request:
+  workflow_dispatch:
   push:
     tags:
       - '**'
@@ -8,12 +10,13 @@ on:
 permissions: {}
 
 concurrency:
-  group: windows-release-${{ github.ref }}
+  group: desktop-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build:
-    if: github.event.created && !github.event.deleted
+  windows:
+    name: Windows x64
+    if: github.event_name != 'push' || (github.event.created && !github.event.deleted)
     runs-on: windows-2022
     timeout-minutes: 45
     permissions:
@@ -73,8 +76,99 @@ jobs:
           path: release-files/
           if-no-files-found: error
 
+  macos:
+    name: macOS arm64
+    if: github.event_name != 'push' || (github.event.created && !github.event.deleted)
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Verify native Apple Silicon runner
+        run: test "$(uname -s)-$(uname -m)" = "Darwin-arm64"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: studio/frontend/package-lock.json
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install libusb
+        run: brew install libusb
+
+      - name: Install Python dependencies
+        run: python -m pip install -r studio/packaging/requirements-macos.txt
+
+      - name: Install frontend dependencies
+        working-directory: studio/frontend
+        run: npm ci
+
+      - name: Run hardware-free offline tests
+        run: |
+          mkdir -p tests
+          cp reference/unpacked/files/stream.bin tests/eq_playground_stock_copy.bin
+          python -m unittest discover -s misp
+          python -m unittest discover -s tools -p test_usb_uboot.py
+          node studio/frontend/scripts/run-tests.mjs
+
+      - name: Build macOS arm64 DMG
+        run: PYTHON=python3 bash studio/packaging/build-desktop.sh -Mode release
+
+      - name: Test the desktop shell and authorization adapter
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/builds/tauri-target
+        run: cargo test --locked --release --target aarch64-apple-darwin --manifest-path studio/src-tauri/Cargo.toml
+
+      - name: Verify DMG and SHA-256 checksum
+        run: |
+          set -euo pipefail
+          dmg="builds/release/MISP-Studio-macOS-arm64.dmg"
+          checksum="$dmg.sha256"
+          test -s "$dmg"
+          test -s "$checksum"
+          test "$(wc -l < "$checksum" | tr -d '[:space:]')" -eq 1
+          read -r expected recorded < "$checksum"
+          test "${#expected}" -eq 64
+          test "$expected" = "$(shasum -a 256 "$dmg" | awk '{ print $1 }')"
+          case "${recorded#\*}" in
+            MISP-Studio-macOS-arm64.dmg|./builds/release/MISP-Studio-macOS-arm64.dmg|builds/release/MISP-Studio-macOS-arm64.dmg|"$PWD/$dmg") ;;
+            *) echo "Unexpected checksum target: $recorded" >&2; exit 1 ;;
+          esac
+          hdiutil verify "$dmg"
+          mount_dir="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          app="$mount_dir/MISP Studio.app"
+          test "$(readlink "$mount_dir/Applications")" = /Applications
+          codesign --verify --deep --strict "$app"
+          python studio/packaging/mac_packaging.py smoke \
+            --worker "$app/Contents/MacOS/misp-worker" \
+            --helper "$app/Contents/MacOS/misp-hardware-helper" \
+            --work "$RUNNER_TEMP/misp-mounted-smoke"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64-release
+          path: |
+            builds/release/MISP-Studio-macOS-arm64.dmg
+            builds/release/MISP-Studio-macOS-arm64.dmg.sha256
+          if-no-files-found: error
+
   publish:
-    needs: build
+    name: Publish release
+    needs: [windows, macos]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -85,11 +179,52 @@ jobs:
           name: windows-x64-release
           path: release-files
 
-      - name: Publish GitHub Release
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-arm64-release
+          path: release-files
+
+      - name: Publish both desktop builds to one release
+        working-directory: release-files
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: >-
-          gh release create --verify-tag --generate-notes --title "$GITHUB_REF_NAME" -- "$GITHUB_REF_NAME"
-          release-files/MISP-Studio-Windows-x64-setup.exe
-          release-files/MISP-Studio-Windows-x64-portable.zip
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          dmg=MISP-Studio-macOS-arm64.dmg
+          assets=(
+            MISP-Studio-Windows-x64-setup.exe
+            MISP-Studio-Windows-x64-portable.zip
+            "$dmg"
+            "$dmg.sha256"
+          )
+          for asset in "${assets[@]}"; do
+            test -s "$asset" || { echo "Missing asset: $asset" >&2; exit 1; }
+          done
+          sha256sum "$dmg" | cmp - "$dmg.sha256"
+
+          if ! existing=$(gh release view --repo "$GH_REPO" --json assets --jq '.assets[].name' -- "$TAG_NAME"); then
+            gh release create --repo "$GH_REPO" --verify-tag --generate-notes \
+              --title "$TAG_NAME" -- "$TAG_NAME" "${assets[@]}"
+            exit 0
+          fi
+
+          # A retry may encounter a release with only the Windows assets.
+          missing=()
+          for asset in "${assets[@]}"; do
+            if ! grep -Fxq -- "$asset" <<< "$existing"; then
+              missing+=("$asset")
+            fi
+          done
+          # Never pair a previous DMG with a checksum from a different build.
+          if grep -Fxq "$dmg" <<< "$existing" && ! grep -Fxq "$dmg.sha256" <<< "$existing"; then
+            gh release download --repo "$GH_REPO" --pattern "$dmg" --output - -- "$TAG_NAME" \
+              | sha256sum | sed "s/  -$/  $dmg/" > "$dmg.sha256"
+          elif grep -Fxq "$dmg.sha256" <<< "$existing" && ! grep -Fxq "$dmg" <<< "$existing"; then
+            gh release download --repo "$GH_REPO" --pattern "$dmg.sha256" --output - -- "$TAG_NAME" \
+              | cmp - "$dmg.sha256"
+          fi
+          if (( ${#missing[@]} )); then
+            gh release upload --repo "$GH_REPO" -- "$TAG_NAME" "${missing[@]}"
+          fi

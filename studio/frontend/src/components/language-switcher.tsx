@@ -36,6 +36,33 @@ export function SettingsMenu({ labelText }: { labelText: string }) {
   const setShowEqBandLabel = useStudioStore((state) => state.setShowEqBandLabel)
   const openUserGuide = useStudioStore((state) => state.openUserGuide)
 
+  const showHardwareResult = async () => {
+    const result = await getBackend().request<{
+      available: boolean
+      title: string
+      detail: string
+      path: string
+      exitCode: number
+    }>("latest_hardware_result", {})
+    if (!result.ok || !result.data) {
+      toastError(t("settings.hardwareResult"), { description: result.error ?? t("project.error.unknownCore") })
+      return
+    }
+    const task = result.data
+    if (!task.available) {
+      toast.info(t("settings.noHardwareResult"))
+      return
+    }
+    if (task.exitCode === 0) {
+      toast.success(t("settings.hardwareSuccess"), { description: task.title })
+    } else {
+      toastError(t("settings.hardwareFailure"), {
+        description: [task.title, task.detail, task.path].join("\n"),
+        duration: Infinity,
+      })
+    }
+  }
+
   const exportLogs = async () => {
     const backend = getBackend()
     if (backend.runtime !== "tauri") {
@@ -97,9 +124,17 @@ export function SettingsMenu({ labelText }: { labelText: string }) {
           {t("settings.eqBandLabel")}
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem checked={unverifiedModules} onCheckedChange={setUnverifiedModules}>
-          {t("settings.unverifiedModules")}
+          <span className="flex max-w-56 flex-col gap-1 whitespace-normal">
+            <span>{t("settings.unverifiedModules")}</span>
+            <span className="text-xs text-muted-foreground">{t("settings.unverifiedScope")}</span>
+          </span>
         </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
+        {getBackend().runtime === "tauri" && (
+          <DropdownMenuItem onSelect={() => void showHardwareResult()}>
+            {t("settings.hardwareResult")}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => void exportLogs()}>
           <DownloadIcon />
           {t("settings.exportLogs")}

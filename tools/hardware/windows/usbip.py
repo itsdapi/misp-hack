@@ -4,9 +4,8 @@ from __future__ import annotations
 import socket
 import struct
 
-VENDOR_ID = 0x3654
-PRODUCT_ID = 0x4655
-UBOOT_CONTROL_REQUEST = (0x83, 0x00, 0xFC, 0xFE, 0)
+from ..identity import VENDOR_ID, PRODUCT_ID, UBOOT_CONTROL_REQUEST
+
 SERVER = ("127.0.0.1", 3240)
 VERSION = 0x0111
 OP_DEVLIST = 5

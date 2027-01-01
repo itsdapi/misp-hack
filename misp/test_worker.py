@@ -380,7 +380,7 @@ class WorkerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "project.json"
             result = write_project(str(path), document)
-            self.assertEqual(result["path"], str(path.resolve()))
+            self.assertEqual(Path(result["path"]).resolve(), path.resolve())
             loaded = read_project(str(path))
             self.assertEqual(loaded, document)
             self.assertTrue(path.read_text("utf-8").endswith("\n"))

@@ -7,6 +7,8 @@
 //! `{ "ok": true, "data": ... }` or `{ "ok": false, "error": "..." }`.
 //! No HTTP/WebSocket listener is created by this shell or the worker.
 mod diagnostics;
+#[cfg(target_os = "macos")]
+mod macos_helper;
 
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -242,6 +244,7 @@ fn validate_job_file(job_path: &str) -> Result<PathBuf, String> {
 }
 
 /// Resolve the elevated helper program and its arguments for a job path.
+#[cfg(windows)]
 fn hardware_helper_program(job: &Path) -> Result<(PathBuf, String, PathBuf), String> {
     let job_arg = quote_windows_arg(&job.to_string_lossy());
     if cfg!(debug_assertions) {
@@ -276,6 +279,7 @@ fn hardware_helper_program(job: &Path) -> Result<(PathBuf, String, PathBuf), Str
     ))
 }
 
+#[cfg(windows)]
 fn quote_windows_arg(arg: &str) -> String {
     if !arg.is_empty() && !arg.chars().any(|ch| ch.is_whitespace() || ch == '"') {
         return arg.to_string();
@@ -372,9 +376,14 @@ fn launch_elevated_job(job: &Path) -> Result<i32, (String, &'static str)> {
     Ok(exit_code as i32)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+fn launch_elevated_job(job: &Path) -> Result<i32, (String, &'static str)> {
+    macos_helper::launch_elevated_job(job)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn launch_elevated_job(_job: &Path) -> Result<i32, (String, &'static str)> {
-    Err(("Hardware extraction and flashing are only supported on Windows.".into(), "unsupported_platform"))
+    Err(("Hardware extraction and flashing are unavailable on this platform.".into(), "unsupported_platform"))
 }
 
 #[tauri::command]

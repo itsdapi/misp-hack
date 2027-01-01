@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, TextIO
 
 from misp.hardware_log import ProgressLog, Tee, message_text
-from tools.cfg_tool_probe import wait_for_normal_mode
+from tools.hardware import session as hardware
 
 JOB_VERSION = 1
 MAX_JOB_BYTES = 256 * 1024
@@ -60,43 +60,20 @@ def _resource_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def _prepare_import_paths() -> None:
-    root = _resource_root()
-    extras = [root / "tools", root / "jl-uboot-tool", root / "tools" / "_vendored"]
-    if not getattr(sys, "frozen", False):
-        extras.append(root / "builds" / "overnight" / "pylib")
-    for extra in extras:
-        if extra.is_dir() and str(extra) not in sys.path:
-            sys.path.insert(0, str(extra))
-    # windows_uboot imports these by bare module name after adding its own
-    # paths. Preload them as top-level modules for frozen builds as well.
-    aliases = {}
-    for name in ("windows_devices", "windows_scsi", "windows_usbip"):
-        try:
-            module = __import__(f"tools.{name}", fromlist=[name])
-            aliases[name] = module
-        except Exception:
-            continue
-    for name, module in aliases.items():
-        sys.modules.setdefault(name, module)
-
-
-def run_windows_uboot(args: list[str], progress: TextIO) -> int:
+def run_uboot(args: list[str], progress: TextIO) -> int:
     """Invoke the existing verified CLI in-process and tee its output."""
-    _prepare_import_paths()
-    from tools import windows_uboot
+    hardware.prepare_module_paths()
+    from tools import uboot
 
-    old_argv = sys.argv
     old_stdout = sys.stdout
     old_stderr = sys.stderr
     tee_out = Tee(progress, old_stdout)
     tee_err = Tee(progress, old_stderr)
-    sys.argv = ["windows_uboot.py", *args]
     sys.stdout = tee_out
     sys.stderr = tee_err
     try:
         try:
-            result = windows_uboot.main()
+            result = uboot.main(hardware.extraction_args(args))
             code = 0 if result is None else int(result)
         except SystemExit as exit_error:
             value = exit_error.code
@@ -115,7 +92,6 @@ def run_windows_uboot(args: list[str], progress: TextIO) -> int:
             tee_out.flush()
             tee_err.flush()
         finally:
-            sys.argv = old_argv
             sys.stdout = old_stdout
             sys.stderr = old_stderr
     return code
@@ -179,7 +155,7 @@ def run_job(
         progress.write(f"[job] {op}\n")
         progress.flush()
 
-        run = runner or run_windows_uboot
+        run = runner or run_uboot
         firmware_sha = None
         try:
             if "firmwarePath" not in job:
@@ -196,7 +172,7 @@ def run_job(
         normal_restored: bool | None = None
         if exit_code == 0:
             progress.write("[status] Waiting for normal USB mode\n")
-            check = normal_mode_check or wait_for_normal_mode
+            check = normal_mode_check or hardware.wait_for_normal_mode
             try:
                 normal_restored = bool(check())
             except Exception:
@@ -303,10 +279,10 @@ def run_sound_flash_job(
 
 def self_check() -> dict[str, Any]:
     """Verify bundled imports and loader data without opening any device."""
-    _prepare_import_paths()
+    hardware.prepare_module_paths()
     from misp import sound_flash  # noqa: F401
     from misp.firmware import build_device_sound_target  # noqa: F401
-    from tools import windows_uboot
+    from tools import uboot
 
     import serial  # noqa: F401
     import yaml
@@ -323,7 +299,7 @@ def self_check() -> dict[str, Any]:
         raise RuntimeError("BR28 chip data missing")
     return {
         "ok": True,
-        "windowsUboot": Path(windows_uboot.__file__).name,
+        "windowsUboot": Path(uboot.__file__).name,
         "loader": str(loader),
         "loaderSize": loader.stat().st_size,
     }

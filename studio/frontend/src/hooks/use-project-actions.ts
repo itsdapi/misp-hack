@@ -1,4 +1,4 @@
-import { enabledModules, projectModules } from "@/lib/module-access"
+import { projectModules } from "@/lib/module-access"
 import { useMemo } from "react"
 import { toast } from "sonner"
 
@@ -407,7 +407,7 @@ export function useProjectActions() {
         const response = await getBackend().request<unknown>("save_stream", {
           path: state.sourcePath,
           output: picked.path,
-          document: enabledModules(projectModules(check.document), state.unverifiedModules),
+          document: projectModules(check.document),
         })
         if (!response.ok) {
           reportError(t("project.error.buildCopy"), response.error ?? t("project.error.unknownCore"))
@@ -467,11 +467,8 @@ export function useProjectActions() {
           finishFailed(t("project.error.previewValidation", { error: validation.error }))
           return
         }
-        const project = projectModules(validation.document)
-        const document = enabledModules(project, state.unverifiedModules)
         const response = await getBackend().request<PreviewResponse>("preview", {
-          document,
-          project: project === document ? undefined : project,
+          document: projectModules(validation.document),
           side,
           source: state.viewingSnapshot ? "snapshot" : side === "A" && state.baseline ? "baseline" : "editor",
           mode,

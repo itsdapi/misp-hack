@@ -412,11 +412,12 @@ test("viewing a snapshot is read-only and does not touch workspace, then replace
   assert.equal(useStudioStore.getState().document, workspaceBeforeView, "Ctrl+Z recovers previous workspace")
 })
 
-test("unverified modules are opt-in and disabling preserves project values", () => {
+test("hiding unverified controls preserves the full project, shared references and preview status", () => {
   const { baseline } = createDemoProject()
   loadFirmwareDoc(baseline)
   const state = useStudioStore.getState
   assert.equal(state().unverifiedModules, false)
+  assert.deepEqual(projectModules(state().document!).configs, baseline.configs)
   const restricted = selectDisplayedDocument(state())!
   assert.equal(validateDocument(restricted).ok, true)
   for (const [id, entry] of Object.entries(baseline.configs)) {
@@ -435,8 +436,19 @@ test("unverified modules are opt-in and disabling preserves project values", () 
   change()
   const edited = state().document!
   assert.equal(selectIsDirty(state()), true)
+  state().finishPreview({
+    mode: state().ui.mode, side: "B", at: Date.now(), stale: false, status: "applied",
+    recordCount: 1, nodes: [], skipped: [], readonlyNodeCount: 0,
+    batches: { total: 1, attempted: 1, applied: 1 }, error: null, warnings: [],
+  })
+  const submitted = projectModules(edited)
   state().setUnverifiedModules(false)
+  assert.equal(state().lastPreview?.stale, false)
   assert.equal(selectDisplayedDocument(state())!.configs[id], undefined)
+  const hidden = projectModules(state().document!)
+  assert.deepEqual(hidden, submitted)
+  assert.deepEqual(hidden.configs[id], edited.configs[id])
+  assert.deepEqual(hidden.topology.nodes.find(n => n.id === vb.id)?.config, vb.config)
   assert.equal(state().document, edited)
   state().setUnverifiedModules(true)
   assert.equal(selectDisplayedDocument(state()), edited)

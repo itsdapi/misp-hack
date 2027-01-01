@@ -3,7 +3,7 @@ import stock from "./demo-stock.json"
 
 const profile = stock as unknown as StudioDocument
 const catalog = new Map(profile.topology.nodes.map(node => [node.id, node]))
-const verifiedViews = new WeakMap<StudioDocument, StudioDocument>()
+const visibleViews = new WeakMap<StudioDocument, StudioDocument>()
 // Session-only metadata survives Immer edits but cannot be supplied by JSON.
 const inherited = Symbol("inheritedConfigIds")
 type Workspace = StudioDocument & { [inherited]?: Set<string> }
@@ -63,12 +63,13 @@ export function isUnverifiedKind(kind: string | undefined) {
   return kind === "vbass"
 }
 
-export function enabledModules(doc: StudioDocument, unverified: boolean): StudioDocument {
+// Editor view only. Use projectModules for persistence and device operations.
+export function visibleModules(doc: StudioDocument, unverified: boolean): StudioDocument {
   if (unverified) return doc
-  const cached = verifiedViews.get(doc)
+  const cached = visibleViews.get(doc)
   if (cached) return cached
   const excluded = new Set(Object.keys(doc.configs).filter(id => isUnverifiedKind(doc.configs[id].kind)))
   const view = excluding(doc, excluded)
-  verifiedViews.set(doc, view)
+  visibleViews.set(doc, view)
   return view
 }

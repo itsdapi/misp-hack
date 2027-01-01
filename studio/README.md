@@ -4,13 +4,13 @@
 
 ## 旧工程与新增模块
 
-同一机型配置下，Studio 会按节点 ID、UUID、子编号和协议名匹配当前版本的模块目录。历史快照保持只读，选择「覆盖当前工作区」后可以编辑。目前仅 VBass 归入未验证模块，默认关闭。在设置中开启「启动未验证模块」后可编辑 VBass。
+同一机型配置下，Studio 会按节点 ID、UUID、子编号和协议名匹配当前版本的模块目录。历史快照保持只读，选择「覆盖当前工作区」后可以编辑。目前仅 VBass 归入未验证模块，默认隐藏。在设置中勾选「显示未验证模块」后可以查看和编辑。隐藏仅影响界面，已有参数（包括导入的参数）仍参与工程保存、快照、试听和刷入。
 
 旧工程没有记录的模块显示「参考初值 · 修改后写入」。这些值取自机型参考配置，只有修改过的配置才参与 JSON 保存、试听和固件写入。标准和 BASS 模式共用同一个配置时，修改会同时影响两个模式。取消改动后，原来缺少的配置会再次省略。刷写时后台直接保留目标设备中未指定的参数。
 
 新增模块时，用当前解析器读取 `tests/eq_playground_stock_copy.bin`，同步 `frontend/src/lib/demo-stock.json` 的模式、拓扑及配置。运行 `python -m unittest misp.test_worker` 可检查目录与解析器的一致性。新增类型沿用按需保存机制，原有 EQ 和 VBass 仍要求完整的模式映射。
 
-## 热更新开发模式
+## Windows 热更新开发模式
 
 首次使用先安装构建工具和前端依赖（需要 Node.js/npm、Python 3；若 `python` 不在 PATH 中，将 `MISP_PYTHON` 设为 `python.exe` 的完整路径）：
 
@@ -31,7 +31,7 @@ powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mod
 - 修改 `studio/src-tauri/`：Tauri 重新编译 Rust 并重启 EXE。
 - 修改 `misp/`：Worker 每次请求启动新进程，重新触发操作后生效。
 
-`studio/tauri.ps1 dev` 与上面的命令等价。若 5173 端口已占用，释放端口后重试。
+若 5173 端口已占用，释放端口后重试。
 
 ## 构建桌面版
 
@@ -57,11 +57,32 @@ powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mod
 powershell -ExecutionPolicy Bypass -File studio/packaging/build-desktop.ps1 -Mode debug
 ```
 
-本地构建只生成安装包；便携 ZIP 由 GitHub Actions 发布工作流生成，见「发布 Windows 版」。
+本地构建只生成安装包；便携 ZIP 由 GitHub Actions 发布工作流生成，见「发布 Windows 和 macOS 版」。
+
+## macOS（Apple Silicon）
+
+安装依赖后，在仓库根目录按需执行以下命令。
+
+```sh
+# 热更新开发
+bash studio/packaging/build-desktop.sh -Mode dev
+# 编译调试程序
+bash studio/packaging/build-desktop.sh -Mode debug
+# 单独打包 Python worker 和硬件助手
+bash studio/packaging/build-desktop.sh -Mode worker
+# 完整构建并生成 DMG
+bash studio/packaging/build-desktop.sh -Mode release
+```
+
+仅预览网页时，在 `-Mode dev` 后加 `--web`。
+
+从干净 checkout 启动 Vite 前端、Tauri dev，构建 worker 与 app/DMG，校验安装包以及 macOS CI 发布约定，统一见 [macOS Studio 开发与打包指南](../docs/macos-studio.md)。`studio/frontend` 与 `studio/src-tauri` 是兄弟目录；直接调用 Tauri CLI 时，`TAURI_APP_PATH`、`TAURI_FRONTEND_PATH`、`MISP_ROOT` 和 `MISP_PYTHON` 都必须使用绝对路径。
+
+终端 `sudo` 仅用于需要接管 USB 的硬件操作，不用于 npm、Python、构建、校验或 CI。只读备份、权限边界、日志位置与故障排查见上述指南；现有真机记录的范围以 [Apple Silicon 测试记录](../docs/flash-and-validation.md#apple-silicon-test-results) 为准，不能据此认为桌面 GUI 已完成真机验收。
 
 ## 实现说明
 
-- 固件提取与刷入：主程序保持普通权限，执行硬件操作时通过 UAC 启动独立的 helper。调试版运行 `MISP_PYTHON -m misp.hardware_helper`，发行版运行 `misp-hardware-helper.exe`。提取在内存中比较两次 2 MiB 读取，在所选目录保存一份 `misp-firmware-YYYYMMDD-HHMMSS-ID.bin`，任务日志保存在 `.misp-jobs`。用户确认调音后，helper 现场读取音箱固件，再构建并验证调音目标。未做真机验证前不要连接真实设备执行。
+- 固件提取与刷入：主程序保持普通权限，执行硬件操作时通过系统授权启动独立的 helper（Windows 使用 UAC，Mac 使用 Terminal）。调试版运行 `MISP_PYTHON -m misp.hardware_helper`，发行版运行 `misp-hardware-helper.exe`。提取在内存中比较两次 2 MiB 读取，在所选目录保存一份 `misp-firmware-YYYYMMDD-HHMMSS-ID.bin`，任务日志保存在 `.misp-jobs`。用户确认调音后，helper 现场读取音箱固件，再构建并验证调音目标。未做真机验证前不要连接真实设备执行。
 - 模型与分层（单一 Document schema，`version: 2`）：配置统一放在 `configs: { id: { kind, value } }`，节点通过 `node.config`（模式 → configId）引用配置；节点稳定实例 `id` 与线上协议名 `protocolName` 分离；完整保留 pipeline、端口、link 顺序以及没有参数块的图节点（如 `SoundSplitter`），物理偏移只存在后端 `SourceMap` 内存映射中。
 - 当前编辑范围与持久化：由 `misp/profile.py` 的型号/策略表（`ENABLED_EDIT_KINDS = ("eq", "vbass")`）和 `misp/codecs.py` 的物理块 codec 决定，当前开放 **Media pipeline 全部 EQ（Eq0、EQ74、EQ75、EQ76、EQ80、EQ77）+ VBassMedia**，共 7 个节点、10 份配置；共享关系完全按固件物理块地址推导（EQ74/EQ77/VBass 等跨模式共用同一块会自动合并为共享配置），不按节点名特判。其余节点类型和 Media 之外的 EQ 暂时保持只读。保存走最小字段 patch（未改块原字节不动、保留 reserved/未知字节和显式 `q=0`）+ 写入范围白名单 + 重载语义校验；拓扑在 schema 中完整表达但当前构建器拒绝拓扑/引用变更，留待后续版本。
 - 实时试听通过普通模式串口写 RAM。当前 6 个 Media EQ 各发送全局增益、段数 10 和前 10 段。第 11、12 段仍可保存和刷入。其他节点的发送范围见 `misp/config_capabilities.py`。
@@ -84,7 +105,7 @@ Get-Content "$env:LOCALAPPDATA\local.misp.studio\desktop.log" -Tail 30 -Wait
 
 当前日志达到约 2 MiB 时会轮换，并保留上一份 `desktop.previous.log`。日志留在本机，记录中不包含请求载荷或成功响应正文。分享前请检查错误详情中是否包含本机路径等信息。
 
-## 发布 Windows 版
+## 发布 Windows 和 macOS 版
 
 在包含 [发布工作流](../.github/workflows/windows-release.yml) 和 Studio 源码的提交上创建新 tag，再推送到 GitHub。安装包的版本读取 `src-tauri/tauri.conf.json` 中的 `version`，请在打 tag 前更新该值。
 
@@ -93,4 +114,13 @@ git tag v0.1.0
 git push origin refs/tags/v0.1.0
 ```
 
-GitHub Actions 会构建 Windows x64 安装包和便携 ZIP，成功后自动发布同名 GitHub Release。两种下载均包含 worker 与按需提权的硬件 helper，目标机器无需安装 Python。使用便携版时，解压后从同一目录启动 `misp-studio.exe`。
+GitHub Actions 并行构建 Windows x64 和 macOS Apple Silicon 版本。两个平台都通过验证后，工作流将以下文件一起发布到该 tag 对应的 GitHub Release。
+
+| 文件 | 用途 |
+| --- | --- |
+| `MISP-Studio-Windows-x64-setup.exe` | Windows 安装包 |
+| `MISP-Studio-Windows-x64-portable.zip` | Windows 便携包，完整解压后运行 `misp-studio.exe` |
+| `MISP-Studio-macOS-arm64.dmg` | Apple Silicon 安装包，使用临时签名，未经 Apple 公证 |
+| `MISP-Studio-macOS-arm64.dmg.sha256` | DMG 的 SHA-256 校验文件 |
+
+两个平台的应用都包含 Python worker 和硬件助手。PR 和手动运行只上传 Actions 构建产物。重新运行新 tag 对应的发布任务时，工作流只补充缺失附件，保留已有文件。

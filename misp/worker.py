@@ -414,6 +414,10 @@ def dispatch(request: dict[str, Any]) -> Any:
         return snapshots.clear_snapshots(
             root_dir=payload.get("rootDir"),
         )
+    if operation == "latest_hardware_result":
+        from misp.log_export import latest_hardware_result
+
+        return latest_hardware_result()
     if operation == "export_logs":
         from misp.log_export import export_logs
 

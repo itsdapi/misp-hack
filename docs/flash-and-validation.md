@@ -1,6 +1,6 @@
 # Hardware backup and flash validation
 
-The supported workflow uses Windows. See the [README for connection, input and command requirements](../README.md#windows-hardware-prerequisites).
+Desktop hardware operations are supported on Windows. For the macOS Terminal workflow, see [macOS and Linux](#experimental-macos-and-linux-cli). See the [README for connection, input and command requirements](../README.md#windows-hardware-prerequisites).
 
 ## Native Windows hardware results
 
@@ -30,3 +30,90 @@ A separate earlier high-cut hardware test verified sectors 281, 283 and 284 and 
 ## Recovery limits
 
 The tested write scope is changed resource sectors. The boot area, application bytes and VM/settings data are outside that scope. Keep the verified original 2 MiB backup. A reverse plan can restore verified resources while the device still enters maintenance mode. Whole-chip erase and the hardware USB_KEY recovery path remain unverified. See [flash layout and recovery](topology-and-recovery.md).
+
+## Experimental macOS and Linux CLI
+
+The desktop flashing workflow is validated on Windows. The experimental CLI
+uses PyUSB and libusb 1.0. On macOS install libusb with Homebrew. On Linux
+install the distribution's libusb 1.0 runtime. From the repository root run
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install pyusb PyYAML pyserial
+.venv/bin/python -m unittest discover -s tools -p test_usb_uboot.py
+.venv/bin/python tools/uboot.py devices
+.venv/bin/python tools/uboot.py ready
+```
+
+Connect one powered-off speaker directly with a data cable. Leave its power
+button untouched. An empty device list means libusb found neither expected
+USB ID. On macOS compare with `ioreg -p IOUSB -w0`. The `ready` command
+checks for eight FF bytes from the normal-mode device without rebooting it.
+
+On Linux the following stages need hardware validation. On macOS use the Terminal launcher below for backup. Run them individually and
+stop on errors. `enter` changes USB mode. Dismiss disk initialization prompts.
+`probe` checks the BR28 identity. `dump` uploads a temporary loader to RAM,
+reads 2 MiB twice, saves matching reads to a new file and requests reset.
+The OS may already own the mass-storage interface. Driver detachment requires an explicit macOS backup option. The generic CLI flash command remains disabled on both platforms.
+
+```sh
+.venv/bin/python tools/uboot.py enter
+.venv/bin/python tools/uboot.py probe
+.venv/bin/python tools/uboot.py dump speaker-backup.bin
+```
+
+The [hardware package](../tools/hardware/) is shared by the CLI and Studio.
+`backend.py` selects the host implementation. Each of `windows/`, `macos/`
+and `linux/` defines its own capabilities and driver handling in `backend.py`.
+macOS and Linux share the USB protocol in `transports/libusb.py`.
+Windows uses its own SCSI and USB/IP modules.
+`session.py` handles discovery, loader lifetime, keepalive and reset.
+`core.py` verifies device identity, backups and sector writes.
+Studio decides which tuning changes to apply in `misp/sound_flash.py`.
+The Windows CLI name remains available for existing scripts.
+
+### Apple Silicon test results
+
+On macOS 27.2.1, a USB hub exposed the normal serial interface. The readiness
+check passed and the mode switch produced BR28UBOOT1.00 (4c4a:3442).
+The switch can return a USB pipe error during disconnect. Only subsequent
+UBOOT discovery confirms success.
+
+**Verified backup path:** From Apple Terminal run `./tools/hardware/macos/backup.command`
+with the virtual environment above. The launcher uses sudo and libusb
+(`dump --switch --detach`). On this Mac it verified BR28 UBOOT1.00, uploaded
+the loader to RAM, identified flash 0x856015 and saved two matching 2 MiB
+reads as one image. The reset produced a pipe error followed by successful
+normal-mode readiness. The saved file hash matched the in-memory hash.
+See the similar
+[Terminal vs GUI report](https://github.com/ArcaneLantern/fx30-open-gate-test/issues/22).
+
+When launched via an AppleScript administrator dialog the libusb interface claim failed. A separate native IOUSBHost test used
+device capture and configuration, but opening IOUSBHostInterface returned
+0xe00002c9 at 0.1, 0.5 and 1.5 second discovery delays, even with administrator
+privileges. No INQUIRY, loader upload or flash read succeeded in this test.
+The speaker returned to normal mode automatically.
+
+For development, build the optional native pipe adapter from the repo root
+with the macOS SDK. The experimental macOS dump option `--capture` uses this
+library and temporarily takes exclusive control of the matching USB device.
+
+```sh
+clang -fobjc-arc -dynamiclib -framework Foundation -framework IOKit -framework IOUSBHost tools/hardware/macos/experimental/usb.m -o tools/hardware/macos/experimental/usb.dylib
+```
+
+### Studio backend verification on macOS
+
+On the same Apple Silicon Mac, standard-mode RAM preview of the EQ75 high
+cut and restoration each received 14/14 batch acknowledgements. The listener
+confirmed an audible change. The live encoder skipped band indices 10 and 11.
+The edited band was index 8.
+
+A separate Terminal test of the Studio Python backend used the speaker's
+live double read and restricted each write pass to 0x119000 and 0x11B000.
+The EQ75 example changed eight bytes. Both sectors passed immediate readback
+on both passes. After each reset the normal USB serial channel returned the
+expected 19,689-byte stream (high cut 2d66ca68…e86bb0, restored a503e3e7…1cacd5).
+Both restored sectors hashed identically to the initial backup. The test
+preserved live state outside the tuning entry, including 49 bytes that differed
+from the earlier backup in sector 293. The desktop GUI was not tested.

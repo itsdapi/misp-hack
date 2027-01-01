@@ -31,8 +31,8 @@ $ErrorActionPreference = 'Stop'
   --paths (Join-Path $root 'tools/_vendored') `
   --hidden-import tools.stream_tool `
   --hidden-import tools.cfg_tool_probe `
-  --hidden-import tools.windows_devices `
-  --hidden-import tools.windows_usbip `
+  --hidden-import tools.hardware.windows.devices `
+  --hidden-import tools.hardware.windows.usbip `
   --hidden-import misp.firmware `
   --hidden-import misp.hardware_jobs `
   --hidden-import misp.preview `
@@ -76,10 +76,11 @@ Write-Host "Tauri externalBin sidecar: $sidecar"
   --paths (Join-Path $root 'jl-misctools/firmware') `
   --paths (Join-Path $root 'jl-uboot-tool') `
   --paths (Join-Path $root 'tools/_vendored') `
-  --hidden-import tools.windows_uboot `
-  --hidden-import tools.windows_devices `
-  --hidden-import tools.windows_scsi `
-  --hidden-import tools.windows_usbip `
+  --hidden-import tools.uboot `
+  --hidden-import tools.hardware.session `
+  --hidden-import tools.hardware.windows.devices `
+  --hidden-import tools.hardware.windows.scsi `
+  --hidden-import tools.hardware.windows.usbip `
   --hidden-import tools.cfg_tool_probe `
   --hidden-import misp.sound_flash `
   --hidden-import misp.firmware `

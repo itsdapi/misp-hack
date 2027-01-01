@@ -15,6 +15,20 @@ from misp import snapshots
 _JOB_LOG_FILES = ("progress.log", "result.json", "job.json", "sound-flash-record.json")
 
 
+def latest_hardware_result() -> dict[str, Any]:
+    from misp.sound_flash import work_root
+
+    candidates = list((work_root() / "jobs").glob("*/result.json"))
+    candidates.extend((_local_app_data() / "MISPStudio/flash-work/jobs").glob("*/result.json"))
+    if not candidates:
+        return {"available": False}
+    log = max(candidates, key=lambda item: item.stat().st_mtime_ns)
+    result = json.loads(log.read_text(encoding="utf-8"))
+    return {"available": True, "title": str(result.get("op", log.parent.name)),
+            "exitCode": 0 if result.get("success") else result.get("exitCode", 1),
+            "detail": result.get("error") or result.get("status", ""), "path": str(log)}
+
+
 def _local_app_data() -> Path:
     base = snapshots._windows_local_appdata()
     if base is not None:

@@ -67,6 +67,10 @@ export const en: Record<MessageKey, string> = {
   "language.label": "Language",
   "settings.autoUsbRefresh": "Automatically refresh device status",
   "settings.previewConfirm": "Require confirmation before preview",
+  "settings.hardwareResult": "Latest hardware task",
+  "settings.noHardwareResult": "No hardware task recorded",
+  "settings.hardwareSuccess": "Hardware task completed",
+  "settings.hardwareFailure": "Hardware task failed",
   "settings.exportLogs": "Export logs",
   "settings.exportLogsDialogTitle": "Save log archive",
   "settings.exportLogsFilterName": "ZIP archive",
@@ -74,8 +78,9 @@ export const en: Record<MessageKey, string> = {
   "settings.exportLogsSuccessDesc": "Saved to {path} ({count} files)",
   "settings.exportLogsFailed": "Log export failed",
   "settings.exportLogsDesktopOnly": "Exporting log archives is only available in the desktop app.",
-  "settings.unverifiedHint": "To edit this module, select “Enable unverified modules” in Settings.",
-  "settings.unverifiedModules": "Enable unverified modules",
+  "settings.unverifiedHint": "To edit this module, select “Show unverified modules” in Settings.",
+  "settings.unverifiedModules": "Show unverified modules",
+  "settings.unverifiedScope": "Hidden settings still apply when saving, previewing and flashing.",
   "settings.eqBandLabel": "Show floating EQ band values",
 
   // User guide
@@ -91,7 +96,7 @@ export const en: Record<MessageKey, string> = {
     "This version can only modify existing DSP nodes. Adding, removing, or changing node topology is not supported yet. Only some nodes are currently editable, such as EQ, VBass, Dynamic EQ and MDRC nodes; other nodes are still under development.",
   "userGuide.usageTitle": "How to use",
   "userGuide.usageBody":
-    "1. Select the mode you want to adjust at the top, such as Standard or BASS.\n2. When you finish adjusting, click Preview to check your changes. Preview temporarily writes the current settings to device memory; you cannot switch device modes during preview, and the previous state is restored when preview ends.\n3. Once you are satisfied, click Flash to build the firmware and write it to the device.\n4. Reading and flashing firmware both require administrator permissions, so you will need to confirm once when prompted.\n5. Snapshots let you save manual software snapshots locally (never touching the speaker) and also record the tuning after each verified write, so you can continue from any snapshot later.\n\nNote: The device can be flashed whether it is on or off, but preview requires the device to be on. Preview does not power off the device; flashing will power it off, and after flashing completes you need to start the device manually.",
+    "1. Select the mode you want to adjust at the top, such as Standard or BASS.\n2. When you finish adjusting, click Preview to check your changes. Preview temporarily writes the current settings to device memory; you cannot switch device modes during preview, and the previous state is restored when preview ends.\n3. Once you are satisfied, click Flash to build the firmware and write it to the device.\n4. Extracting and flashing firmware require administrator authorization. Follow the system prompt; if a terminal prompts for a password, enter it there (input is hidden). Do not close the window and do not disconnect the USB cable.\n5. Snapshots let you save manual software snapshots locally (never touching the speaker) and also record the tuning after each verified write, so you can continue from any snapshot later.\n\nNote: The device can be flashed whether it is on or off, but preview requires the device to be on. Preview does not power off the device; flashing will power it off, and after flashing completes you need to start the device manually.",
   "userGuide.tuningTitle": "Tuning tips",
   "userGuide.tuningBody":
     "• For bass adjustments, start with EQ80Media.\n• For treble adjustments, start with EQ74Media.\n• Use the Preview button in the top-right corner to check your changes while tuning.\n• Hold Alt while adjusting a knob to increase precision.",
@@ -379,9 +384,9 @@ export const en: Record<MessageKey, string> = {
   "hw.check.failed": "No device detected",
   "hw.dialog.errorDetails": "View error details",
   "hw.check.hint": "Connect the speaker with a USB data cable, then run the connection check",
-  "hw.check.flashTroubleshooting": "Connect the speaker directly with a USB data cable. Make sure it is firmly connected, then select “Check again”. If Windows sees the speaker but Studio does not, view the error details.",
+  "hw.check.flashTroubleshooting": "Connect the speaker directly with a USB data cable. Make sure it is firmly connected, then select “Check again”. If the system detects the speaker but Studio does not, view the error details.",
   "hw.check.stateUboot": "UBOOT interface detected",
-  "hw.check.stateNormal": "Normal-mode speaker shared ({busid})",
+  "hw.check.stateNormal": "Normal-mode speaker detected ({busid})",
   "hw.check.recheck": "Check again",
   "hw.check.checkingAction": "Checking…",
   "hw.check.desktopTitle": "Device checks require MISP Studio desktop",
@@ -440,15 +445,16 @@ export const en: Record<MessageKey, string> = {
   "hw.dialog.taskProgressAria": "Hardware task progress",
   "hw.dialog.waitingForOutput": "Waiting for task output…",
   "hw.dialog.uacNotice":
-    "Admin rights (UAC) are requested when flashing or extracting; keep the USB connection stable and do not press the power button or unplug the cable.",
-  "hw.dialog.flashUacNotice": "Windows requests administrator approval (UAC) after you confirm flashing.",
+    "When extracting or flashing, follow the system authorization prompt. If prompted in a terminal, enter your password there (input is hidden). Do not close the window and keep the USB cable connected; do not press the power button or unplug the cable.",
+  "hw.dialog.flashUacNotice":
+    "After you confirm flashing, follow the system authorization prompt. If prompted in a terminal, enter your password there (input is hidden). Do not close the window and keep the USB cable connected.",
   "hw.dialog.runningButton": "Operation in progress…",
   "hw.dialog.primaryTitleDesktop": "Hardware extraction and flashing require MISP Studio desktop",
   "hw.dialog.primaryTitleRunning": "Wait for the current hardware task to finish",
-  "hw.dialog.primaryTitleExtract": "Choose a save location and approve admin rights to extract firmware",
+  "hw.dialog.primaryTitleExtract": "Choose a save location, then follow the system authorization prompt to extract firmware",
   "hw.dialog.primaryTitleNoBuild": "No tuning selected",
   "hw.dialog.primaryTitleFlash":
-    "Admin rights are requested and the speaker written only after user confirmation",
+    "The speaker is written only after your confirmation and system authorization",
   "hw.illustration.title": "USB-C data cable connected at the center of the speaker’s long edge",
   "hw.flashScope.deviceCheck": "After confirmation, Studio reads the connected speaker’s firmware and builds the complete tuning for its layout. Only changed tuning sectors are written and read back.",
 
@@ -757,10 +763,12 @@ export const en: Record<MessageKey, string> = {
   "hw.error.deviceConnection": "Device connection: {text}",
   "hw.error.verification": "Verification failed: {text}",
   "hw.error.uacCancelled":
-    "Administrator approval (UAC) was cancelled; no device reads or writes were performed.",
-  "hw.error.launchElevated": "Failed to launch the elevated hardware task.",
-  "hw.task.requestingExtract": "Requesting administrator rights to access the UBOOT device…",
-  "hw.task.requestingFlash": "Requesting administrator rights to write to the speaker…",
+    "Administrator authorization was cancelled; no device reads or writes were performed.",
+  "hw.error.launchElevated": "Failed to start the hardware task.",
+  "hw.task.requestingExtract":
+    "Waiting for administrator authorization to access the UBOOT device. Follow the system prompt; if a terminal prompts for a password, input is hidden. Do not close the window or disconnect the USB cable.",
+  "hw.task.requestingFlash":
+    "Waiting for administrator authorization to write to the speaker. Follow the system prompt; if a terminal prompts for a password, input is hidden. Do not close the window or disconnect the USB cable.",
   "hw.error.extractDesktop": "Extracting firmware from the speaker requires the desktop app",
   "hw.error.desktopDescBrowser": "Browser preview does not access hardware; use MISP Studio desktop.",
   "hw.dialog.extractDirTitle": "Choose where to save firmware backups",

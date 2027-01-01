@@ -34,7 +34,7 @@ import type {
   VBassConfig,
 } from "@/lib/types"
 import { clamp } from "@/lib/utils"
-import { enabledModules, isUnverifiedKind, withModuleDefaults } from "@/lib/module-access"
+import { visibleModules, isUnverifiedKind, withModuleDefaults } from "@/lib/module-access"
 import { validDynamics } from "@/lib/dynamics"
 import { isValidVBassValue } from "@/lib/vbass"
 
@@ -604,7 +604,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
         Object.values(node.config).filter((cid): cid is string => typeof cid === "string" && cid.length > 0)
       ),
     ]
-    if (cids.length === 0 || cids.some(cid => !enabledModules(doc, state.unverifiedModules).configs[cid])) return
+    if (cids.length === 0 || cids.some(cid => !visibleModules(doc, state.unverifiedModules).configs[cid])) return
     // All-or-nothing precheck: never partially restore a node when any referenced config
     // is missing or incompatible with the session baseline.
     for (const cid of cids) {
@@ -646,7 +646,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     const baseline = state.baseline
     if (!doc || !baseline || state.viewingSnapshot || state.pending || state.ui.compare === "A") return
     const next = produce(doc, (draft) => {
-      for (const [cid, baseEntry] of Object.entries(enabledModules(baseline, state.unverifiedModules).configs)) {
+      for (const [cid, baseEntry] of Object.entries(visibleModules(baseline, state.unverifiedModules).configs)) {
         const target = draft.configs[cid]
         if (!target || target.kind !== baseEntry.kind) continue
         target.value = JSON.parse(JSON.stringify(baseEntry.value)) as typeof target.value
@@ -931,10 +931,7 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
     const state = get()
     if (state.unverifiedModules === enabled) return
     state.commitEdit()
-    set({
-      unverifiedModules: enabled,
-      lastPreview: state.lastPreview ? { ...state.lastPreview, stale: true, staleReason: null } : null,
-    })
+    set({ unverifiedModules: enabled })
     try {
       if (typeof window !== "undefined") window.localStorage.setItem(UNVERIFIED_KEY, String(enabled))
     } catch {
@@ -1063,12 +1060,12 @@ export function selectCanRedo(state: StudioState) {
 
 export function selectDisplayedDocument(state: StudioState): StudioDocument | null {
   const doc = state.viewingSnapshot?.document ?? state.document
-  return doc && enabledModules(doc, state.unverifiedModules)
+  return doc && visibleModules(doc, state.unverifiedModules)
 }
 
 export function selectDisplayedBaseline(state: StudioState): StudioDocument | null {
   const doc = state.viewingSnapshot?.document ?? state.baseline
-  return doc && enabledModules(doc, state.unverifiedModules)
+  return doc && visibleModules(doc, state.unverifiedModules)
 }
 
 export function selectMergedPositions(state: StudioState): Record<string, Point> {
