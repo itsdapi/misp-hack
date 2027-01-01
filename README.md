@@ -30,8 +30,6 @@ Linux support is still in development.
   implemented; the existing signal graph is treated as fixed.
 - Fully custom DSP nodes are not supported yet.
 
----
-
 ## Studio
 
 An easy way to tune, preview, and flash.
@@ -40,13 +38,11 @@ An easy way to tune, preview, and flash.
   <img src="docs/misp-studio-screenshot.jpg" alt="MISP Studio screenshot" width="900">
 </p>
 
----
 
 ## Contributing
 
 Submit a pull request, report an issue, or start a discussion.
 
----
 
 ## If Your Speaker Is Bricked
 
