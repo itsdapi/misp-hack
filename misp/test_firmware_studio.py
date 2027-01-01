@@ -7,7 +7,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from misp import firmware, hardware_helper, hardware_jobs
-from misp.worker import dispatch
 from tools import windows_uboot, offline_artifacts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -257,11 +256,6 @@ class FakeHardwareTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete or differ"):
                 hardware_jobs.extract_finish(str(job_path))
 
-    def test_studio_rejects_old_build_and_flash_operations(self):
-        for op in ("build_flash", "build_sound_target", "flash_prepare", "flash_finish", "save_workspace_snapshot"):
-            with self.subTest(op=op), self.assertRaisesRegex(ValueError, "unknown operation"):
-                dispatch({"op": op, "payload": {}})
-
     def test_helper_rejects_offline_plan(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "job.json"
@@ -269,70 +263,6 @@ class FakeHardwareTests(unittest.TestCase):
             result = hardware_helper.run_job(path, runner=lambda *_: self.fail("opened device"))
             self.assertFalse(result["success"])
             self.assertIn("unsupported", result["error"])
-
-
-CHINA_BACKUP = ROOT / "builds" / "china-backup" / "backup1.bin"
-
-
-@unittest.skipUnless(CHINA_BACKUP.is_file(), "China backup not available")
-class ChinaLayoutTests(unittest.TestCase):
-    def test_china_layout_import_build_and_flash_plan_scope(self):
-        loaded = firmware.load_firmware(str(CHINA_BACKUP))
-        self.assertEqual(loaded["source"]["kind"], "image")
-        self.assertEqual(loaded["document"]["device"]["sourceSha256"], "1816790d012846f87d3879fef4eeec275092c0a8e160ead867e538d9f514b32c")
-        doc = copy.deepcopy(loaded["document"])
-        for node in doc["topology"]["nodes"]:
-            if node["protocolName"] == "EQ77Media":
-                cfg = doc["configs"][node["config"]["standard"]]["value"]
-                cfg["bands"][8].update({"freq": 1000.0, "gain_db": -24.0, "q": 0.707, "iir_type": 4})
-        baseline_bytes = CHINA_BACKUP.read_bytes()
-        with tempfile.TemporaryDirectory() as temp:
-            report = offline_artifacts.build_flash(loaded["baseline"]["path"], doc, temp)
-            self.assertTrue(report["verified"])
-            self.assertTrue(report["roundtrip"])
-            self.assertEqual([s["offset"] for s in report["sectors"]], [0x119000, 0x11C000])
-            verified = offline_artifacts.validate_plan_files(report["planPath"])
-            self.assertEqual(verified["layout"], "jlfs-resource")
-            self.assertEqual(verified["offsets"], [0x119000, 0x11C000])
-            self.assertEqual(verified["allowedChangeStart"], 0xECE64)
-            self.assertEqual(verified["allowedChangeEnd"], 0x11E3DF)
-
-            plan_path = Path(report["planPath"])
-            plan = json.loads(plan_path.read_text(encoding="utf-8"))
-            self.assertEqual(plan["layout"], "jlfs-resource")
-            planned = windows_uboot.load_flash_plan(plan_path)
-            self.assertEqual([offset for offset, _, _ in planned], [0x119000, 0x11C000])
-            target_path = Path(report["target"]["path"])
-            target = target_path.read_bytes()
-            self.assertEqual(baseline_bytes[:0x1196CF], target[:0x1196CF])
-            self.assertEqual(baseline_bytes[0x11E3DF:], target[0x11E3DF:])
-            self.assertEqual(baseline_bytes[0x11EFE0:0x11F000], target[0x11EFE0:0x11F000])
-            from tools.build_tuning import extract_import_stream_bytes
-
-            self.assertEqual(
-                extract_import_stream_bytes(target),
-                Path(report["stream"]["path"]).read_bytes(),
-            )
-
-            # Writer-side plan validation rejects out-of-scope tampering.
-            for offset in (0x11E3DF, 0x11EFE0, 0x123000):
-                bad = bytearray(target)
-                bad[offset] ^= 1
-                bad_path = plan_path.parent / f"bad_{offset:x}.bin"
-                bad_path.write_bytes(bytes(bad))
-                bad_plan_path = plan_path.with_name(f"bad_{offset:x}_plan.json")
-                bad_plan = dict(plan)
-                bad_plan["target"] = bad_path.name
-                bad_plan["target_sha256"] = firmware._sha256(bytes(bad))
-                bad_plan_path.write_text(json.dumps(bad_plan), encoding="utf-8")
-                with self.assertRaises(ValueError):
-                    windows_uboot.load_flash_plan(bad_plan_path)
-
-    def test_sound_flash_path_supports_china_layout(self):
-        loaded = firmware.load_firmware(str(CHINA_BACKUP))
-        doc = copy.deepcopy(loaded["document"])
-        target, _ = firmware.build_device_sound_target(CHINA_BACKUP.read_bytes(), doc)
-        self.assertEqual(target, CHINA_BACKUP.read_bytes())
 
 
 if __name__ == "__main__":

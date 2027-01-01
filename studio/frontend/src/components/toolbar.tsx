@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
+  ArrowRightLeftIcon,
   AudioWaveformIcon,
   DownloadIcon,
   FactoryIcon,
@@ -29,6 +30,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from "@/components/ui/dropdown-menu"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -69,6 +76,8 @@ export function Toolbar() {
   const redo = useStudioStore((state) => state.redo)
   const renameProject = useStudioStore((state) => state.renameProject)
   const setMode = useStudioStore((state) => state.setMode)
+  const syncMode = useStudioStore((state) => state.syncMode)
+  const viewingSnapshot = useStudioStore((state) => state.viewingSnapshot)
   const setCompare = useStudioStore((state) => state.setCompare)
   const openHardwareDialog = useStudioStore((state) => state.openHardwareDialog)
   const setModSheetOpen = useStudioStore((state) => state.setModSheetOpen)
@@ -334,13 +343,36 @@ export function Toolbar() {
           if (value) setMode(value)
         }}
       >
-        {doc.modes.map((mode) => (
-          <TooltipHint key={mode} content={t("toolbar.modeTitle", { mode: modeLabel(mode) })}>
-            <ToggleGroupItem value={mode}>
-              {modeLabel(mode)}
-            </ToggleGroupItem>
-          </TooltipHint>
-        ))}
+        {doc.modes.map((mode) => {
+          const targetModes = doc.modes.filter((candidate) => candidate !== mode)
+          return (
+            <ContextMenu key={mode}>
+              <ContextMenuTrigger asChild>
+                <span className="inline-flex">
+                  <TooltipHint content={t("toolbar.modeTitle", { mode: modeLabel(mode) })}>
+                    <ToggleGroupItem value={mode}>
+                      {modeLabel(mode)}
+                    </ToggleGroupItem>
+                  </TooltipHint>
+                </span>
+              </ContextMenuTrigger>
+              {targetModes.length > 0 ? (
+                <ContextMenuContent>
+                  {targetModes.map((targetMode) => (
+                    <ContextMenuItem
+                      key={targetMode}
+                      disabled={Boolean(viewingSnapshot) || ui.compare === "A"}
+                      onSelect={() => syncMode(mode, targetMode)}
+                    >
+                      <ArrowRightLeftIcon />
+                      {t("toolbar.syncModeTo", { mode: modeLabel(targetMode) })}
+                    </ContextMenuItem>
+                  ))}
+                </ContextMenuContent>
+              ) : null}
+            </ContextMenu>
+          )
+        })}
       </ToggleGroup>
 
       {/* A/B compare */}

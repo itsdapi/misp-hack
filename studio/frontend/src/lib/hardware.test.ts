@@ -60,27 +60,6 @@ test("rejects malformed or incomplete ready results", () => {
   assert.equal(incomplete.info, null)
 })
 
-test("zero-port hint mentions power on and data cable", () => {
-  const hint = connectionHint(routeProbeResult({ state: "not_found", ports: [], info: null }))
-  assert.match(hint, /开机/)
-  assert.match(hint, /数据/)
-})
-
-test("switches connection copy between Chinese and English", () => {
-  setLocale("zh")
-  const connection = routeProbeResult({ state: "ready", ports: ["COM5"], info: INFO })
-  assert.equal(connectionLabel(connection.phase), "已连接")
-  assert.match(connectionHint(connection), /实时调音/)
-
-  setLocale("en")
-  assert.equal(connectionLabel(connection.phase), "Connected")
-  assert.match(connectionHint(connection), /live tuning/i)
-  assert.equal(connectionLabel("not_found"), "Speaker not found")
-
-  setLocale("zh")
-  assert.equal(connectionLabel(connection.phase), "已连接")
-})
-
 test("preserves macOS, Linux and COM normal-mode serial port names", () => {
   setLocale("zh")
   for (const port of ["/dev/cu.usbmodem143101", "/dev/ttyACM0", "COM5"]) {

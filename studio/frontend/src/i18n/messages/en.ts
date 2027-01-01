@@ -148,6 +148,7 @@ export const en: Record<MessageKey, string> = {
   "toolbar.redoTooltip": "Redo · Ctrl+Shift+Z",
   "toolbar.modeAria": "Mode",
   "toolbar.modeTitle": "Mode: {mode}",
+  "toolbar.syncModeTo": "Sync to {mode} mode",
   "toolbar.compareAria": "A/B comparison view",
   "toolbar.compareATitle": "A · Baseline (read-only view, not sent to device)",
   "toolbar.compareALabel": "Base",

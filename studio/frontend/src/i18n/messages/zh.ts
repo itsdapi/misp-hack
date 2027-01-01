@@ -145,6 +145,7 @@ export const zh = {
   "toolbar.redoTooltip": "重做 · Ctrl+Shift+Z",
   "toolbar.modeAria": "模式",
   "toolbar.modeTitle": "模式：{mode}",
+  "toolbar.syncModeTo": "同步至{mode}模式",
   "toolbar.compareAria": "A/B 对比视图",
   "toolbar.compareATitle": "A · 基准值（只读视图，不发送设备）",
   "toolbar.compareALabel": "基准",

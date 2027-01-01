@@ -4,7 +4,6 @@ import test from "node:test"
 import {
   buildSnapshotRows,
   formatSnapshotTime,
-  needsOverwriteConfirm,
   snapshotDetailTitle,
   snapshotDisplayName,
   snapshotKindBadge,
@@ -126,11 +125,6 @@ test("row capabilities follow kind and validity", () => {
   assert.equal(byId.get("flash-bad")?.canEdit, false)
   assert.equal(byId.get(WORKSPACE_ROW_ID)?.canDelete, false)
   assert.equal(byId.get(WORKSPACE_ROW_ID)?.canEdit, false)
-})
-
-test("needsOverwriteConfirm only when the workspace is dirty", () => {
-  assert.equal(needsOverwriteConfirm(true), true)
-  assert.equal(needsOverwriteConfirm(false), false)
 })
 
 

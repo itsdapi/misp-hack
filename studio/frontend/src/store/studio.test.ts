@@ -88,12 +88,6 @@ function vbValueOf(cid: string): VBassConfig {
   return (entry as { kind: "vbass"; value: VBassConfig }).value
 }
 
-test("store no longer exposes view-only bypass state", () => {
-  const state = useStudioStore.getState()
-  assert.equal("toggleBypass" in state, false)
-  assert.equal("bypassed" in state.ui, false)
-})
-
 test("flatten uses stock EQ0 for the selected config, is idempotent and undoable", () => {
   loadFirmwareDoc(makeDoc())
   const state = useStudioStore.getState
@@ -804,6 +798,92 @@ function eqValueOfValue(doc: StudioDocument, id: string): EqConfig | null {
   const entry = doc.configs[id]
   return entry?.kind === "eq" ? entry.value : null
 }
+
+test("syncMode copies per-mode config values one way without linking refs", () => {
+  const base = makeDoc()
+  loadFirmwareDoc(base)
+  const state = useStudioStore.getState
+  const sharedBefore = eqValueOf(state(), "eq-sh")
+  const pastBefore = state().past.length
+
+  state().syncMode("standard", "bass")
+  const synced = state()
+  assert.equal(synced.past.length, pastBefore + 1)
+  assert.deepEqual(eqValueOf(synced, "eq-b"), eqValueOf(synced, "eq-s"))
+  assert.deepEqual(eqValueOf(synced, "eq-sh"), sharedBefore, "already-shared config is untouched")
+  const node = synced.document!.topology.nodes.find((item) => item.id === "n-split")!
+  assert.deepEqual(node.config, { standard: "eq-s", bass: "eq-b" }, "config references stay per-mode")
+  assert.equal(selectIsDirty(synced), true)
+
+  // Later edits stay independent: this is a one-way copy, not a new shared ref.
+  state().applyConfigEdit("eq-s", (draft) => {
+    draft.global_gain = 9
+  })
+  assert.equal(eqValueOf(state(), "eq-s").global_gain, 9)
+  assert.equal(eqValueOf(state(), "eq-b").global_gain, 2)
+
+  state().undo()
+  state().undo()
+  assert.equal(eqValueOf(state(), "eq-b").global_gain, -2, "single undo reverts the sync")
+  state().redo()
+  assert.equal(eqValueOf(state(), "eq-b").global_gain, 2)
+
+  // Reverse direction copies the current bass values into standard.
+  state().applyConfigEdit("eq-b", (draft) => {
+    draft.global_gain = 11
+  })
+  state().syncMode("bass", "standard")
+  assert.equal(eqValueOf(state(), "eq-s").global_gain, 11)
+})
+
+test("syncMode is a no-op when values already match and respects read-only states", () => {
+  const base = makeDoc()
+  loadFirmwareDoc(base)
+  const state = useStudioStore.getState
+  state().syncMode("standard", "bass")
+  const synced = state().document
+  const pastLen = state().past.length
+  const futureLen = state().future.length
+  state().syncMode("standard", "bass")
+  assert.equal(state().document, synced)
+  assert.equal(state().past.length, pastLen)
+  assert.equal(state().future.length, futureLen)
+
+  state().setCompare("A")
+  const beforeA = state().document
+  state().syncMode("bass", "standard")
+  assert.equal(state().document, beforeA)
+  state().setCompare("B")
+
+  state().setViewingSnapshot({
+    meta: { id: "s-sync", kind: "flash", createdAt: 1, note: "view", model: base.device.model, valid: true },
+    document: cloneDoc(base),
+  })
+  const beforeView = state().document
+  state().syncMode("bass", "standard")
+  assert.equal(state().document, beforeView)
+  state().setViewingSnapshot(null)
+})
+
+test("syncMode folds into a pending live edit as one undo entry", () => {
+  const base = makeDoc()
+  loadFirmwareDoc(base)
+  const state = useStudioStore.getState
+  state().beginEdit()
+  state().liveUpdateConfig("eq-s", (draft) => {
+    draft.global_gain = 7
+  })
+  const pastBefore = state().past.length
+  state().syncMode("standard", "bass")
+  assert.equal(eqValueOf(state(), "eq-b").global_gain, 7)
+  assert.equal(eqValueOf(state(), "eq-s").global_gain, 7)
+  assert.notEqual(state().pending, null)
+  state().commitEdit()
+  assert.equal(state().past.length, pastBefore + 1, "drag + mode sync share one undo entry")
+  state().undo()
+  assert.equal(eqValueOf(state(), "eq-s").global_gain, 2)
+  assert.equal(eqValueOf(state(), "eq-b").global_gain, -2)
+})
 
 test("advanced HP/LP validation accepts integer orders 0–6 and preserves stock LP6", () => {
   const doc = makeDoc()

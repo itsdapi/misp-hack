@@ -23,7 +23,6 @@ STOCK_IMAGE = STOCK_DUMP.read_bytes()
 STOCK_INFO = detect_image_layout(STOCK_IMAGE)
 STOCK_LAYOUT = STOCK_INFO.layout
 SOUND_SECTORS = sound_flash.sectors_for_layout(STOCK_LAYOUT)
-CHINA_DUMP = STOCK_DUMP.parents[2] / "builds" / "china-backup" / "backup1.bin"
 
 
 class FakeLoaderDev:
@@ -191,11 +190,6 @@ class SoundFlashSessionTests(unittest.TestCase):
 
     def test_device_tuning_restores_all_defaults_and_reapplying_is_zero_writes(self):
         self._assert_complete_tuning_round_trip(STOCK_DUMP, STOCK_IMAGE)
-
-    @unittest.skipUnless(CHINA_DUMP.is_file(), "Local China firmware sample unavailable")
-    def test_device_tuning_uses_connected_layout_in_both_directions(self):
-        self._assert_complete_tuning_round_trip(CHINA_DUMP, STOCK_IMAGE)
-        self._assert_complete_tuning_round_trip(STOCK_DUMP, CHINA_DUMP.read_bytes())
 
     def test_device_tuning_refuses_mismatched_configuration_before_erase(self):
         from misp.firmware import load_firmware

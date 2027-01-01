@@ -19,6 +19,7 @@ import type { SnapshotSummary } from "@/lib/snapshots"
 import type {
   BaselineKind,
   CompareMode,
+  ConfigEntry,
   EqConfig,
   FlashSelection,
   HardwareDialogMode,
@@ -172,6 +173,7 @@ export interface StudioState {
   commitEdit: () => void
   cancelEdit: () => void
   applyConfigEdit: (configId: string, updater: (config: Draft<EqConfig>) => void) => void
+  syncMode: (sourceMode: string, targetMode: string) => void
   resetNodeToInitial: (nodeId: string) => void
   resetAllToBaseline: () => void
   setVBassField: (configId: string, field: keyof VBassConfig, value: number) => void
@@ -608,6 +610,53 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
       past: [...state.past, base].slice(-HISTORY_LIMIT),
       future: [],
     })
+  },
+
+  syncMode: (sourceMode, targetMode) => {
+    const state = get()
+    const doc = state.document
+    if (!doc || state.viewingSnapshot || state.ui.compare === "A") return
+    if (
+      sourceMode === targetMode ||
+      !doc.modes.includes(sourceMode) ||
+      !doc.modes.includes(targetMode)
+    ) return
+    const copies = new Map<string, string>()
+    const conflicts = new Set<string>()
+    for (const node of doc.topology.nodes) {
+      const srcId = node.config[sourceMode]
+      const dstId = node.config[targetMode]
+      if (!srcId || !dstId || srcId === dstId) continue
+      const src = doc.configs[srcId]
+      const dst = doc.configs[dstId]
+      if (!src || !dst || src.kind !== dst.kind) continue
+      const existing = copies.get(dstId)
+      if (existing && existing !== srcId) {
+        conflicts.add(dstId)
+        continue
+      }
+      copies.set(dstId, srcId)
+    }
+    for (const dstId of conflicts) copies.delete(dstId)
+    if (copies.size === 0) return
+    const next = produce(doc, (draft) => {
+      for (const [dstId, srcId] of copies) {
+        const src = doc.configs[srcId]
+        const dst = draft.configs[dstId]
+        if (!src || !dst || src.kind !== dst.kind || jsonEqual(dst.value, src.value)) continue
+        draft.configs[dstId] = JSON.parse(JSON.stringify(src)) as ConfigEntry
+      }
+    })
+    if (next === doc) return
+    if (state.pending) set({ document: next, future: [] })
+    else {
+      set({
+        document: next,
+        pending: null,
+        past: [...state.past, doc].slice(-HISTORY_LIMIT),
+        future: [],
+      })
+    }
   },
 
   resetNodeToInitial: (nodeId) => {

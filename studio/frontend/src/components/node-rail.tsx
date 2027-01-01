@@ -48,12 +48,12 @@ function RailItem({ node, editable, shared, selected, modifiedRows, collapsed, v
             aria-pressed={switchable ? bypass === 0 : undefined} disabled={locked || !switchable}
             onClick={() => configId && toggle(configId)}
             className={cn(
-              "flex size-[23px] shrink-0 items-center justify-center bg-transparent text-muted-foreground transition-colors enabled:hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50",
+              "flex size-4 shrink-0 items-center justify-center bg-transparent text-muted-foreground transition-colors enabled:hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50",
               !switchable && "disabled:opacity-25",
               "aria-pressed:text-primary",
               !collapsed && "ml-1.5"
             )}>
-            <Power className="size-4" strokeWidth={bypass === 0 ? 2.5 : 1.75} />
+            <Power className="size-3" strokeWidth={bypass === 0 ? 2.5 : 1.75} />
           </button>
         </TooltipHint>
       )}
