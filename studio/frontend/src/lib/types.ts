@@ -15,6 +15,8 @@ export interface Band {
 
 export interface EqConfig {
   global_gain: number
+  /** Raw EQ block header bypass byte. Optional only for legacy project JSON. */
+  is_bypass?: number
   bands: Band[]
 }
 

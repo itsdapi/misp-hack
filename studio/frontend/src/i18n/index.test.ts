@@ -32,6 +32,14 @@ test("Chinese and English dictionaries expose identical keys and placeholders", 
   }
 })
 
+test("advanced filters explain the order range in both languages", () => {
+  for (const dictionary of [en, zh]) {
+    assert.match(dictionary["eq.orderTitle"], /1–6/)
+    assert.match(dictionary["eq.orderTitle"], /0/)
+    assert.match(dictionary["eq.graphBandTitleOrder"], /\{order\}/)
+  }
+})
+
 test("translates, interpolates and formats lists per locale", () => {
   setLocale("zh")
   assert.equal(getLocale(), "zh")

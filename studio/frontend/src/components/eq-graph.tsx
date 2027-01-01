@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef } from "react"
 import { EyeIcon, EyeOffIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -8,17 +8,16 @@ import {
   GRAPH_F_MAX,
   GRAPH_F_MIN,
   bandResponseDb,
-  canEstimateHighPass,
   compositeResponseDb,
-  estimatedHighPassDb,
   SAMPLE_RATE,
   dbToNorm,
   filterTypeInfo,
   freqToNorm,
-  isComputedBand,
+  hasResponseModel,
   logFrequencies,
   quantizeFreq,
   quantizeGain,
+  quantizeOrder,
   quantizeQ,
   UI_RANGES,
 } from "@/lib/eq"
@@ -42,15 +41,16 @@ interface DragState {
   startY: number
   startFreq: number
   startGain: number
-  /** 0 = gain ignored (HP/LP), 1 = Bell, 2 = shelf (handle sits at half gain). */
+  /** 0 = gain ignored (HP/LP), 1 = Bell/order, 2 = shelf (handle sits at half gain). */
   gainDragScale: number
+  gainIsOrder: boolean
   plotW: number
   plotH: number
   moved: boolean
 }
 
 function bandHandleDb(band: Band) {
-  if (!isComputedBand(band)) return band.gain_db
+  if (!hasResponseModel(band)) return band.gain_db
   const [db] = bandResponseDb(band, [band.freq])
   return Number.isFinite(db) ? db : band.gain_db
 }
@@ -96,23 +96,19 @@ export function EqGraph({
   const xForFreq = (freq: number) => MARGIN.left + freqToNorm(freq) * plotW
   const yForDb = (db: number) => MARGIN.top + (1 - dbToNorm(db)) * plotH
 
-  const [estimateHP, setEstimateHP] = useState(false)
-  const hasEstimate = config.bands.some((band) => canEstimateHighPass(band))
-    || (showReference && baselineConfig?.bands.some((band) => canEstimateHighPass(band)))
   const currentDb = useMemo(
-    () => compositeResponseDb(config, freqs, SAMPLE_RATE, estimateHP),
-    [config, freqs, estimateHP]
+    () => compositeResponseDb(config, freqs, SAMPLE_RATE),
+    [config, freqs]
   )
   const baselineDb = useMemo(
-    () => (baselineConfig ? compositeResponseDb(baselineConfig, freqs, SAMPLE_RATE, estimateHP) : null),
-    [baselineConfig, freqs, estimateHP]
+    () => (baselineConfig ? compositeResponseDb(baselineConfig, freqs, SAMPLE_RATE) : null),
+    [baselineConfig, freqs]
   )
   const selectedBand = config.bands[selectedBandIndex] ?? null
   const selectedBandDb = useMemo(() => {
-    if (!selectedBand) return null
-    if (!isComputedBand(selectedBand)) return estimateHP ? estimatedHighPassDb(selectedBand, freqs) : null
+    if (!selectedBand || !hasResponseModel(selectedBand)) return null
     return bandResponseDb(selectedBand, freqs)
-  }, [selectedBand, freqs, estimateHP])
+  }, [selectedBand, freqs])
 
   const buildLine = (values: number[]) => {
     let d = ""
@@ -162,6 +158,8 @@ export function EqGraph({
       const activeEntry = store.document?.configs[configId]
       const band = activeEntry?.kind === "eq" ? activeEntry.value.bands[bandIndex] : undefined
       if (!band) return
+      // Advanced HP/LP ignore Q; preserve its raw stored value.
+      if (!filterTypeInfo(band.iir_type).usesQ) return
       const factor = Math.exp(-event.deltaY * 0.0014)
       const nextQ = quantizeQ(band.q * factor)
       if (Math.abs(nextQ - band.q) < 1e-12) return
@@ -200,17 +198,19 @@ export function EqGraph({
     } catch {
       // best effort
     }
+    const info = filterTypeInfo(band.iir_type)
     dragRef.current = {
       bandIndex,
       startX: event.clientX,
       startY: event.clientY,
       startFreq: band.freq,
       startGain: band.gain_db,
-      gainDragScale: !filterTypeInfo(band.iir_type).usesGain
+      gainDragScale: !info.usesGain
         ? 0
         : band.iir_type >= 3 && band.iir_type <= 6
           ? 2
           : 1,
+      gainIsOrder: info.gainMode === "order",
       plotW,
       plotH,
       moved: false,
@@ -232,13 +232,21 @@ export function EqGraph({
     const dyNorm = ((event.clientY - drag.startY) / drag.plotH) * fine
     const nextGain = drag.gainDragScale === 0
       ? drag.startGain
-      : quantizeGain(
-          clamp(
-            drag.startGain - dyNorm * (GRAPH_DB_MAX - GRAPH_DB_MIN) * drag.gainDragScale,
-            UI_RANGES.gainMin,
-            UI_RANGES.gainMax
+      : drag.gainIsOrder
+        ? quantizeOrder(
+            clamp(
+              drag.startGain - dyNorm * (UI_RANGES.orderMax - UI_RANGES.orderMin) * drag.gainDragScale,
+              UI_RANGES.orderMin,
+              UI_RANGES.orderMax
+            )
           )
-        )
+        : quantizeGain(
+            clamp(
+              drag.startGain - dyNorm * (GRAPH_DB_MAX - GRAPH_DB_MIN) * drag.gainDragScale,
+              UI_RANGES.gainMin,
+              UI_RANGES.gainMax
+            )
+          )
     const store = useStudioStore.getState()
     const currentEntry = store.document?.configs[configId]
     const currentBand = currentEntry?.kind === "eq" ? currentEntry.value.bands[drag.bandIndex] : undefined
@@ -278,13 +286,15 @@ export function EqGraph({
       const band = draft.bands[bandIndex]
       if (!band) return
       band.freq = quantizeFreq(defaultFreq)
-      band.gain_db = quantizeGain(defaultGain)
+      band.gain_db = filterTypeInfo(band.iir_type).gainMode === "order"
+        ? quantizeOrder(defaultGain)
+        : quantizeGain(defaultGain)
     })
   }
 
   const computedBands = config.bands
     .map((band, index) => ({ band, index }))
-    .filter(({ band }) => isComputedBand(band))
+    .filter(({ band }) => hasResponseModel(band))
 
   return (
     <div
@@ -490,6 +500,20 @@ export function EqGraph({
             const x = xForFreq(band.freq)
             const y = yForDb(bandHandleDb(band))
             const selected = index === selectedBandIndex
+            const info = filterTypeInfo(band.iir_type)
+            const title = info.gainMode === "order"
+              ? t("eq.graphBandTitleOrder", {
+                  index: index + 1,
+                  freq: formatFreqShort(band.freq),
+                  order: Math.round(band.gain_db),
+                })
+              : t("eq.graphBandTitle", {
+                  index: index + 1,
+                  freq: formatFreqShort(band.freq),
+                  gain: formatSigned(band.gain_db),
+                  qLabel: info.qIsSlope ? t("eq.slopeLabel") : t("eq.qLabel"),
+                  q: band.q,
+                })
             return (
               <g
                 key={index}
@@ -505,13 +529,7 @@ export function EqGraph({
                 onDoubleClick={(event) => handleDoubleClick(event, index)}
               >
                 <title>
-                  {t("eq.graphBandTitle", {
-                    index: index + 1,
-                    freq: formatFreqShort(band.freq),
-                    gain: formatSigned(band.gain_db),
-                    qLabel: filterTypeInfo(band.iir_type).qIsSlope ? t("eq.slopeLabel") : t("eq.qLabel"),
-                    q: band.q,
-                  }) + " · " + t("ui.doubleClickReset")}
+                  {title + " · " + t("ui.doubleClickReset")}
                 </title>
                 <circle cx={x} cy={y} r={14} fill="transparent" pointerEvents="all" />
                 {selected ? (
@@ -556,11 +574,15 @@ export function EqGraph({
               </g>
             )
           })}
-          {showEqBandLabel && selectedBand && isComputedBand(selectedBand) ? (
+          {showEqBandLabel && selectedBand && hasResponseModel(selectedBand) ? (
             (() => {
               const x = xForFreq(selectedBand.freq)
               const y = yForDb(bandHandleDb(selectedBand))
-              const label = `${formatFreqShort(selectedBand.freq)} Hz · ${formatSigned(selectedBand.gain_db)} dB`
+              const info = filterTypeInfo(selectedBand.iir_type)
+              const gainLabel = info.gainMode === "order"
+                ? t("eq.orderValue", { order: Math.round(selectedBand.gain_db) })
+                : `${formatSigned(selectedBand.gain_db)} dB`
+              const label = `${formatFreqShort(selectedBand.freq)} Hz · ${gainLabel}`
               const pillW = 114
               const pillH = 19
               const px = clamp(x - pillW / 2, MARGIN.left + 2, MARGIN.left + plotW - pillW - 2)
@@ -607,18 +629,6 @@ export function EqGraph({
 
       {/* Legend / status overlays */}
       <div className="pointer-events-none absolute top-2 left-[52px] right-[150px] z-10 flex flex-wrap items-center gap-1">
-        {hasEstimate ? (
-          <button
-            type="button"
-            className={cn("pointer-events-auto border bg-[#0a0b0b]/90 px-2 py-1 text-[10px] hover:border-primary",
-              estimateHP ? "border-primary text-primary" : "border-border text-muted-foreground")}
-            aria-pressed={estimateHP}
-            title={t("eq.unplottedNotice")}
-            onClick={() => setEstimateHP((value) => !value)}
-          >
-            {t(estimateHP ? "eq.hpEstimateOn" : "eq.hpEstimateOff")}
-          </button>
-        ) : null}
         {readOnly ? (
           <span className="border border-border bg-[#0a0b0b]/90 px-2 py-1 text-[9px] font-medium text-foreground">
             {t("eq.graphReadOnlyNotice")}

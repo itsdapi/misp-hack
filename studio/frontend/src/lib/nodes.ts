@@ -124,6 +124,19 @@ export function isNodeEditable(doc: StudioDocument, node: TopologyNode, mode: st
   return resolveNodeConfig(doc, node, mode).config !== null
 }
 
+/**
+ * Return the real bypass value only when the config carries an explicit 0/1.
+ * Missing or non-binary raw values (legacy JSON or preserved unknown bytes)
+ * must not be guessed or made switchable in the UI.
+ */
+export function editableBypassValue(config: unknown): 0 | 1 | null {
+  if (!config || typeof config !== "object" || Array.isArray(config) || !("is_bypass" in config)) {
+    return null
+  }
+  const bypass = (config as { is_bypass?: unknown }).is_bypass
+  return bypass === 0 || bypass === 1 ? bypass : null
+}
+
 export type BaselineConfigView =
   | { kind: "eq"; configId: string; config: EqConfig }
   | { kind: "dynamic_eq"; configId: string; config: import("./dynamics").DynamicEQ }

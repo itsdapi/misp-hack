@@ -163,6 +163,16 @@ export function validateDocument(input: unknown): ValidationResult {
           })
         )
       }
+      if (value.is_bypass !== undefined) {
+        if (
+          !isFiniteNumber(value.is_bypass) ||
+          !Number.isInteger(value.is_bypass) ||
+          value.is_bypass < 0 ||
+          value.is_bypass > 255
+        ) {
+          return fail(t("validate.eqBypass", { where }))
+        }
+      }
       if (!Array.isArray(value.bands)) return fail(t("validate.bandsArray", { where }))
       if (value.bands.length !== LIMITS.maxBands) {
         return fail(
@@ -183,12 +193,6 @@ export function validateDocument(input: unknown): ValidationResult {
             t("validate.freqRange", { where: bw, min: LIMITS.freqMin, max: LIMITS.freqMax })
           )
         }
-        if (!isFiniteNumber(band.gain_db)) return fail(t("validate.gainNumber", { where: bw }))
-        if (band.gain_db < LIMITS.gainMin || band.gain_db > LIMITS.gainMax) {
-          return fail(
-            t("validate.gainRange", { where: bw, min: LIMITS.gainMin, max: LIMITS.gainMax })
-          )
-        }
         if (!isFiniteNumber(band.q)) return fail(t("validate.qNumber", { where: bw }))
         if (band.q < LIMITS.qMin || band.q > LIMITS.qMax) {
           return fail(t("validate.qRange", { where: bw, min: LIMITS.qMin, max: LIMITS.qMax }))
@@ -200,6 +204,25 @@ export function validateDocument(input: unknown): ValidationResult {
           return fail(
             t("validate.iirRange", { where: bw, min: LIMITS.iirMin, max: LIMITS.iirMax })
           )
+        }
+        if (band.iir_type === 7 || band.iir_type === 8) {
+          if (
+            !isFiniteNumber(band.gain_db) ||
+            !Number.isInteger(band.gain_db) ||
+            band.gain_db < LIMITS.orderMin ||
+            band.gain_db > LIMITS.orderMax
+          ) {
+            return fail(
+              t("validate.orderInteger", { where: bw, min: LIMITS.orderMin, max: LIMITS.orderMax })
+            )
+          }
+        } else {
+          if (!isFiniteNumber(band.gain_db)) return fail(t("validate.gainNumber", { where: bw }))
+          if (band.gain_db < LIMITS.gainMin || band.gain_db > LIMITS.gainMax) {
+            return fail(
+              t("validate.gainRange", { where: bw, min: LIMITS.gainMin, max: LIMITS.gainMax })
+            )
+          }
         }
         if (band.iir_type >= 2 && band.iir_type <= 6 && band.q < 0.01) {
           return fail(t("validate.peakShelfQ", { where: bw }))
@@ -250,9 +273,9 @@ export function parseDocumentText(text: string): ValidationResult {
 }
 
 /** Clamp an edited numeric value into the editor's supported range. */
-export function clampControlValue(field: BandField | "global_gain", value: number) {
+export function clampControlValue(field: BandField | "global_gain", value: number, iirType?: number) {
   if (field === "global_gain") return quantizeGlobalGain(value)
-  return quantizeBandField(field, value)
+  return quantizeBandField(field, value, iirType)
 }
 
 export function resetValueForField(field: BandField | "global_gain", fallback: number) {

@@ -6,7 +6,7 @@ import { TooltipHint } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
 import { isSharedNode, type NodeDiff } from "@/lib/diff"
 import { modeLabel } from "@/lib/types"
-import { isNodeEditable, nodeLabel, nodeMetaFor, resolveNodeConfig } from "@/lib/nodes"
+import { editableBypassValue, isNodeEditable, nodeLabel, nodeMetaFor, resolveNodeConfig } from "@/lib/nodes"
 import { cn } from "@/lib/utils"
 import { useStudioStore, selectDisplayedBaseline, selectDisplayedDocument } from "@/store/studio"
 import type { TopologyNode } from "@/lib/types"
@@ -31,9 +31,9 @@ function RailItem({ node, editable, shared, selected, modifiedRows, collapsed, v
   const locked = useStudioStore(s => !!s.viewingSnapshot || s.ui.compare === "A")
   const toggle = useStudioStore(s => s.toggleModule)
   const configId = view?.configId
-  const bypass = view?.config && "is_bypass" in view.config ? view.config.is_bypass : undefined
-  const switchable = bypass === 0 || bypass === 1
   const kind = view?.kind
+  const bypass = editableBypassValue(view?.config)
+  const switchable = bypass !== null
   const shortName = isMediaKind(kind) ? kind.slice(0, 3).toUpperCase()
     : kind === "mdrc" ? "DRC" : kind === "dynamic_eq" ? "DEQ" : kind === "eq" ? "EQ" : "VB"
   return (

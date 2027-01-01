@@ -5,6 +5,7 @@ import {
   AlignVerticalJustifyCenterIcon,
   Link2Icon,
   LockIcon,
+  Power,
   RotateCcwIcon,
 } from "lucide-react"
 import { Popover } from "radix-ui"
@@ -22,6 +23,7 @@ import { useI18n } from "@/i18n"
 import { isSharedNode, type NodeDiff } from "@/lib/diff"
 import { modificationSelectors } from "@/lib/mod-target"
 import {
+  editableBypassValue,
   isNodeEditable,
   nodeLabel,
   nodeMetaFor,
@@ -56,6 +58,7 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
   const baselineKind = isViewingHistory ? "firmware" : workspaceBaselineKind
   const ui = useStudioStore((state) => state.ui)
   const applyConfigEdit = useStudioStore((state) => state.applyConfigEdit)
+  const toggleModule = useStudioStore((state) => state.toggleModule)
   const resetNodeToInitial = useStudioStore((state) => state.resetNodeToInitial)
   const selectNode = useStudioStore((state) => state.selectNode)
   const modificationFocus = useStudioStore((state) => state.modificationFocus)
@@ -154,6 +157,7 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
     view.kind === "vbass" ? (ui.compare === "A" && !isViewingHistory ? (baselineVBass ?? view.config) : view.config) : null
   const readOnly = ui.compare === "A" || isViewingHistory
   const viewConfig = isViewingHistory ? eqConfig : eqConfig && readOnly && baselineEq ? baselineEq : eqConfig
+  const eqBypass = editableBypassValue(viewConfig)
   const referenceConfig = isViewingHistory ? baselineEq : readOnly ? eqConfig : baselineEq
   const meta = nodeMetaFor(activeNode)
   const label = nodeLabel(activeNode)
@@ -290,6 +294,19 @@ export function EqEditor({ diffs }: { diffs: NodeDiff[] }) {
         )
       ) : view.kind === "eq" && viewConfig && eqConfigId ? (
         <div className="flex min-h-0 flex-1 flex-col">
+          <div data-mod-header="true" className="flex shrink-0 items-center gap-x-3 whitespace-nowrap border-b border-border bg-[#101212] px-3 py-1.5">
+            <button
+              type="button"
+              data-mod-field="is_bypass"
+              aria-pressed={eqBypass === 0}
+              disabled={readOnly || eqBypass === null}
+              onClick={() => toggleModule(eqConfigId)}
+              className="flex h-6 items-center gap-1.5 border border-border bg-card px-2 text-[10px] font-medium text-muted-foreground disabled:opacity-50 aria-pressed:border-[#91d7a0] aria-pressed:bg-[#91d7a0] aria-pressed:text-[#111711]"
+            >
+              <Power size={12} />
+              EQ · {eqBypass === null ? t("rail.noBypass") : t(eqBypass ? "vbass.off" : "vbass.on")}
+            </button>
+          </div>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <EqGraph
               configId={eqConfigId}

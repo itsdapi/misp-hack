@@ -14,7 +14,7 @@ import {
 import { canProbeConnection } from "@/lib/device-guard"
 import { computeLayout, mergePositions } from "@/lib/layout"
 import { resolveModificationMode } from "@/lib/mod-target"
-import { resolveNodeConfig } from "@/lib/nodes"
+import { editableBypassValue, resolveNodeConfig } from "@/lib/nodes"
 import type { SnapshotSummary } from "@/lib/snapshots"
 import type {
   BaselineKind,
@@ -505,8 +505,30 @@ export const useStudioStore = create<StudioState>()((set, get) => ({
   toggleModule: (id) => {
     const state = get()
     const entry = state.document?.configs[id]
-    if (!entry || !("is_bypass" in entry.value)) return
-    const next = 1 - entry.value.is_bypass
+    if (!entry) return
+    const bypass = editableBypassValue(entry.value)
+    // Only an explicit 0/1 may be toggled; missing or non-binary values are preserved as-is.
+    if (bypass === null) return
+    const next = 1 - bypass
+    if (entry.kind === "eq") {
+      if (!state.document || state.viewingSnapshot || state.ui.compare === "A") return
+      const current = state.document
+      const updated = produce(current, (draft) => {
+        const target = draft.configs[id]
+        if (target?.kind === "eq") target.value.is_bypass = next
+      })
+      if (updated === current) return
+      if (state.pending) set({ document: updated, future: [] })
+      else {
+        set({
+          document: updated,
+          pending: null,
+          past: [...state.past, current].slice(-HISTORY_LIMIT),
+          future: [],
+        })
+      }
+      return
+    }
     if (entry.kind === "vbass") state.setVBassField(id, "is_bypass", next)
     else if (entry.kind === "mdrc" || entry.kind === "dynamic_eq") {
       state.editDynamics(id, config => { config.is_bypass = next })

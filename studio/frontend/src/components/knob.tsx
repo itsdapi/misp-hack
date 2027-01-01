@@ -87,6 +87,7 @@ export interface KnobProps {
   onEnd: () => void
   onReset: () => void
   ariaLabel?: string
+  title?: string
   /** Optional parameter key for locating/highlighting from Modifications. */
   fieldKey?: string
 }
@@ -111,6 +112,7 @@ export function Knob({
   onEnd,
   onReset,
   ariaLabel,
+  title,
   fieldKey,
 }: KnobProps) {
   const { t } = useI18n()
@@ -264,6 +266,7 @@ export function Knob({
   return (
     <div
       data-mod-field={fieldKey}
+      title={title}
       className={cn("flex h-full flex-none flex-col items-center justify-center gap-0.5 rounded-md", compact ? "w-[76px]" : "w-[92px] min-w-[92px]", disabled && "opacity-50")}
     >
       <div

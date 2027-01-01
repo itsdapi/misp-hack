@@ -4,10 +4,11 @@ import test from "node:test"
 import type { EqConfig, StudioDocument, VBassConfig } from "@/lib/types"
 import { tauriBackend } from "@/lib/backend/tauri"
 import { projectModules } from "@/lib/module-access"
-import { resetEqToFlat } from "@/lib/eq"
+import { hasResponseModel, resetEqToFlat } from "@/lib/eq"
 import stock from "@/lib/demo-stock.json"
 import { createDemoProject } from "@/lib/demo"
 import { diffDocuments } from "@/lib/diff"
+import { editableBypassValue } from "@/lib/nodes"
 import { validateDocument } from "@/lib/validate"
 import {
   selectCanUndo,
@@ -99,7 +100,8 @@ test("flatten uses stock EQ0 for the selected config, is idempotent and undoable
   const before = state().document!
   state().applyConfigEdit("eq-s", resetEqToFlat)
   const flat = state().document!
-  assert.deepEqual(eqValueOf(state(), "eq-s"), stock.configs["eq-737b-62-0"].value)
+  const { is_bypass: _bypass, ...stockFlat } = stock.configs["eq-737b-62-0"].value as EqConfig
+  assert.deepEqual(eqValueOf(state(), "eq-s"), stockFlat)
   assert.equal(flat.configs["eq-b"], before.configs["eq-b"])
   state().applyConfigEdit("eq-s", resetEqToFlat)
   assert.equal(state().document, flat)
@@ -697,6 +699,172 @@ test("preview confirmation setting defaults on, persists locally and survives pr
   assert.equal(values.get("misp-studio.preview-confirm-required"), "true")
 })
 
+test("EQ bypass toggle only exposes explicit 0/1 and preserves legacy or non-binary values", () => {
+  const legacy = makeDoc()
+  const eq = eqValueOfValue(legacy, "eq-s")!
+  assert.equal("is_bypass" in eq, false)
+  assert.equal(editableBypassValue(eq), null)
+  assert.equal(validateDocument(JSON.parse(JSON.stringify(legacy))).ok, true)
+  eq.is_bypass = 2
+  assert.equal(editableBypassValue(eq), null)
+  assert.equal(validateDocument(JSON.parse(JSON.stringify(legacy))).ok, true)
+  eq.is_bypass = 256
+  assert.equal(validateDocument(JSON.parse(JSON.stringify(legacy))).ok, false)
+  eq.is_bypass = 1
+  assert.equal(editableBypassValue(eq), 1)
+  eq.is_bypass = 0
+  assert.equal(editableBypassValue(eq), 0)
+
+  loadFirmwareDoc(makeDoc())
+  let before = useStudioStore.getState().document!
+  useStudioStore.getState().toggleModule("eq-s")
+  assert.equal(useStudioStore.getState().document, before)
+  assert.equal("is_bypass" in eqValueOf(useStudioStore.getState(), "eq-s"), false)
+
+  useStudioStore.getState().applyConfigEdit("eq-s", (draft) => {
+    draft.is_bypass = 2
+  })
+  before = useStudioStore.getState().document!
+  useStudioStore.getState().toggleModule("eq-s")
+  assert.equal(useStudioStore.getState().document, before)
+  assert.equal(eqValueOf(useStudioStore.getState(), "eq-s").is_bypass, 2)
+})
+
+test("EQ bypass toggle edits shared config, affects all references, dirty and undo/redo", () => {
+  const base = makeDoc()
+  for (const cid of ["eq-sh", "eq-s", "eq-b"]) {
+    const entry = base.configs[cid]
+    if (entry.kind === "eq") entry.value.is_bypass = 0
+  }
+  loadFirmwareDoc(base)
+  const state = useStudioStore.getState
+  assert.equal(selectIsDirty(state()), false)
+  const pastBefore = state().past.length
+  state().toggleModule("eq-sh")
+  const edited = state().document!
+  assert.equal(eqValueOf(state(), "eq-sh").is_bypass, 1)
+  const sharedNode = edited.topology.nodes.find((node) => node.id === "n-shared")!
+  for (const mode of edited.modes) {
+    const entry = edited.configs[sharedNode.config[mode]]
+    assert.equal(entry.kind, "eq")
+    if (entry.kind === "eq") assert.equal(entry.value.is_bypass, 1)
+  }
+  assert.equal(selectIsDirty(state()), true)
+  assert.equal(state().past.length, pastBefore + 1)
+  state().undo()
+  assert.equal(eqValueOf(state(), "eq-sh").is_bypass, 0)
+  assert.equal(selectIsDirty(state()), false)
+  state().redo()
+  assert.equal(eqValueOf(state(), "eq-sh").is_bypass, 1)
+})
+
+test("EQ bypass toggle respects A read-only, snapshot view and pending live edits", () => {
+  const base = makeDoc()
+  for (const cid of ["eq-sh", "eq-s", "eq-b"]) {
+    const entry = base.configs[cid]
+    if (entry.kind === "eq") entry.value.is_bypass = 1
+  }
+  loadFirmwareDoc(base)
+  const state = useStudioStore.getState
+  state().setCompare("A")
+  const beforeCompare = state().document!
+  state().toggleModule("eq-s")
+  assert.equal(state().document, beforeCompare)
+  state().setCompare("B")
+
+  state().setViewingSnapshot({
+    meta: { id: "s-eq", kind: "flash", createdAt: 1, note: "view", model: base.device.model, valid: true },
+    document: cloneDoc(base),
+  })
+  const beforeView = state().document!
+  state().toggleModule("eq-s")
+  assert.equal(state().document, beforeView)
+  state().setViewingSnapshot(null)
+
+  state().beginEdit()
+  state().liveUpdateConfig("eq-s", (draft) => {
+    draft.global_gain = 7
+  })
+  const pastBefore = state().past.length
+  state().toggleModule("eq-s")
+  let value = eqValueOf(state(), "eq-s")
+  assert.equal(value.is_bypass, 0, "pending drag value preserved while bypass toggles")
+  assert.equal(value.global_gain, 7)
+  assert.notEqual(state().pending, null, "active drag transaction stays open")
+  state().commitEdit()
+  assert.equal(state().pending, null)
+  assert.equal(state().past.length, pastBefore + 1, "drag + bypass toggle share one undo entry")
+  state().undo()
+  value = eqValueOf(state(), "eq-s")
+  assert.equal(value.is_bypass, 1)
+  assert.equal(value.global_gain, 2)
+})
+
+function eqValueOfValue(doc: StudioDocument, id: string): EqConfig | null {
+  const entry = doc.configs[id]
+  return entry?.kind === "eq" ? entry.value : null
+}
+
+test("advanced HP/LP validation accepts integer orders 0–6 and preserves stock LP6", () => {
+  const doc = makeDoc()
+  const band = doc.configs["eq-s"].kind === "eq"
+    ? doc.configs["eq-s"].value.bands[0] : null
+  assert.ok(band)
+  if (!band) return
+  for (const type of [7, 8]) {
+    band.iir_type = type
+    for (const order of [0, 1, 2, 3, 4, 5, 6, -1, 2.5, 6.5, 7, 24]) {
+      band.gain_db = order
+      const checked = validateDocument(JSON.parse(JSON.stringify(doc)))
+      assert.equal(checked.ok, Number.isInteger(order) && order >= 0 && order <= 6)
+    }
+  }
+
+  // Model validation must not silently normalize factory values on load.
+  const before = JSON.stringify(stock)
+  const checked = validateDocument(JSON.parse(before))
+  assert.equal(checked.ok, true)
+  const loaded = JSON.parse(JSON.stringify(stock)) as StudioDocument
+  const lp6Config = loaded.configs["eq-737b-76-0"]
+  assert.equal(lp6Config.kind, "eq")
+  if (lp6Config.kind !== "eq") return
+  const lp6 = lp6Config.value.bands[11]
+  assert.deepEqual({ type: lp6.iir_type, freq: lp6.freq, gain: lp6.gain_db, q: lp6.q },
+    { type: 8, freq: 4000, gain: 6, q: 0 })
+  assert.equal(hasResponseModel(lp6), true)
+  assert.equal(JSON.stringify(loaded), before)
+})
+
+test("advanced order edits target shared config, preserve raw Q, and undo/redo", () => {
+  const base = makeDoc()
+  const shared = base.configs["eq-sh"]
+  assert.equal(shared.kind, "eq")
+  if (shared.kind !== "eq") return
+  shared.value.bands[10] = { freq: 45, gain_db: 2, q: 0.125, iir_type: 7 }
+  shared.value.bands[11] = { freq: 4000, gain_db: 6, q: 0.375, iir_type: 8 }
+  loadFirmwareDoc(base)
+  const state = useStudioStore.getState
+  state().applyConfigEdit("eq-sh", (draft) => {
+    draft.bands[10].gain_db = 3
+  })
+  const edited = eqValueOf(state(), "eq-sh")
+  assert.equal(edited.bands[10].gain_db, 3)
+  assert.equal(edited.bands[10].q, 0.125)
+  assert.equal(edited.bands[11].gain_db, 6)
+  assert.equal(edited.bands[11].q, 0.375)
+  const node = state().document!.topology.nodes.find((item) => item.id === "n-shared")!
+  for (const mode of state().document!.modes) {
+    const entry = state().document!.configs[node.config[mode]]
+    assert.equal(entry.kind, "eq")
+    if (entry.kind === "eq") assert.equal(entry.value.bands[10].gain_db, 3)
+  }
+  state().undo()
+  assert.equal(eqValueOf(state(), "eq-sh").bands[10].gain_db, 2)
+  assert.equal(eqValueOf(state(), "eq-sh").bands[10].q, 0.125)
+  state().redo()
+  assert.equal(eqValueOf(state(), "eq-sh").bands[10].gain_db, 3)
+})
+
 test("rail power toggles one module without selecting it and respects compare and missing bypass", context => {
   const state = useStudioStore.getState
   const baseline = createDemoProject().baseline
@@ -708,15 +876,17 @@ test("rail power toggles one module without selecting it and respects compare an
     const id = node.config.standard
     if (!id) continue
     const before = state().document!
-    const value = before.configs[id].value
+    const entry = before.configs[id]
+    const value = entry.value
     state().setCompare("A")
     state().toggleModule(id)
     assert.equal(state().document, before)
     state().setCompare("B")
     state().toggleModule(id)
     assert.equal(state().ui.selectedNodeId, selected)
-    if ("is_bypass" in value) {
-      assert.deepEqual(state().document!.configs[id].value, { ...value, is_bypass: 1 - value.is_bypass })
+    const bypass = "is_bypass" in value ? value.is_bypass : undefined
+    if (typeof bypass === "number" && (bypass === 0 || bypass === 1)) {
+      assert.deepEqual(state().document!.configs[id].value, { ...value, is_bypass: 1 - bypass })
       state().undo()
     }
     assert.equal(state().document, before)
