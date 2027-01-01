@@ -47,6 +47,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./studio/packaging/build-worker.ps1 -Python python
 
+      - name: Smoke test packaged Windows worker
+        shell: pwsh
+        run: |
+          $output = '{"op":"check_device","payload":{}}' | ./builds/sidecars/misp-worker.exe
+          if (-not $output) { throw "Packaged worker produced no response" }
+          $response = $output | ConvertFrom-Json
+          if ($response.error -match "No module named") {
+            throw "Packaged worker is missing a Python module: $($response.error)"
+          }
+
       - name: Build Windows x64 installer
         working-directory: studio/frontend
         run: |

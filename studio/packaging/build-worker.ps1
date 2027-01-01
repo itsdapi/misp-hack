@@ -28,11 +28,17 @@ $ErrorActionPreference = 'Stop'
   --specpath (Join-Path $work 'worker') `
   --paths $root `
   --paths (Join-Path $root 'jl-misctools/firmware') `
+  --paths (Join-Path $root 'jl-uboot-tool') `
   --paths (Join-Path $root 'tools/_vendored') `
   --hidden-import tools.stream_tool `
   --hidden-import tools.cfg_tool_probe `
+  --hidden-import tools.hardware.session `
+  --hidden-import tools.hardware.windows.backend `
   --hidden-import tools.hardware.windows.devices `
+  --hidden-import tools.hardware.windows.scsi `
   --hidden-import tools.hardware.windows.usbip `
+  --hidden-import scsiio.common `
+  --hidden-import scsiio.win32port `
   --hidden-import misp.firmware `
   --hidden-import misp.hardware_jobs `
   --hidden-import misp.preview `
