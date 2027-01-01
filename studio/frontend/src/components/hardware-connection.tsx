@@ -56,31 +56,29 @@ export function HardwareConnectionControl() {
           <span>{label}</span>
         </Badge>
       </TooltipHint>
-      <TooltipHint content={isBrowser ? t("hw.connection.browserTitle") : t("hw.connection.probeTitle")}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          className={cn("w-[84px]", checkMode === "background" && "disabled:opacity-100")}
-          disabled={checkMode !== null || isBrowser}
-          aria-busy={isProbing}
-          onClick={() => void check()}
-          aria-label={isProbing ? t("hw.connection.probingAria") : t("hw.connection.detectAria")}
-        >
-          {isProbing ? (
-            <LoaderCircleIcon className="size-3 animate-spin" />
-          ) : (
-            <RefreshCwIcon className="size-3" />
-          )}
-          <span>
-            {isProbing
-              ? t("hw.connection.probingAction")
-              : phase === "idle"
-                ? t("hw.connection.detectAction")
-                : t("hw.connection.retryAction")}
-          </span>
-        </Button>
-      </TooltipHint>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className={cn("w-[84px]", checkMode === "background" && "disabled:opacity-100")}
+        disabled={checkMode !== null || isBrowser}
+        aria-busy={isProbing}
+        onClick={() => void check()}
+        aria-label={isProbing ? t("hw.connection.probingAria") : t("hw.connection.detectAria")}
+      >
+        {isProbing ? (
+          <LoaderCircleIcon className="size-3 animate-spin" />
+        ) : (
+          <RefreshCwIcon className="size-3" />
+        )}
+        <span>
+          {isProbing
+            ? t("hw.connection.probingAction")
+            : phase === "idle"
+              ? t("hw.connection.detectAction")
+              : t("hw.connection.retryAction")}
+        </span>
+      </Button>
     </div>
   )
 }
