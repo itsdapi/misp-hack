@@ -14,12 +14,16 @@ from misp.config_capabilities import (
     EFF_ADJ_CMD,
     EQ_GLOBAL_GAIN_CMD,
     EQ_SEG_CMD,
+    EQ_SPECIAL_CMD,
+    EQ_SPECIAL_SEG_CMD,
     NODE_UUID_EQ,
     build_merge_payload,
     iter_document_configs,
     make_eq_band_payload,
     make_eq_global_gain_payload,
     make_eq_seg_num_payload,
+    make_eq_special_payload,
+    make_eq_special_seg_payload,
     make_vbass_payload,
 )
 from misp.tuning import normalize_document, validate
@@ -40,6 +44,8 @@ __all__ = [
     "make_eq_band_payload",
     "make_eq_global_gain_payload",
     "make_eq_seg_num_payload",
+    "make_eq_special_payload",
+    "make_eq_special_seg_payload",
     "make_vbass_payload",
     "run_preview",
 ]
@@ -91,32 +97,38 @@ def build_preview_batches(
     max_buffer_size: int | None = None,
     merge_limit: int = MAX_MERGE_RECORDS,
 ) -> list[dict[str, Any]]:
-    """Return ordered wire payloads and the records each one carries.
+    """Return wire payloads in original record order with contiguous merges only.
 
-    Merge frames are used only for records marked mergeable (hardware-verified
-    EQ_SEG_CMD across EQ nodes). Non-mergeable records (EQ global gain, EQ
-    segment-count setup, VBass) are always sent as single-node frames.
+    Non-mergeable records (all EQ 0x9/0xA sync frames, VBass, dynamics, media
+    controls) are always sent as single-node frames at their original position.
+    Only adjacent runs of records marked mergeable may be grouped, so batching
+    never reorders per-node header-then-records frames.
     """
     if not merge_supported:
         return [
             {"kind": "single", "payload": record["payload"], "records": [record]}
             for record in records
         ]
-    singles = [
-        {"kind": "single", "payload": record["payload"], "records": [record]}
-        for record in records
-        if not record.get("mergeable")
-    ]
-    mergeable = [record for record in records if record.get("mergeable")]
-    if not mergeable:
-        return singles
-    if len(mergeable) == 1:
-        return singles + [
-            {"kind": "single", "payload": mergeable[0]["payload"], "records": [mergeable[0]]}
-        ]
-    return singles + _merge_chunks(
-        mergeable, max_buffer_size=max_buffer_size, merge_limit=merge_limit
-    )
+    batches: list[dict[str, Any]] = []
+    index = 0
+    while index < len(records):
+        record = records[index]
+        if not record.get("mergeable"):
+            batches.append({"kind": "single", "payload": record["payload"], "records": [record]})
+            index += 1
+            continue
+        end = index
+        while end < len(records) and records[end].get("mergeable"):
+            end += 1
+        run = records[index:end]
+        if len(run) == 1:
+            batches.append({"kind": "single", "payload": run[0]["payload"], "records": [run[0]]})
+        else:
+            batches.extend(_merge_chunks(
+                run, max_buffer_size=max_buffer_size, merge_limit=merge_limit
+            ))
+        index = end
+    return batches
 
 
 class _SerialSession:

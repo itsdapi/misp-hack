@@ -212,6 +212,12 @@ def apply_tuning(raw: bytes, document: dict[str, Any]) -> tuple[bytes, dict[str,
             raise ValueError(f"Incompatible tuning parameters for {cid}")
         if target_value == base_entry["value"]:
             continue
+        if kind == "eq" and "is_bypass" not in target_value:
+            # Legacy project JSON predating preserved EQ bypass: save the
+            # original block unchanged unless an editable field changed.
+            comparable = {**target_value, "is_bypass": base_entry["value"].get("is_bypass")}
+            if comparable == base_entry["value"]:
+                continue
         blocks = source_map["configBlocks"].get(cid) or []
         if not blocks:
             raise ValueError(f"{cid}: no physical block bound to this config")

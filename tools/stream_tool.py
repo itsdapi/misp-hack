@@ -18,6 +18,9 @@ from pathlib import Path
 from typing import Any, Iterable
 
 
+MAX_EQ_ORDER = 6
+
+
 def jbhash16(s: str) -> int:
     h = 5381
     for c in s.encode("utf-8"):
@@ -292,6 +295,7 @@ class StreamFile:
         if len(raw) != 200:
             raise ValueError(f"EQ block size {len(raw)} != 200")
         global_gain = struct.unpack_from("<f", raw, 0)[0]
+        is_bypass = raw[4]
         seg_num = raw[5]
         if seg_num != 12:
             raise ValueError(f"unexpected EQ seg_num {seg_num}")
@@ -302,7 +306,12 @@ class StreamFile:
                 "index": idx, "iir_type": typ, "freq": freq,
                 "gain_db": f32(gain), "q": f32(q),
             })
-        return {"global_gain_db": f32(global_gain), "seg_num": seg_num, "bands": segs}
+        return {
+            "global_gain_db": f32(global_gain),
+            "is_bypass": is_bypass,
+            "seg_num": seg_num,
+            "bands": segs,
+        }
 
     @staticmethod
     def parse_dyneq(raw: bytes) -> dict[str, Any]:
@@ -493,6 +502,8 @@ class StreamFile:
             if not (-60.0 <= gain_db <= 24.0):
                 raise ValueError(f"unreasonable EQ gain {gain_db}")
             gn = float(gain_db)
+        if typ in (7, 8) and not (gn.is_integer() and 0 <= gn <= MAX_EQ_ORDER):
+            raise ValueError(f"EQ order must be an integer from 0 to {MAX_EQ_ORDER}")
         if q is not None:
             if not (0.01 <= q <= 100.0):
                 raise ValueError(f"unreasonable EQ Q {q}")

@@ -374,6 +374,81 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Q must be"):
             validate(document)
 
+    def test_eq_bypass_is_projected_and_preserved_for_legacy_projects(self):
+        document = load_stream(str(SAMPLE))
+        nodes = proto_nodes(document)
+        for name in ("Eq0Media", "EQ74Media", "EQ75Media", "EQ76Media", "EQ77Media", "EQ80Media"):
+            value = document["configs"][nodes[name]["config"]["standard"]]["value"]
+            self.assertEqual(value["is_bypass"], 1 if name == "Eq0Media" else 0)
+
+        raw = SAMPLE.read_bytes()
+        legacy = load_stream(str(SAMPLE))
+        lnodes = proto_nodes(legacy)
+        cid = lnodes["EQ77Media"]["config"]["bass"]
+        del legacy["configs"][cid]["value"]["is_bypass"]
+        validate(legacy)
+        unchanged, _, stats = apply_tuning(raw, legacy)
+        self.assertEqual(unchanged, raw)
+        self.assertEqual(stats["changedConfigCount"], 0)
+
+        legacy["configs"][cid]["value"]["bands"][4]["freq"] += 7
+        changed, _, stats = apply_tuning(raw, legacy)
+        expected = bytearray(raw)
+        sf = StreamFile(raw)
+        off = sf.block_off(sf.find_form("EQ77Media", 1))
+        current_freq = struct.unpack_from("<I", raw, off + 8 + 16 * 4 + 4)[0]
+        struct.pack_into("<I", expected, off + 8 + 16 * 4 + 4, current_freq + 7)
+        self.assertEqual(changed, expected)
+        self.assertEqual(changed[off + 4], raw[off + 4])
+        self.assertEqual(stats["changedConfigCount"], 1)
+        decoded = codecs.decode_value("eq", changed[off:off + 200])
+        self.assertEqual(decoded["is_bypass"], raw[off + 4])
+
+        for bad in (-1, 256, True, 1.5):
+            invalid = load_stream(str(SAMPLE))
+            bad_cid = proto_nodes(invalid)["EQ74Media"]["config"]["standard"]
+            invalid["configs"][bad_cid]["value"]["is_bypass"] = bad
+            with self.assertRaisesRegex(ValueError, "is_bypass"):
+                validate(invalid)
+
+    def test_eq_bypass_toggle_patches_only_header_byte_and_restores(self):
+        raw = SAMPLE.read_bytes()
+        sf = StreamFile(raw)
+        off = sf.block_off(sf.find_form("Eq0Media", 0))
+        self.assertEqual(raw[off + 4], 1)
+        edited = load_stream(str(SAMPLE))
+        cid = proto_nodes(edited)["Eq0Media"]["config"]["standard"]
+        self.assertEqual(edited["configs"][cid]["value"]["is_bypass"], 1)
+        edited["configs"][cid]["value"]["is_bypass"] = 0
+        changed, _, stats = apply_tuning(raw, edited)
+        expected = bytearray(raw)
+        expected[off + 4] = 0
+        self.assertEqual(changed, bytes(expected))
+        self.assertEqual(stats["changedConfigCount"], 1)
+        self.assertEqual(stats["changedByteRanges"], 1)
+        restored, _, restore_stats = apply_tuning(changed, load_stream(str(SAMPLE)))
+        self.assertEqual(restored, raw)
+        self.assertEqual(restore_stats["changedConfigCount"], 1)
+        self.assertEqual(restore_stats["changedByteRanges"], 1)
+
+    def test_advanced_eq_order_range(self):
+        document = load_stream(str(SAMPLE))
+        cid = proto_nodes(document)["EQ77Media"]["config"]["standard"]
+        band = document["configs"][cid]["value"]["bands"][10]
+        self.assertEqual((band["iir_type"], band["gain_db"]), (7, 3.0))
+        validate(document)
+        for bad in (-1, 2.5, 7, 24, 25, float("inf"), float("nan")):
+            band["gain_db"] = bad
+            with self.assertRaisesRegex(ValueError, "order"):
+                validate(document)
+        for good in range(7):
+            band["gain_db"] = good
+            validate(document)
+        # Stock LP6 (type 8, order 6) loads and validates unchanged.
+        lp6 = document["configs"][proto_nodes(document)["EQ76Media"]["config"]["standard"]]["value"]["bands"][11]
+        self.assertEqual((lp6["iir_type"], lp6["gain_db"]), (8, 6.0))
+        validate(document)
+
     def test_project_roundtrip(self):
         document = load_stream(str(SAMPLE))
         document["name"] = "测试工程"

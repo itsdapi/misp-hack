@@ -21,8 +21,9 @@ EQ_SEG_NUM_CMD = 0x3
 EQ_SEG_CMD = 0x7
 EQ_GLOBAL_GAIN_CMD = 0x8
 EQ_IS_BYPASS_CMD = 0x2
+EQ_SPECIAL_CMD = 0x9
+EQ_SPECIAL_SEG_CMD = 0xA
 
-DEFAULT_ONLINE_EQ_SEGMENTS = 10
 VBASS_FIELDS = ("is_bypass", "ratio", "boost", "fc", "keep_low_freq")
 # The verified live VBass frame carries the seven reserved stock ints (all 30)
 # after the five tunable fields.
@@ -44,16 +45,33 @@ def eq_record_payload(node_name: str, sub_cmd: int, data: bytes) -> bytes:
     )
 
 
-def make_eq_band_payload(node_name: str, band: dict[str, Any]) -> bytes:
-    data = struct.pack(
+def _pack_eq_band(index: int, band: dict[str, Any]) -> bytes:
+    return struct.pack(
         "<HHiff",
-        int(band.get("index", 0)) & 0xFFFF,
+        int(index) & 0xFFFF,
         int(band["iir_type"]) & 0xFFFF,
         int(round(float(band["freq"]))),
         float(band["gain_db"]),
         float(band["q"]),
     )
-    return eq_record_payload(node_name, EQ_SEG_CMD, data)
+
+
+def make_eq_band_payload(node_name: str, band: dict[str, Any]) -> bytes:
+    """Legacy single-band EQ_SEG_CMD (0x7) payload; protocol helper only."""
+    index = int(band.get("index", 0))
+    return eq_record_payload(node_name, EQ_SEG_CMD, _pack_eq_band(index, band))
+
+
+def make_eq_special_payload(node_name: str, is_bypass: int, global_gain: float, seg_num: int) -> bytes:
+    """EQ_SPECIAL_CMD (0x9): preserved bypass, global gain and record count."""
+    data = struct.pack("<ifi", int(is_bypass), float(global_gain), int(seg_num))
+    return eq_record_payload(node_name, EQ_SPECIAL_CMD, data)
+
+
+def make_eq_special_seg_payload(node_name: str, bands: list[dict[str, Any]]) -> bytes:
+    """EQ_SPECIAL_SEG_CMD (0xA): all band records in original slot order."""
+    data = b"".join(_pack_eq_band(index, band) for index, band in enumerate(bands))
+    return eq_record_payload(node_name, EQ_SPECIAL_SEG_CMD, data)
 
 
 def make_eq_global_gain_payload(node_name: str, gain_db: float) -> bytes:
@@ -99,19 +117,19 @@ def build_merge_payload(records: list[bytes], chunk_size: int = 60) -> list[byte
 def _expand_eq(wire_name: str, node: dict[str, Any], config_id: str, value: dict[str, Any]) -> dict[str, Any]:
     node_id = node["id"]
     bands = value["bands"]
-    # The firmware online EQ cache defaults to 10 segments. Writing indices
-    # >= 10 without a safe resize can corrupt memory and reset/mute the speaker,
-    # so live Preview only sends bands 0..9; the remaining bands stay editable
-    # in the Document and are written by the offline/flash path.
-    live_bands = bands[:DEFAULT_ONLINE_EQ_SEGMENTS]
-    records: list[dict[str, Any]] = [
+    # Preview mirrors the verified full-table RAM sequence: one non-mergeable
+    # 0x9 header (preserved bypass, global gain, record count), then one
+    # non-mergeable 0xA frame with every record in original slot order.
+    records = [
         {
             "node": node_id,
             "nodeName": wire_name,
             "nodeType": node["type"],
             "configId": config_id,
-            "fields": ["global_gain"],
-            "payload": make_eq_global_gain_payload(wire_name, value["global_gain"]),
+            "fields": ["is_bypass", "global_gain", "seg_num"],
+            "payload": make_eq_special_payload(
+                wire_name, value["is_bypass"], value["global_gain"], len(bands)
+            ),
             "mergeable": False,
             "cardinality": 1,
         },
@@ -120,40 +138,12 @@ def _expand_eq(wire_name: str, node: dict[str, Any], config_id: str, value: dict
             "nodeName": wire_name,
             "nodeType": node["type"],
             "configId": config_id,
-            "fields": ["seg_num"],
-            "payload": make_eq_seg_num_payload(wire_name, len(live_bands)),
+            "fields": [f"bands[{index}]" for index in range(len(bands))],
+            "payload": make_eq_special_seg_payload(wire_name, bands),
             "mergeable": False,
             "cardinality": 1,
         },
     ]
-    for index, band in enumerate(live_bands):
-        records.append({
-            "node": node_id,
-            "nodeName": wire_name,
-            "nodeType": node["type"],
-            "configId": config_id,
-            "fields": [f"bands[{index}]"],
-            "payload": make_eq_band_payload(wire_name, {**band, "index": index}),
-            "mergeable": True,
-            "cardinality": 1,
-        })
-    warnings: list[str] = []
-    skipped: list[dict[str, Any]] = []
-    if len(bands) > DEFAULT_ONLINE_EQ_SEGMENTS:
-        skipped_bands = [f"bands[{i}]" for i in range(DEFAULT_ONLINE_EQ_SEGMENTS, len(bands))]
-        skipped.append({
-            "node": wire_name,
-            "type": node["type"],
-            "fields": skipped_bands,
-            "reason": (
-                f"Online EQ cache supports only the first {DEFAULT_ONLINE_EQ_SEGMENTS} bands (bands 0-9); "
-                "bands 10-11 are not included in live Preview, but remain editable, saveable, and flashable."
-            ),
-        })
-        warnings.append(
-            f"{wire_name}: online EQ supports only the first {DEFAULT_ONLINE_EQ_SEGMENTS} bands; "
-            "bands 10-11 were skipped for live Preview (still editable and flashable)."
-        )
     return {
         "records": records,
         "scope": {
@@ -161,10 +151,15 @@ def _expand_eq(wire_name: str, node: dict[str, Any], config_id: str, value: dict
             "name": wire_name,
             "type": node["type"],
             "configId": config_id,
-            "fields": ["global_gain", "seg_num", f"bands[0..{len(live_bands) - 1}]"],
+            "fields": [
+                "is_bypass",
+                "global_gain",
+                "seg_num",
+                f"bands[0..{len(bands) - 1}]",
+            ],
         },
-        "warnings": warnings,
-        "skipped": skipped,
+        "warnings": [],
+        "skipped": [],
     }
 
 
@@ -267,6 +262,17 @@ def iter_document_configs(document: dict[str, Any], mode: str) -> dict[str, Any]
         if kind == "mdrc" and value["way_num"] != 2:
             reason = "Three-way MDRC needs a firmware reload. Live preview skipped this node."
             skipped.append({"node": wire_name, "type": node_type, "fields": list(value), "reason": reason})
+            warnings.append(f"{wire_name}: {reason}")
+            continue
+        # Old project JSON predating preserved EQ bypass must never guess the
+        # raw header byte; skip the whole EQ instead of using an unsafe fallback.
+        if kind == "eq" and "is_bypass" not in value:
+            fields = ["is_bypass", "global_gain", f"bands[0..{len(value['bands']) - 1}]"]
+            reason = (
+                "EQ config is missing the preserved is_bypass value; live Preview skipped this "
+                "EQ instead of guessing bypass. Re-import the source firmware to restore it."
+            )
+            skipped.append({"node": wire_name, "type": node_type, "fields": fields, "reason": reason})
             warnings.append(f"{wire_name}: {reason}")
             continue
         expander = KIND_EXPANDERS.get(kind or "")

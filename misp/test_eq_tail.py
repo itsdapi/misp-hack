@@ -2,9 +2,20 @@ import unittest
 
 from misp import firmware
 from tools.audit_eq_tail import STOCK, audit
+from tools.stream_tool import StreamFile
 
 
 class EqTailTests(unittest.TestCase):
+    def test_patch_order_range(self):
+        stream = StreamFile(firmware.detect_image_layout(STOCK.read_bytes()).stream)
+        for slot in (10, 11):
+            for order in range(7):
+                stream.set_eq_band("EQ77Media", 0, slot, gain_db=order)
+            for order in (-1, 1.5, 7, 24):
+                with self.assertRaisesRegex(ValueError, "order"):
+                    stream.set_eq_band("EQ77Media", 0, slot, gain_db=order)
+        stream.set_eq_band("EQ77Media", 0, 0, gain_db=24)
+
     def test_stock_tail_edits_are_reversible_and_confined_to_the_field(self):
         raw = firmware.detect_image_layout(STOCK.read_bytes()).stream
         result = audit(raw)

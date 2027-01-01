@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import json
 import secrets
+import struct
 from datetime import datetime, timezone
 from pathlib import Path
 
+from misp.config_capabilities import EFF_ADJ_CMD, EQ_SPECIAL_CMD, NODE_UUID_EQ
 from misp.sound_flash import work_root
 
 KEEP = 100
@@ -57,10 +59,17 @@ def _compare(root: Path, document, mode, trace):
         if not event["sent"]:
             continue
         for record in event["records"]:
-            if record["fields"] == ["seg_num"]:
-                name = record["nodeName"]
-                counts[name] = {"flash": len(before[name]["bands"]) if name in before else None,
-                                "sent": int.from_bytes(record["payload"][-4:], "little")}
+            payload = record.get("payload")
+            if not isinstance(payload, (bytes, bytearray)) or len(payload) < 40:
+                continue
+            if (struct.unpack_from("<I", payload, 0)[0] != EFF_ADJ_CMD
+                    or struct.unpack_from("<HH", payload, 4) != (NODE_UUID_EQ, 0)
+                    or struct.unpack_from("<I", payload, 24)[0] != EQ_SPECIAL_CMD):
+                continue
+            _bypass, _gain, sent = struct.unpack_from("<ifi", payload, 28)
+            name = record["nodeName"]
+            counts[name] = {"flash": len(before[name]["bands"]) if name in before else None,
+                            "sent": sent}
     return {"status": "compared", "job": job.name, "flashStatus": result["status"],
             "targetSha256": result.get("targetSha256"), "eqSegmentCounts": counts,
             "requestedChanges": list(_changes({k: before.get(k) for k in requested}, requested)),

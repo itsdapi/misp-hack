@@ -19,7 +19,7 @@ from typing import Any
 
 from functools import partial
 from misp import profile, media_effects
-from tools.stream_tool import StreamFile, f32
+from tools.stream_tool import MAX_EQ_ORDER, StreamFile, f32
 
 EQ_BAND_COUNT = 12
 EQ_BLOCK_SIZE = 200
@@ -62,6 +62,10 @@ def validate_eq_value(value: Any, where: str = "eq") -> None:
     gain = value.get("global_gain")
     if not _is_number(gain) or not -60 <= gain <= 24:
         raise ValueError(f"{where}: invalid global_gain")
+    if "is_bypass" in value:
+        bypass = value["is_bypass"]
+        if not _is_int(bypass) or not 0 <= bypass <= 255:
+            raise ValueError(f"{where}: invalid is_bypass")
     bands = value.get("bands")
     if not isinstance(bands, list) or len(bands) != EQ_BAND_COUNT:
         raise ValueError(f"{where}: expected {EQ_BAND_COUNT} bands for a fixed 200-byte EQ block")
@@ -73,10 +77,13 @@ def validate_eq_value(value: Any, where: str = "eq") -> None:
             raise ValueError(f"{where}: invalid frequency")
         if not _is_number(q) or not 0 <= q <= 100:
             raise ValueError(f"{where}: invalid Q")
-        if not _is_number(gain_db) or not -60 <= gain_db <= 24:
-            raise ValueError(f"{where}: invalid gain")
         if not _is_int(kind) or not 0 <= kind <= 8:
             raise ValueError(f"{where}: invalid iir_type")
+        if kind in (7, 8):
+            if not _is_number(gain_db) or gain_db != int(gain_db) or not 0 <= gain_db <= MAX_EQ_ORDER:
+                raise ValueError(f"{where}: EQ order must be an integer from 0 to {MAX_EQ_ORDER}")
+        elif not _is_number(gain_db) or not -60 <= gain_db <= 24:
+            raise ValueError(f"{where}: invalid gain")
         if 2 <= kind <= 6 and q < 0.01:
             raise ValueError(f"{where}: Q must be >= 0.01 for peak/shelf filters")
 
@@ -245,6 +252,7 @@ def decode_value(kind: str, raw_block: bytes) -> dict[str, Any]:
         eq = StreamFile.parse_eq(raw_block)
         return {
             "global_gain": eq["global_gain_db"],
+            "is_bypass": eq["is_bypass"],
             "bands": [
                 {
                     "freq": band["freq"],
@@ -277,6 +285,8 @@ def patch_block(
     if kind == "eq":
         if target_value["global_gain"] != base_value["global_gain"]:
             struct.pack_into("<f", buf, 0, float(target_value["global_gain"]))
+        if "is_bypass" in target_value and target_value["is_bypass"] != base_value.get("is_bypass"):
+            struct.pack_into("<B", buf, 4, int(target_value["is_bypass"]))
         base_bands = base_value["bands"]
         target_bands = target_value["bands"]
         for index, band in enumerate(target_bands):
@@ -314,6 +324,8 @@ def values_match(kind: str, decoded: dict[str, Any], target: dict[str, Any]) -> 
         return decoded == quantized(target)
     if kind == "eq":
         if f32(float(decoded["global_gain"])) != f32(float(target["global_gain"])):
+            return False
+        if "is_bypass" in target and int(decoded["is_bypass"]) != int(target["is_bypass"]):
             return False
         if len(decoded["bands"]) != len(target["bands"]):
             return False
