@@ -3,12 +3,22 @@ import { useMemo } from "react"
 import { HardwareConnectionControl } from "@/components/hardware-connection"
 import { TooltipHint } from "@/components/ui/tooltip"
 import { useI18n } from "@/i18n"
+import { APP_COMMIT, APP_VERSION } from "@/lib/app-info"
 import { diffDocuments, totalChangeRows } from "@/lib/diff"
 import { modeLabel } from "@/lib/types"
 import { selectIsDirty, useStudioStore } from "@/store/studio"
 
 function baseName(path: string) {
   return path.split(/[\\/]/).pop() ?? path
+}
+
+function VersionLabel() {
+  const { t } = useI18n()
+  return (
+    <TooltipHint content={t("status.versionCommit", { commit: APP_COMMIT })}>
+      <span className="shrink-0 border-l border-border pl-2 tabular-nums">v{APP_VERSION}</span>
+    </TooltipHint>
+  )
 }
 
 export function StatusBar() {
@@ -33,6 +43,7 @@ export function StatusBar() {
       <footer className="flex h-[27px] shrink-0 items-center border-t border-border bg-[#101212] px-3 text-[9px] text-muted-foreground">
         <div className="flex-1" />
         <HardwareConnectionControl />
+        <VersionLabel />
       </footer>
     )
   }
@@ -125,6 +136,7 @@ export function StatusBar() {
         </TooltipHint>
       ) : null}
       <HardwareConnectionControl />
+      <VersionLabel />
     </footer>
   )
 }

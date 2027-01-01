@@ -228,6 +228,7 @@ export const zh = {
   "status.unsaved": "未保存",
   "status.saved": "已保存",
   "status.error": "错误：{error}",
+  "status.versionCommit": "提交 {commit}",
 
   // Close confirm dialog
   "closeDialog.title.default": "有尚未保存的修改",

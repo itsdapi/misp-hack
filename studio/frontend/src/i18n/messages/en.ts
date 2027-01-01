@@ -232,6 +232,7 @@ export const en: Record<MessageKey, string> = {
   "status.unsaved": "Unsaved",
   "status.saved": "Saved",
   "status.error": "Error: {error}",
+  "status.versionCommit": "Commit {commit}",
 
   // Close confirm dialog
   "closeDialog.title.default": "Unsaved changes",

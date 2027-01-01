@@ -320,6 +320,12 @@ fi
 echo "Notarization is not performed by this script."
 
 MACOS_CONFIG="$ROOT/studio/src-tauri/tauri.macos.release.conf.json"
+VERSION_ARGS=()
+if [ -n "${MISP_STUDIO_VERSION:-}" ]; then
+  VERSION_CONFIG="$ROOT/builds/overnight/macos/tauri.version.conf.json"
+  printf '{"version":"%s"}\n' "$MISP_STUDIO_VERSION" > "$VERSION_CONFIG"
+  VERSION_ARGS=(--config "$VERSION_CONFIG")
+fi
 (
   cd "$ROOT/studio/frontend"
   /usr/bin/env \
@@ -336,8 +342,11 @@ MACOS_CONFIG="$ROOT/studio/src-tauri/tauri.macos.release.conf.json"
     MISP_ROOT="$ROOT" \
     MISP_PYTHON="$PYTHON_BIN" \
     PYTHON="$PYTHON_BIN" \
+    MISP_STUDIO_VERSION="${MISP_STUDIO_VERSION:-}" \
+    MISP_STUDIO_COMMIT="${MISP_STUDIO_COMMIT:-}" \
     npm run tauri -- build \
       --config "$MACOS_CONFIG" \
+      ${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"} \
       --target "$TRIPLE" \
       --bundles app \
       -- --locked
