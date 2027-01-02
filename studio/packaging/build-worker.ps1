@@ -36,7 +36,7 @@ $ErrorActionPreference = 'Stop'
   --hidden-import tools.hardware.windows.backend `
   --hidden-import tools.hardware.windows.devices `
   --hidden-import tools.hardware.windows.scsi `
-  --hidden-import tools.hardware.windows.usbip `
+  --hidden-import tools.hardware.windows.cdc `
   --hidden-import scsiio.common `
   --hidden-import scsiio.win32port `
   --hidden-import misp.firmware `
@@ -86,7 +86,7 @@ Write-Host "Tauri externalBin sidecar: $sidecar"
   --hidden-import tools.hardware.session `
   --hidden-import tools.hardware.windows.devices `
   --hidden-import tools.hardware.windows.scsi `
-  --hidden-import tools.hardware.windows.usbip `
+  --hidden-import tools.hardware.windows.cdc `
   --hidden-import tools.cfg_tool_probe `
   --hidden-import misp.sound_flash `
   --hidden-import misp.firmware `

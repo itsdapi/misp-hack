@@ -15,7 +15,7 @@ restore
     Write only the differing international stream sectors over UBOOT, verify
     the readback, then reset.  Requires an existing UBOOT interface
     (``4c4a:3442`` / ``BR28 UBOOT1.00``); use ``--switch`` only if the normal
-    mode ``3654:4655`` interface is present and shared with usbipd-win.
+    mode ``3654:4655`` interface is available on a Windows COM port.
 patch-backup
     Offline: replace the six stream sectors in a full 2 MiB dump (for example
     one read with an external SPI programmer) with the good international
@@ -106,7 +106,8 @@ def _find_uboot(switch: bool):
     paths = backend.find_paths()
     if not paths and switch:
         print(backend.request_uboot(), flush=True)
-        paths = backend.find_paths()
+        from tools.hardware.core import wait_for_uboot
+        return wait_for_uboot(backend.find_paths, 8)
     if len(paths) > 1:
         raise RuntimeError("Multiple UBOOT interfaces found; connect only the target speaker.")
     return paths[0] if paths else None

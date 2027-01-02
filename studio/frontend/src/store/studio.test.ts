@@ -279,7 +279,7 @@ test("shared USB status coalesces overlapping checks and skips active extraction
     else Reflect.deleteProperty(globalThis, "window")
     useStudioStore.setState(initial)
   })
-  const response = { ok: true, data: { state: "normal-shared", busid: "2-8" } }
+  const response = { ok: true, data: { state: "normal", busid: "COM4" } }
   const request = context.mock.method(tauriBackend, "request", async () => response)
 
   const first = initial.checkUsbDevice(true)

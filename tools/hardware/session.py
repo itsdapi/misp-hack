@@ -19,30 +19,21 @@ def extraction_args(args: list[str]) -> list[str]:
 
 
 def preflight() -> dict[str, Any]:
-    """Read-only check that the normal-mode speaker is exported or UBOOT exists."""
+    """Enumerate normal and UBOOT interfaces without opening the serial port."""
     prepare_module_paths()
     backend = select_backend()
-    if backend.normal_paths is not None:
-        disks = backend.find_paths()
-        normal = backend.normal_paths()
-        # A desktop app may see the serial interface before libusb is granted
-        # access. Only the elevated session may switch modes or open the disk.
-        ports = find_speaker_ports()
-        if len(disks) + max(len(normal), len(ports)) != 1:
-            raise ValueError("Connect exactly one Sound Party speaker.")
-        if disks:
-            return {"ok": True, "state": "uboot"}
-        return {"ok": True, "state": "normal", "busid": (normal or ports)[0]}
     try:
-        paths = backend.find_paths()
+        disks = backend.find_paths()
     except OSError as error:
         raise ValueError(f"Failed to enumerate UBOOT disks: {error}") from None
-    if len(paths) > 1:
-        raise ValueError("Multiple UBOOT interfaces found; connect only one target speaker.")
-    if len(paths) == 1:
+    # On libusb platforms serial discovery can work before USB access is granted.
+    ports = find_speaker_ports()
+    normal = backend.normal_paths() if backend.normal_paths and backend.normal_paths is not find_speaker_ports else ports
+    if len(disks) + max(len(normal), len(ports)) != 1:
+        raise ValueError("Connect exactly one Sound Party speaker.")
+    if disks:
         return {"ok": True, "state": "uboot"}
-
-    return backend.shared_preflight()
+    return {"ok": True, "state": "normal", "busid": (normal or ports)[0]}
 
 
 def prepare_module_paths() -> None:

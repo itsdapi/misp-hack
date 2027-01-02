@@ -17,7 +17,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('devices', help='list present matching disk interfaces without opening them')
-    commands.add_parser('ready', help='check normal-mode USB readiness without rebooting (macOS/Linux)')
+    commands.add_parser('ready', help='check normal-mode USB readiness without rebooting')
     commands.add_parser('enter', help='request UBOOT using the host backend')
     commands.add_parser('probe', help='perform a standard SCSI INQUIRY on a matching interface')
     dump = commands.add_parser('dump', help='read flash twice, save one verified image and reset the speaker')

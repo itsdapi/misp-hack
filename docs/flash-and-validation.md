@@ -8,11 +8,10 @@ Run commands from the repository root.
 
 ## Windows Hardware Prerequisites
 
-**Start with the speaker powered off. Connect it directly to Windows with a USB data cable and leave the power button alone.** Wait until Windows detects exactly one Xiaomi Sound Party (MDZ-39-DB) as USB `3654:4655`. Its serial port can be any COM number. Leave the cable connected while switching modes, backing up or flashing.
+Connect one powered speaker directly with a USB data cable. Keep it connected throughout backup and flashing. Windows uses its COM port (USB `3654:4655`) to enter UBOOT and the native storage driver for flash access. No USB sharing is required.
 
-- Tested with Windows 11 x64, Python 3.14.2 and [usbipd-win 5.3](https://github.com/dorssel/usbipd-win/releases). The local usbipd-win service handles the switch to UBOOT; Windows then reads and writes flash through its native storage driver.
 - Install dependencies from the repository root: `python -m pip install pyserial PyYAML pycryptodomex tqdm`.
-- Use an **administrator PowerShell** for backup and flash operations. Run `usbipd list` and find the single line for `3654:4655`. If it says `Not shared`, run `usbipd bind --busid <BUSID>`. The workflow expects the device to show as `Shared`. Keep the Windows serial and storage drivers installed.
+- Run `python tools/uboot.py ready` to verify the serial identity without rebooting. Use **administrator PowerShell** for backup and flash operations.
 - For a hardware write, keep a fresh, verified **2 MiB backup of the same speaker** as the build baseline. Use a compatible tuning JSON from this repository's tools or examples. The flash input is the generated `*_flash_plan.json` together with its baseline and target images at the paths recorded in the plan. The tool checks the live baseline of every target sector before erasing any sector.
 
 ## Back Up the Speaker
@@ -63,9 +62,9 @@ Get-FileHash builds/tuning/my_tune_stream.bin, builds/tuning/my_tune_readback.bi
 
 | Problem | What to check |
 |---|---|
-| No `3654:4655` in `usbipd list` | Keep the power button untouched; verify the USB data cable, host port and USB enumeration. |
-| Speaker is `Not shared` | Run `usbipd bind --busid <BUSID>` in administrator PowerShell for the current bus ID. |
-| No UBOOT after the switch | Check `usbipd list`; appearance of `4c4a:3442` determines whether the switch succeeded. |
+| No speaker COM port | Check power, USB data cable and Device Manager for `3654:4655`. |
+| COM port busy | Close any other preview or serial client and retry readiness. |
+| No UBOOT after the switch | Check Device Manager for `4c4a:3442` before retrying. |
 | UBOOT appears, disk cannot be opened | Check administrator privileges and confirm Windows uses its storage driver for UBOOT. |
 | Baseline mismatch | Take a new verified backup and build from that image; the flasher stops before erase. |
 | Write or readback failure | Stop and keep the cable connected; preserve the original backup and captures before recovering. |
@@ -117,7 +116,7 @@ On Linux the following stages need hardware validation. On macOS use the Termina
 
 On macOS, `./tools/hardware/macos/backup.command` runs the backup with sudo and libusb (`dump --switch --detach`).
 
-The [hardware package](../tools/hardware/) is shared by the CLI and Studio. `backend.py` selects the host implementation; each of `windows/`, `macos/` and `linux/` defines its capabilities and driver handling. macOS and Linux share the USB protocol in `transports/libusb.py`; Windows uses its own SCSI and USB/IP modules. `session.py` handles discovery, loader lifetime, keepalive and reset; `core.py` verifies device identity, backups and sector writes. Studio decides which tuning changes to apply in `misp/sound_flash.py`.
+The [hardware package](../tools/hardware/) is shared by the CLI and Studio. `backend.py` selects the host implementation; each of `windows/`, `macos/` and `linux/` defines its capabilities and driver handling. macOS and Linux share the USB protocol in `transports/libusb.py`; Windows uses its own SCSI and CDC modules. `session.py` handles discovery, loader lifetime, keepalive and reset; `core.py` verifies device identity, backups and sector writes. Studio decides which tuning changes to apply in `misp/sound_flash.py`.
 
 ## Validation Results
 

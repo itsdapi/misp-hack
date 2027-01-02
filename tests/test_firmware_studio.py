@@ -177,7 +177,7 @@ class FakeHardwareTests(unittest.TestCase):
 
     def test_extract_job_with_fake_runner(self):
         with tempfile.TemporaryDirectory() as temp:
-            with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True, "state": "normal-shared"}):
+            with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True, "state": "normal"}):
                 prepared = hardware_jobs.extract_prepare(temp)
             job_path = Path(prepared["jobPath"])
             firmware_path = Path(prepared["firmwarePath"])
@@ -240,7 +240,7 @@ class FakeHardwareTests(unittest.TestCase):
 
     def test_extract_rejects_mismatched_backups(self):
         with tempfile.TemporaryDirectory() as temp:
-            with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True, "state": "normal-shared"}):
+            with patch.object(hardware_jobs, "_preflight_device", return_value={"ok": True, "state": "normal"}):
                 prepared = hardware_jobs.extract_prepare(temp)
             job_path = Path(prepared["jobPath"])
             firmware_path = Path(prepared["firmwarePath"])

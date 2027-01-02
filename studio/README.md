@@ -86,7 +86,7 @@ hdiutil verify MISP-Studio-macOS-arm64.dmg
 ## 故障排查
 
 - **开发窗口打不开**。检查端口 5173、Python 解释器和 Rust 工具链。Mac 可执行 `bash studio/packaging/build-desktop.sh --help`。
-- **找不到设备**。检查 USB 数据线。Windows 查看 `usbipd list`，Mac 查看 `ioreg -p IOUSB -w0`。如果 Mac 拒绝打开终端，在「隐私与安全性 → 自动化」检查授权。
+- **找不到设备**。检查 USB 数据线。Windows 开机后查看设备管理器中的 COM 端口，Mac 查看 `ioreg -p IOUSB -w0`。如果 Mac 拒绝打开终端，在「隐私与安全性 → 自动化」检查授权。
 - **刷入后未确认复位**。先检查普通 USB 设备是否重新出现，保留备份和任务日志，避免立即重刷。Mac 的[真机验证](../docs/flash-and-validation.md#apple-silicon-test-results)覆盖终端和 Python 后端，桌面界面全流程仍待验证。
 
 <details>
@@ -118,9 +118,9 @@ GitHub Actions 并行构建 Windows x64 和 macOS Apple Silicon 版本。两个�
 
 | 文件 | 用途 |
 | --- | --- |
-| `MISP-Studio-Windows-x64-setup.exe` | Windows 安装包 |
-| `MISP-Studio-Windows-x64-portable.zip` | Windows 便携包，完整解压后运行 `misp-studio.exe` |
-| `MISP-Studio-macOS-arm64.dmg` | Apple Silicon 安装包，使用临时签名，未经 Apple 公证 |
-| `MISP-Studio-macOS-arm64.dmg.sha256` | DMG 的 SHA-256 校验文件 |
+| `MISP-Studio-<tag>-Windows-x64-setup.exe` | Windows 安装包 |
+| `MISP-Studio-<tag>-Windows-x64-portable.zip` | Windows 便携包，完整解压后运行 `misp-studio.exe` |
+| `MISP-Studio-<tag>-macOS-arm64.dmg` | Apple Silicon 安装包，使用临时签名，未经 Apple 公证 |
+| `MISP-Studio-<tag>-macOS-arm64.dmg.sha256` | DMG 的 SHA-256 校验文件 |
 
 两个平台的应用都包含 Python worker 和硬件助手。PR 和手动运行只上传 Actions 构建产物。重新运行新 tag 对应的发布任务时，工作流只补充缺失附件，保留已有文件。

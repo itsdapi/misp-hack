@@ -9,6 +9,9 @@ on:
 
 permissions: {}
 
+env:
+  MISP_STUDIO_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.1' }}
+
 concurrency:
   group: desktop-release-${{ github.ref }}
   cancel-in-progress: false
@@ -60,7 +63,6 @@ jobs:
       - name: Build Windows x64 installer
         working-directory: studio/frontend
         env:
-          MISP_STUDIO_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.1' }}
           MISP_STUDIO_COMMIT: ${{ github.sha }}
         run: |
           $env:TAURI_FRONTEND_PATH = $PWD.Path
@@ -80,14 +82,15 @@ jobs:
           }
 
           New-Item -ItemType Directory release-files | Out-Null
-          Copy-Item -LiteralPath $installers[0].FullName -Destination release-files/MISP-Studio-Windows-x64-setup.exe
+          $prefix = "release-files/MISP-Studio-$env:MISP_STUDIO_VERSION-Windows-x64"
+          Copy-Item -LiteralPath $installers[0].FullName -Destination "$prefix-setup.exe"
           Compress-Archive -LiteralPath "$output/misp-studio.exe", 'builds/sidecars/misp-worker.exe', `
             'builds/sidecars/misp-hardware-helper.exe' `
-            -DestinationPath release-files/MISP-Studio-Windows-x64-portable.zip
+            -DestinationPath "$prefix-portable.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-x64-release
+          name: windows-x64-release-${{ env.MISP_STUDIO_VERSION }}
           path: release-files/
           if-no-files-found: error
 
@@ -136,7 +139,6 @@ jobs:
 
       - name: Build macOS arm64 DMG
         env:
-          MISP_STUDIO_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.1' }}
           MISP_STUDIO_COMMIT: ${{ github.sha }}
         run: PYTHON=python3 bash studio/packaging/build-desktop.sh -Mode release
 
@@ -172,12 +174,19 @@ jobs:
             --helper "$app/Contents/MacOS/misp-hardware-helper" \
             --work "$RUNNER_TEMP/misp-mounted-smoke"
 
+      - name: Collect versioned macOS release files
+        run: |
+          set -euo pipefail
+          dmg="MISP-Studio-${MISP_STUDIO_VERSION}-macOS-arm64.dmg"
+          mkdir release-files
+          cp builds/release/MISP-Studio-macOS-arm64.dmg "release-files/$dmg"
+          cd release-files
+          shasum -a 256 "$dmg" > "$dmg.sha256"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: macos-arm64-release
-          path: |
-            builds/release/MISP-Studio-macOS-arm64.dmg
-            builds/release/MISP-Studio-macOS-arm64.dmg.sha256
+          name: macos-arm64-release-${{ env.MISP_STUDIO_VERSION }}
+          path: release-files/
           if-no-files-found: error
 
   publish:
@@ -191,12 +200,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: windows-x64-release
+          name: windows-x64-release-${{ env.MISP_STUDIO_VERSION }}
           path: release-files
 
       - uses: actions/download-artifact@v4
         with:
-          name: macos-arm64-release
+          name: macos-arm64-release-${{ env.MISP_STUDIO_VERSION }}
           path: release-files
 
       - name: Publish both desktop builds to one release
@@ -207,10 +216,10 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          dmg=MISP-Studio-macOS-arm64.dmg
+          dmg="MISP-Studio-${TAG_NAME}-macOS-arm64.dmg"
           assets=(
-            MISP-Studio-Windows-x64-setup.exe
-            MISP-Studio-Windows-x64-portable.zip
+            "MISP-Studio-${TAG_NAME}-Windows-x64-setup.exe"
+            "MISP-Studio-${TAG_NAME}-Windows-x64-portable.zip"
             "$dmg"
             "$dmg.sha256"
           )

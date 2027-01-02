@@ -19,7 +19,6 @@ class Backend:
     find_paths: Callable[[], list[str]]
     open_device: Callable[[str], ContextManager[ScsiDevice]]
     request_uboot: Callable[[], str]
-    shared_preflight: Callable | None = None
     capture_device: Callable | None = None
     reset_disconnect_codes: tuple[int, ...] = ()
     allow_flash: bool = False

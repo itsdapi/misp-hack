@@ -75,6 +75,10 @@ The build scripts set `TAURI_APP_PATH` and `TAURI_FRONTEND_PATH` for the sibling
 
 The macOS development and release builds share `studio/src-tauri/tauri.macos.conf.json`. To regenerate the icons on a Mac, run `swift studio/src-tauri/icons/macos/generate.swift` from the project root. The generator keeps the unmasked artwork in `icon.png` and renders the rounded, transparent `legacy.png`. Tauri uses this PNG and the matching multi-size `icon.icns`. Normal builds use the checked-in assets.
 
+## Windows x64 prerequisites
+
+Both Windows packages use the built-in serial and storage drivers. See [Windows hardware prerequisites](../../docs/flash-and-validation.md#windows-hardware-prerequisites).
+
 ## Private build toolchain
 
 If the machine has VS 2022 MSVC `cl.exe`/`link.exe` but **no Windows SDK**, `build-desktop.ps1` sources `studio/packaging/msvc-env.ps1`, which uses the repo-local tools when present instead of requiring admin/global installs:
