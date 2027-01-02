@@ -34,7 +34,9 @@ def create():
         normal_paths=libusb.normal_paths,
         check_ready=libusb.ready,
         capture_device=capture_device,
-        reset_disconnect_codes=(-4, -7, -9),
+        # macOS may return LIBUSB_ERROR_IO as the loader reboots.
+        # The caller checks for normal-mode USB after releasing the interface.
+        reset_disconnect_codes=(-1, -4, -7, -9),
         sound_flash=True,
         detach_for_maintenance=True,
         keepalive=True,

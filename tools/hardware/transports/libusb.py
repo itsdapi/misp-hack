@@ -56,6 +56,10 @@ def request_uboot():
             device.ctrl_transfer(*UBOOT_CONTROL_REQUEST, timeout=TIMEOUT)
         except usb.core.USBError as exc:
             # A reboot may interrupt the transfer. The caller requires re-enumeration.
+            # macOS can report LIBUSB_ERROR_IO when the speaker drops off
+            # the bus during the switch. Only enumeration confirms success.
+            if sys.platform == 'darwin' and exc.backend_error_code == -1:
+                return f'USB switch interrupted ({exc}). Waiting for UBOOT enumeration'
             if exc.backend_error_code not in (-4, -7, -9):
                 raise
         return 'Waiting for UBOOT enumeration'

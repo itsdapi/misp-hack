@@ -61,6 +61,65 @@ class TransportTests(unittest.TestCase):
         d.ctrl_transfer.assert_called_once_with(0x83, 0, 252, 254, 8, timeout=5000)
         dispose.assert_called_once_with(d)
 
+    @patch('tools.hardware.transports.libusb.usb.util.dispose_resources')
+    @patch('tools.hardware.transports.libusb.unique')
+    def test_macos_switch_io_error_requires_enumeration(self, unique, dispose):
+        from tools.hardware.core import wait_for_uboot
+
+        device = unique.return_value
+        error = transport.usb.core.USBError('Input/Output Error', -1, 5)
+        with patch.object(sys, 'platform', 'darwin'):
+            device.ctrl_transfer.side_effect = [b'\xff' * 8, error]
+            self.assertIn('Waiting for UBOOT', transport.request_uboot())
+            dispose.assert_called_once_with(device)
+            with patch('tools.hardware.core.time.sleep'):
+                self.assertEqual(wait_for_uboot(Mock(side_effect=[[], ['usb:1:4']]), 8), 'usb:1:4')
+            with self.assertRaisesRegex(RuntimeError, 'Could not find'):
+                wait_for_uboot(lambda: [], 0)
+            with self.assertRaisesRegex(RuntimeError, 'Multiple'):
+                wait_for_uboot(lambda: ['a', 'b'], 0)
+
+    @patch('tools.hardware.transports.libusb.usb.util.dispose_resources')
+    @patch('tools.hardware.transports.libusb.unique')
+    def test_switch_propagates_other_errors(self, unique, dispose):
+        io = transport.usb.core.USBError('I/O', -1, 5)
+        denied = transport.usb.core.USBError('Access denied', -3, 13)
+        ready = b'\xff' * 8
+        for platform, replies in [('darwin', [io]), ('darwin', [ready, denied]),
+                                  ('linux', [ready, io])]:
+            with self.subTest(platform=platform, replies=replies), patch.object(sys, 'platform', platform):
+                unique.return_value.ctrl_transfer.side_effect = replies
+                with self.assertRaises(transport.usb.core.USBError):
+                    transport.request_uboot()
+
+    @patch('time.sleep')
+    @patch('tools.uboot.dump_flash')
+    @patch('tools.uboot.open_uboot_loader')
+    @patch('tools.hardware.backend.select_backend')
+    def test_macos_reset_io_error_still_checks_normal_mode(self, select, opened, dump, sleep):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from tools import uboot
+
+        backend = select.return_value
+        backend.reset_disconnect_codes = select_backend('darwin').reset_disconnect_codes
+        self.assertNotIn(-1, select_backend('linux').reset_disconnect_codes)
+        loader = Mock()
+        loader.run_app.side_effect = transport.usb.core.USBError('I/O', -1, 5)
+        opened.return_value.__enter__.return_value = (loader, 512)
+        with TemporaryDirectory() as folder:
+            args = ['dump', str(Path(folder) / 'backup.bin')]
+            backend.find_paths.side_effect = [['usb:0:3'], []]
+            backend.normal_paths.return_value = ['usb:0:4']
+            self.assertEqual(uboot.main(args), 0)
+            backend.normal_paths.assert_called_once()
+            backend.find_paths.side_effect = [['usb:0:3']]
+            backend.normal_paths.return_value = []
+            with self.assertRaises(SystemExit) as failure:
+                uboot.main(args)
+            self.assertEqual(failure.exception.code, 1)
+            self.assertEqual(backend.normal_paths.call_count, 51)
+
     def test_interface_ownership(self):
         device = Mock()
         device.is_kernel_driver_active.return_value = True
